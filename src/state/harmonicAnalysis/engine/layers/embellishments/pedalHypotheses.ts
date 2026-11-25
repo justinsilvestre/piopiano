@@ -420,6 +420,39 @@ export function firstRestrikeFinder(
   };
 }
 
+/**
+ * Whether a note sounding at the event is a pedal point there, as the chords preferred so far hear the music up to it:
+ * the lowest note sounding, beneath notes of other pitch classes, on the tonic or the dominant of the key,
+ * where the bass has stayed on its pitch class, held or struck again, since a chord on it as its root, and the notes above it are not all of that chord.
+ * A pedal begins as a chord tone, becomes a tone outside the harmonies as they change around it, may be struck again rather than held,
+ * and is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210); it embellishes a tonic or dominant chord heard where it begins (Burstein & Straus, p. 286).
+ * Beneath only the notes of the chord on its root, the harmony agrees with it, so it is that chord's tone there (Kostka, Payne & Almén, p. 210).
+ */
+export function isPedalOnPath(
+  heard: Heard,
+  { note, event }: Readonly<{ note: ObservedNote; event: number }>,
+  key: Key | undefined,
+  chordAt: (event: number) => ChordHypothesis | undefined,
+): boolean {
+  const tonic = key === undefined ? undefined : pitchClassOf(key.tonic);
+  if (
+    tonic === undefined ||
+    (note.pitchClass !== tonic && note.pitchClass !== modulo(tonic + FIFTH, 12))
+  )
+    return false;
+  const sounding = soundingAt(heard, event);
+  const above = sounding.filter((each) => each.pitchClass !== note.pitchClass);
+  if (above.length === 0 || sounding.some((each) => each.midi < note.midi))
+    return false;
+  for (let each = event; each >= 0; each--) {
+    if (bassAt(heard, each)?.pitchClass !== note.pitchClass) return false;
+    const chord = chordAt(each)?.chord;
+    if (chord !== undefined && pitchClassesOf(chord)[0] === note.pitchClass)
+      return !isWithin(chord, above);
+  }
+  return false;
+}
+
 function isWithin(chord: Chord, notes: readonly ObservedNote[]): boolean {
   const members = pitchClassesOf(chord);
   return notes.every((each) => members.includes(each.pitchClass));
