@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chords,
+  labelsAtLastEventOf,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import type {
@@ -76,6 +77,38 @@ describe("successions heard by the engine", () => {
     expect(labelsOf(chords(I, IV, V, I, IV, V, i), "Succession")).not.toContain(
       "V–i deceptive",
     );
+  });
+
+  describe("in C minor, where V⁶₅ moves to E♭", () => {
+    const minorTonic = ["C3", "Eb4", "G4", "C5"];
+    const minorSubdominant = ["F2", "Ab4", "C5", "F5"];
+    const dominantSixFive = ["B2", "D4", "F4", "G4"];
+
+    it("hears no deceptive progression while E♭ sounds alone", () => {
+      expect(
+        labelsAtLastEventOf(
+          [
+            ...chords(minorTonic, minorSubdominant, dominantSixFive),
+            { at: 3 / 2, notes: [right("Eb5", 1 / 2)] },
+          ],
+          "Succession",
+        ),
+      ).not.toContain("V⁶₅–III deceptive");
+    });
+
+    it("hears a deceptive progression once B♭ sounds with E♭", () => {
+      expect(
+        labelsAtLastEventOf(
+          chords(minorTonic, minorSubdominant, dominantSixFive, [
+            "Eb3",
+            "G4",
+            "Bb4",
+            "Eb5",
+          ]),
+          "Succession",
+        ),
+      ).toContain("V⁶₅–III deceptive");
+    });
   });
 
   describe("where the tonic's seventh enters after the beat the tonic arrives on", () => {

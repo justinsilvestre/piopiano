@@ -20,6 +20,10 @@ import {
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/layers/keys/keyStanding.ts";
 import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import {
   modulo,
   pitchClassOf,
 } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
@@ -37,7 +41,11 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { familyOf, symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  familyOf,
+  pitchClassesOf,
+  symbolOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import { dominantWithSubstitutedSixth } from "#state/harmonicAnalysis/patterns/dominantWithSubstitutedSixth.ts";
 import {
   type Key,
@@ -83,9 +91,9 @@ const OWN_PATTERNS: readonly Pattern[] = [
  * Mediant chains are followed again from every chromatic mediant relationship, of which there are few.
  */
 export function derivedSuccessions(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
-  latest: number,
   standing: KeyStanding = keysByStatus,
 ): readonly SuccessionHypothesis[] {
   const all = ofKinds(hypotheses, ["Chord", "Key", "Numeral", "Succession"]);
@@ -106,7 +114,7 @@ export function derivedSuccessions(
           each.kind === "Numeral" ||
           each.kind === "Chord" ||
           each.kind === "Key",
-        latest,
+        heard.eventIndex,
       ),
       standing.movedRanges,
     ),
@@ -114,7 +122,13 @@ export function derivedSuccessions(
   const found = new Map<string, SuccessionHypothesis>();
   const add = (hypothesis: SuccessionHypothesis) =>
     found.set(hypothesis.id, hypothesis);
-  for (const each of numeralSuccessions(hypotheses, numerals, near, standing))
+  const numeralsNear = numerals.filter((each) => near.has(each.id));
+  for (const each of numeralSuccessions(
+    heard,
+    hypotheses,
+    numeralsNear,
+    standing,
+  ))
     add(each);
   const pairs = mediantPairs(
     chords,
@@ -136,9 +150,9 @@ export function derivedSuccessions(
 }
 
 function numeralSuccessions(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   numerals: readonly NumeralHypothesis[],
-  near: ReadonlySet<string>,
   standing: KeyStanding,
 ): readonly SuccessionHypothesis[] {
   // The numeral after one and the keys that hold both may have settled, so they are looked up by place.
@@ -161,17 +175,14 @@ function numeralSuccessions(
     hypotheses.get(numeral.chordId)?.start;
   return numerals.flatMap((first) => {
     const { end } = first;
-    if (
-      end === undefined ||
-      !near.has(first.id) ||
-      hypotheses.get(first.chordId)?.end !== end
-    )
+    if (end === undefined || hypotheses.get(first.chordId)?.end !== end)
       return [];
     const next = startingAt(first.key, end).filter(
       (each) => chordStartOf(each) === end,
     );
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) &&
+      isTonicDenied(heard, hypotheses, second) &&
       !isTonicArrivedFirst(hypotheses, next, second) &&
       isHeld(first, second)
         ? [deceptive(first, second)]
@@ -221,6 +232,29 @@ function isTonicOfEitherMode(numeral: Numeral): boolean {
   return (
     isTonic(numeral) || (numeral.kind === "Borrowed" && numeral.degree === 1)
   );
+}
+
+/**
+ * Whether a note heard of the chord after a dominant lies outside the key's tonic triad.
+ * A deceptive progression is a dominant followed by something other than the tonic triad (Kostka, Payne & Almén, p. 262).
+ * Where every note heard so far also belongs to the tonic triad, as where the tonic's third sounds alone, the notes have not yet shown
+ * that something other than the tonic followed.
+ */
+function isTonicDenied(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  second: NumeralHypothesis,
+): boolean {
+  const chord = hypotheses.get(second.chordId);
+  if (chord?.kind !== "Chord") return false;
+  const tonic = pitchClassesOf({
+    root: second.key.tonic,
+    quality: second.key.mode,
+  });
+  return chord.memberIds.some((id) => {
+    const note = noteOf(heard, id);
+    return note !== undefined && !tonic.includes(note.pitchClass);
+  });
 }
 
 /**

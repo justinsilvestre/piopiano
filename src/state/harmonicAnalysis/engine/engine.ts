@@ -956,7 +956,7 @@ function buildOnNumerals(
   derive("sequences", (changes) => derivedSequences(found, changes));
   derive("progressions", (changes) => derivedProgressions(found, changes));
   derive("successions", (changes, standing) =>
-    derivedSuccessions(found, changes, heard.eventIndex, standing),
+    derivedSuccessions(heard, found, changes, standing),
   );
   derive("figures", (changes) => derivedFigures(heard, found, changes));
   derive("phrases", (changes) =>
