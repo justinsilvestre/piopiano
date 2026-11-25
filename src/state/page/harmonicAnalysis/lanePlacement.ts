@@ -71,6 +71,8 @@ const NO_LINE = 5;
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
+ * Where the row of each reading's chord in the chords lane is given, readings of the numerals lane over one chord come in the order of their chords' rows, after the order above by kind,
+ * so that a numeral of a chord offered behind lies in line with its chord.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
  * In the groups and phrases rows, each line lies in a row of its own, in order, and every bar with no line lies beneath them (see `lines.ts`).
@@ -80,6 +82,7 @@ export function placedInLane(
   analysis: Analysis,
   eventIndex: number,
   shown: readonly Shown[],
+  chordRowOf?: (belief: Belief) => number | undefined,
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
@@ -92,6 +95,7 @@ export function placedInLane(
         (a.line ?? NO_LINE) - (b.line ?? NO_LINE) ||
         keyOrderOf(a.belief) - keyOrderOf(b.belief) ||
         groupOrderOf(a.belief) - groupOrderOf(b.belief) ||
+        (chordRowOf?.(a.belief) ?? 0) - (chordRowOf?.(b.belief) ?? 0) ||
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
     );
@@ -139,6 +143,40 @@ export function placedInLane(
       Math.max(0, ...placed.map((bar) => bar.row + 1)),
     ),
   ];
+}
+
+/**
+ * The bars of every lane at an event, given the bars shown in each, placed as `placedInLane` places them.
+ * Readings of the numerals lane over one chord come in the order of their chords' rows in the chords lane, so that each lies in line with its chord.
+ */
+export function placedLanes(
+  analysis: Analysis,
+  eventIndex: number,
+  inLane: (layer: Layer) => readonly Shown[],
+): ReadonlyMap<Layer, readonly Placed[]> {
+  const chords = placedInLane(analysis, eventIndex, inLane("Harmony"));
+  const chordRows = new Map(
+    chords.map((bar) => [bar.belief.hypothesis.id, bar.row]),
+  );
+  const chordRowOf = (belief: Belief) => {
+    const rows = groundIdsAt(analysis, eventIndex, belief.hypothesis.id)
+      .map((id) => chordRows.get(id))
+      .filter((row) => row !== undefined);
+    return rows.length === 1 ? rows[0] : undefined;
+  };
+  return new Map(
+    layers.map((layer) => [
+      layer,
+      layer === "Harmony"
+        ? chords
+        : placedInLane(
+            analysis,
+            eventIndex,
+            inLane(layer),
+            layer === "Function" ? chordRowOf : undefined,
+          ),
+    ]),
+  );
 }
 
 /** The bars in the order given, with each bracket drawn beneath the last of the bars it takes in that is shown. */
@@ -307,18 +345,17 @@ export function rowsAndLinesNeededAt(
     undefined,
     stretch,
   );
+  const lanes = placedLanes(analysis, eventIndex, (layer) => {
+    const inLane = shown.filter(
+      ({ belief }) => laneOf(belief.hypothesis) === layer,
+    );
+    return layer === "Key"
+      ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
+      : inLane;
+  });
   return new Map(
     layers.map((layer) => {
-      const inLane = shown.filter(
-        ({ belief }) => laneOf(belief.hypothesis) === layer,
-      );
-      const placed = placedInLane(
-        analysis,
-        eventIndex,
-        layer === "Key"
-          ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
-          : inLane,
-      );
+      const placed = lanes.get(layer) ?? [];
       return [
         layer,
         {

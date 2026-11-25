@@ -47,7 +47,7 @@ import {
 } from "#state/page/harmonicAnalysis/labelForms.ts";
 import {
   keyRankFinder,
-  placedInLane,
+  placedLanes,
   rankShownFinder,
 } from "#state/page/harmonicAnalysis/lanePlacement.ts";
 import { leaderFinder } from "#state/page/harmonicAnalysis/leaders.ts";
@@ -232,14 +232,13 @@ function lanesWorkedOut(
       stretch?.end ?? Number.POSITIVE_INFINITY,
     ),
   };
+  const placedByLane = placedLanes(analysis, eventIndex, (layer) =>
+    layer === "Key"
+      ? keys
+      : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
+  );
   return layers.map((layer) => {
-    const placed = placedInLane(
-      analysis,
-      eventIndex,
-      layer === "Key"
-        ? keys
-        : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
-    );
+    const placed = placedByLane.get(layer) ?? [];
     const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
     const tabDrawn = tabFinder(analysis, placed);
     return {
