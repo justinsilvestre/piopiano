@@ -3,6 +3,7 @@
  * Each report uses only what has been heard by its event, and the work for an event grows with what the event changed
  * and with the hypotheses still live, not with everything heard before.
  */
+
 import { equals } from "#core/equals.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { keysChanged } from "#state/harmonicAnalysis/engine/collections/mapAsOf.ts";
@@ -14,6 +15,7 @@ import { hasStopped } from "#state/harmonicAnalysis/engine/observations/heard.ts
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { RestingFinder } from "#state/harmonicAnalysis/engine/output/analysisDeltaResting.ts";
 import { RivalFinder } from "#state/harmonicAnalysis/engine/output/analysisDeltaRivals.ts";
+import { withAugmentedSixthNamed } from "#state/harmonicAnalysis/engine/output/augmentedSixths.ts";
 import { heardInWords } from "#state/harmonicAnalysis/engine/output/heardInWords.ts";
 import { BassJoiner } from "#state/harmonicAnalysis/engine/output/joinedBasses.ts";
 import {
@@ -131,7 +133,11 @@ export class DeltaFinder {
       const hypothesis = snapshot.hypotheses.get(id);
       if (hypothesis === undefined || !this.#shownIds.has(id)) return [];
       const noteIds = this.#joiner.noteIdsOf(id);
-      const described = describedOf(this.#observations, hypothesis, noteIds);
+      const described = describedOf(
+        this.#observations,
+        withAugmentedSixthNamed(hypothesis, snapshot.hypotheses),
+        noteIds,
+      );
       if (equals(described, this.#described.get(id))) return [];
       this.#described.set(id, described);
       return [described];

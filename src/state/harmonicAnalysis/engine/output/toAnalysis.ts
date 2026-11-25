@@ -31,6 +31,7 @@ import { lineOf } from "#state/harmonicAnalysis/engine/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import { withAugmentedSixthNamed } from "#state/harmonicAnalysis/engine/output/augmentedSixths.ts";
 import { heardInWords } from "#state/harmonicAnalysis/engine/output/heardInWords.ts";
 import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/output/joinedBasses.ts";
 import { movingBassClaimOf } from "#state/harmonicAnalysis/engine/output/movingBass.ts";
@@ -222,7 +223,7 @@ function* hypothesesOf(
     const rivals = rivalIndex.get(id) ?? [];
     const { dependence, noteIds, ...named } = describedOf(
       observations,
-      hypothesis,
+      withAugmentedSixthNamed(hypothesis, all),
     );
     return [
       {
