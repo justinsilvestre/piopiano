@@ -42,10 +42,34 @@ import {
 export function behindSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): BehindRule {
-  return {
+  return setAsideRule(hypotheses, {
     name: "setAside",
+    isHeard: isHeardAsEither,
+    condition:
+      "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and the bass is one of its notes wherever it is one of the chord preferred.",
+  });
+}
+
+/** How a rule keeping set-aside chords behind the leader tells which of them the notes heard over the span they share fit, by name, with the condition it states. */
+export type SetAsideFit = Readonly<{
+  name: string;
+  isHeard: (
+    notes: readonly ObservedNote[],
+    chord: Chord,
+    leader: Chord,
+  ) => boolean;
+  condition: string;
+}>;
+
+/** A rule offering behind the leader the set-aside chords that the notes heard over the span they share fit, as the fit given tells. */
+export function setAsideRule(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  fit: SetAsideFit,
+): BehindRule {
+  return {
+    name: fit.name,
     givesWay: true,
-    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses),
+    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses, fit),
     endOf: (_heard, _leader, chord, start) =>
       endOfSetAside(hypotheses, chord, start),
     membersOf: (heard, companion, end) =>
@@ -55,11 +79,12 @@ export function behindSetAside(
   };
 }
 
-/** The set-aside chords whose notes heard within the leader's span fit the leader as well, one for each chord, the earliest first. */
+/** The set-aside chords that the notes heard within the leader's span fit, as the fit given tells, one for each chord, the earliest first. */
 function offersBeside(
   heard: Heard,
   leader: ChordHypothesis,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  fit: SetAsideFit,
 ): readonly Offer[] {
   const last =
     leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
@@ -78,7 +103,7 @@ function offersBeside(
       continue;
     const notes = notesWithin(heard, start, end);
     if (
-      !isHeardAsEither(notes, each.chord, leader.chord) ||
+      !fit.isHeard(notes, each.chord, leader.chord) ||
       !isOverItsBass(heard, leader, each.chord, start)
     )
       continue;
@@ -86,8 +111,7 @@ function offersBeside(
       chord: each.chord,
       ...(start === leader.start ? {} : { start }),
       reason: {
-        condition:
-          "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and the bass is one of its notes wherever it is one of the chord preferred.",
+        condition: fit.condition,
         isMet: true,
         noteIds: membersOf(each.chord, notes).map((note) => note.id),
       },

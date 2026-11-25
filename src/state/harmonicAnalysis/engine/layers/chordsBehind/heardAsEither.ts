@@ -1,6 +1,7 @@
 /**
  * Whether notes heard together fit a second chord as well as the chord preferred over them:
- * two or more of the members heard belong to both (see `behindSetAside.ts`).
+ * two or more of the members heard belong to both (see `behindSetAside.ts`),
+ * or the second chord has as many of its members heard as the preferred chord (see `behindSetAsideAsManyNotes.ts`).
  */
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
@@ -28,6 +29,28 @@ export function isHeardAsEither(
   const leaders = pitchClassesHeard(notes, leader);
   const shared = [...own].filter((each) => leaders.has(each)).length;
   return shared >= 2 && isQualityHeard(chord, own);
+}
+
+/**
+ * Whether the notes heard hold the second chord at least as well as the leader, though fewer than two of its members heard belong to both:
+ * two or more of its members are heard, at least as many as the leader's, and the notes heard tell it from the other chords on its root.
+ * A chord on the leader's root is left out, as for `isHeardAsEither`.
+ */
+export function isHeardAsWell(
+  notes: readonly ObservedNote[],
+  chord: Chord,
+  leader: Chord,
+): boolean {
+  if (pitchClassOf(chord.root) === pitchClassOf(leader.root)) return false;
+  const own = pitchClassesHeard(notes, chord);
+  const leaders = pitchClassesHeard(notes, leader);
+  const shared = [...own].filter((each) => leaders.has(each)).length;
+  return (
+    shared < 2 &&
+    own.size >= 2 &&
+    own.size >= leaders.size &&
+    isQualityHeard(chord, own)
+  );
 }
 
 /**

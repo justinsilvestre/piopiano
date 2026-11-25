@@ -77,6 +77,7 @@ import { behindOneFunction } from "#state/harmonicAnalysis/engine/layers/chordsB
 import { behindOneMember } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOneMember.ts";
 import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindRootAndSeventh.ts";
 import { behindSetAside } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAside.ts";
+import { behindSetAsideAsManyNotes } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAsideAsManyNotes.ts";
 import { behindSeventhFromTriad } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSeventhFromTriad.ts";
 import { behindThroughLeap } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindThroughLeap.ts";
 import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
@@ -778,7 +779,7 @@ function offerChordsBehind(
     found,
     ranking,
     key?.kind === "Key" ? key.key : undefined,
-    [...BEHIND_RULES, behindSetAside(found)],
+    [...BEHIND_RULES, behindSetAside(found), behindSetAsideAsManyNotes(found)],
     isSettled,
     tiedBehind,
   );
