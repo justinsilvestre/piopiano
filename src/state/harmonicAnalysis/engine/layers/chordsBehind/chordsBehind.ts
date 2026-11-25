@@ -3,11 +3,14 @@
  * Such a chord is a live chord for whatever reads the chords heard, as numerals, cadences, the screen, and the benchmark do,
  * but no rule of the chord layer weighs it: it is no step of the joint path of chords and the bass, and the opener's, the judge's, and reevaluation's rules leave it out,
  * so it can neither change which chord is preferred nor be preferred itself.
- * Its standing follows its leader's: it ranks one halving of likelihood behind it, and is set aside with it, or where that puts it past the layer's margin.
- * Both are choices of the analysis, not from a source. Its notes are the members of its chord heard within its own span, and its bass is the one the best path holds there.
- * It ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end,
+ * There is one such chord for each chord and start, whichever rules offer it and behind whichever leaders: it lists each of them as a reason.
+ * Each reason's standing follows its leader's: it ranks one halving of likelihood behind it, and is set aside with it, or where that puts it past the layer's margin.
+ * Both are choices of the analysis, not from a source. The chord stands as its best reason does, ranks behind that reason's leader,
+ * and holds up to the latest end of the reasons that stand that well, so that it stays offered while some rule still offers it.
+ * Its notes are the members of its chord heard within its own span, and its bass is the one the best path holds there.
+ * A reason ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end,
  * and follows the standing of each chord it lies behind.
- * A chord whose rule hears it in the notes alone, as the harmony a lone line implies, stands on its own once offered (see `BehindRule`):
+ * A reason whose rule hears the chord in the notes alone, as the harmony a lone line implies, stands on its own once offered (see `BehindRule`):
  * where its leader is set aside, closed, or falls past the margin, it goes on over its own span, at the margin of the ranking, behind every reading the ranking keeps.
  * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading is live and lasts as long.
  */
@@ -19,6 +22,7 @@ import type {
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { segmentsByEvent } from "#state/harmonicAnalysis/engine/collections/segmentsByEvent.ts";
 import {
+  type BehindReason,
   type ChordHypothesis,
   isLive,
   isOfferedBehind,
@@ -31,13 +35,18 @@ import {
   offersAsker,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
 import {
-  withBehindStanding,
-  withOwnStanding,
+  behindStandingOf,
+  bestReasonsOf,
+  latestEnd,
+  ownStandingOf,
+  type ReasonStanding,
+  withStatus,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
 import {
   bassesOnPath,
   endFinder,
   ownEndFinder,
+  withCopySpan,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
 import type { Heard } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
@@ -92,8 +101,6 @@ export type BehindRule = Readonly<{
   standsOnItsOwn?: boolean;
   /** Whether the rule reads the other readings the analysis holds, besides the notes and the best path, so that it is asked at every event (see `askedOffers.ts`). */
   readsOtherReadings?: boolean;
-  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start or an earlier one, for at least as long. */
-  givesWay?: boolean;
 }>;
 
 /** How far a chord offered behind its leader ranks behind it: one halving of likelihood. */
@@ -152,115 +159,252 @@ export function chordsBehind(
       const each = hypotheses.get(segment.id);
       return each?.kind === "Chord" && chordId(each.chord) === chordId(chord);
     });
-  const offered = leaders
-    .filter(
-      (leader) =>
-        isLive(leader) &&
-        (tiedBehind.has(leader.id) ||
-          isWithinMarginBehind(shortfallOf(leader.id), ranking.margin)),
-    )
-    .flatMap((leader) => {
-      const fromLeader: ChordHypothesis[] = [];
-      const before = chordBefore(hypotheses, segmentsAt, leader);
-      const offers = asker.offersOf(leader, before, rules, (rule) =>
-        offersOf(rule.offerOf(heard, leader, key, before, chordAt)),
-      );
-      for (const rule of rules)
-        for (const offer of offers.get(rule.name) ?? []) {
-          const start = offer.start ?? leader.start;
-          if (hypotheses.has(copyIdOf(leader, rule.name, offer.chord)))
-            continue;
-          const companion = newCompanion(heard, leader, rule, {
-            ...offer,
+  const copies = new Map(
+    listed.filter(isOfferedBehind).map((each) => [each.id, each]),
+  );
+  const asking = leaders.filter(
+    (each) =>
+      isLive(each) &&
+      (tiedBehind.has(each.id) ||
+        isWithinMarginBehind(shortfallOf(each.id), ranking.margin)),
+  );
+  for (const leader of asking) {
+    const before = chordBefore(hypotheses, segmentsAt, leader);
+    const offers = asker.offersOf(leader, before, rules, (rule) =>
+      offersOf(rule.offerOf(heard, leader, key, before, chordAt)),
+    );
+    for (const rule of rules)
+      for (const offer of offers.get(rule.name) ?? []) {
+        const start = offer.start ?? leader.start;
+        const id = copyIdOf(offer.chord, start);
+        const existing = copies.get(id);
+        if (
+          (existing !== undefined &&
+            (isSettled(id) || hasReason(existing, rule, leader))) ||
+          (start < leader.start && isPreferredAt(start, offer.chord)) ||
+          isOwnReading(
             start,
-            before: bassesOnPath(heard, hypotheses, segmentsAt, {
-              from: start,
-              to: leader.start,
-            }),
-          });
-          if (
-            !(start < leader.start && isPreferredAt(start, offer.chord)) &&
-            !isOwnReading(
-              start,
-              offer.chord,
-              copyEndOf(leader, rule, offer.chord, start).end,
-            ) &&
-            !(
-              rule.givesWay &&
-              [
-                ...listed,
-                ...fromLeader,
-                ...copiesOf(hypotheses, leader, rules, offer.chord),
-              ].some(
-                (each) =>
-                  isLive(each) &&
-                  isCoveredBy(companion, each) &&
-                  lastsAsLong(
-                    each.end,
-                    copyEndOf(leader, rule, offer.chord, start).end,
-                  ),
-              )
-            )
+            offer.chord,
+            copyEndOf(leader, rule, offer.chord, start).end,
           )
-            fromLeader.push(companion);
-        }
-      return fromLeader;
-    });
-  const nextIds = new Map<string, readonly string[]>();
-  const ownIds = new Set<string>();
+        )
+          continue;
+        const reason = {
+          leaderId: leader.id,
+          rule: rule.name,
+          offeredOn: offer.reason,
+        };
+        copies.set(
+          id,
+          existing === undefined
+            ? newCompanion(heard, leader, rule, {
+                id,
+                chord: offer.chord,
+                start,
+                reason,
+                before: bassesOnPath(heard, hypotheses, segmentsAt, {
+                  from: start,
+                  to: leader.start,
+                }),
+              })
+            : withReason(existing, rule, reason),
+        );
+      }
+  }
   const ownEndOf = ownEndFinder(heard, chordAt);
-  const chords = [...listed.filter(isOfferedBehind), ...offered]
+  /** How one reason has the chord stand, and where it would place the chord in the ranking. */
+  const reasonStandingOf = (
+    companion: ChordHypothesis,
+    reason: BehindReason,
+  ): ReasonPlace => {
+    const found = hypotheses.get(reason.leaderId);
+    const leader = found?.kind === "Chord" ? found : undefined;
+    const rule = rules.find((each) => each.name === reason.rule);
+    // The chords preferred next lie on the best path, so the chord offered falls behind it by its leader's shortfall alone.
+    const shortfall = leader === undefined ? undefined : shortfallOf(leader.id);
+    const { chord, start } = companion;
+    if (
+      rule?.standsOnItsOwn === true &&
+      !isStanding(leader, shortfall, ranking.margin)
+    ) {
+      const end = ownEndOf(leader ?? companion, rule, companion);
+      return {
+        reason,
+        placement: { kind: "Own" },
+        standing: ownStandingOf(start, {
+          end,
+          hasOwnReading: isOwnReading(start, chord, end),
+        }),
+      };
+    }
+    const { end, next } =
+      leader !== undefined && rule !== undefined
+        ? copyEndOf(leader, rule, chord, start)
+        : { end: start, next: [] };
+    return {
+      reason,
+      ...(leader === undefined || shortfall === undefined
+        ? {}
+        : {
+            placement: {
+              kind: "Behind",
+              leader,
+              shortfall,
+              nextIds: next.map((each) => each.hypothesis.id),
+            },
+          }),
+      standing: behindStandingOf(start, {
+        leader,
+        end,
+        shortfall,
+        hasOwnReading: isOwnReading(start, chord, end),
+        margin: ranking.margin,
+      }),
+    };
+  };
+  const placements = new Map<string, Placement>();
+  const chords = [...copies.values()]
     .filter((each) => !isSettled(each.id))
     .map((companion) => {
-      const found = hypotheses.get(companion.behind?.leaderId ?? "");
-      const leader = found?.kind === "Chord" ? found : undefined;
-      const rule = rules.find((each) => each.name === companion.behind?.rule);
-      // The chords preferred next lie on the best path, so the chord offered falls behind it by its leader's shortfall alone.
-      const shortfall =
-        leader === undefined ? undefined : shortfallOf(leader.id);
-      if (
-        rule?.standsOnItsOwn === true &&
-        !isStanding(leader, shortfall, ranking.margin)
-      ) {
-        const end = ownEndOf(leader ?? companion, rule, companion);
-        ownIds.add(companion.id);
-        return withOwnStanding(heard, companion, {
-          end,
-          basses: bassesOnPath(heard, hypotheses, segmentsAt, {
+      const standings = (companion.behind?.reasons ?? []).map((reason) =>
+        reasonStandingOf(companion, reason),
+      );
+      const best = bestReasonsOf(standings.map((each) => each.standing)).map(
+        (index) => standings[index] as ReasonPlace,
+      );
+      const placing = bestPlaced(best, ranking.margin);
+      if (placing?.placement !== undefined)
+        placements.set(companion.id, placing.placement);
+      return withMergedStanding(heard, withLeader(companion, placing?.reason), {
+        best,
+        basses: (end) =>
+          bassesOnPath(heard, hypotheses, segmentsAt, {
             from: companion.start,
             to: end ?? heard.eventIndex + 1,
           }),
-          hasOwnReading: isOwnReading(companion.start, companion.chord, end),
-        });
-      }
-      const { end, next } =
-        leader !== undefined && rule !== undefined
-          ? copyEndOf(leader, rule, companion.chord, companion.start)
-          : { end: companion.start, next: [] };
-      nextIds.set(
-        companion.id,
-        next.map((each) => each.hypothesis.id),
-      );
-      return withBehindStanding(heard, companion, {
-        leader,
-        end,
-        basses: bassesOnPath(heard, hypotheses, segmentsAt, {
-          from: companion.start,
-          to: end ?? heard.eventIndex + 1,
-        }),
-        shortfall,
-        hasOwnReading: isOwnReading(companion.start, companion.chord, end),
-        margin: ranking.margin,
       });
     });
   return {
     chords,
-    ranking: withCompanions(ranking, chords, hypotheses, {
-      shortfallOf,
-      nextIdsOf: (id) => nextIds.get(id) ?? [],
-      ownIds,
-    }),
+    ranking: withCompanions(ranking, chords, placements),
     asked: asker.asked(),
+  };
+}
+
+/** Where a chord offered behind others is placed in the ranking: behind the leader of one of its reasons, or at the margin, where it stands on its own. */
+type Placement =
+  | Readonly<{ kind: "Own" }>
+  | Readonly<{
+      kind: "Behind";
+      leader: ChordHypothesis;
+      shortfall: number;
+      /** The chords preferred after the leader that the chord offered goes on behind. */
+      nextIds: readonly string[];
+    }>;
+
+/** One reason for a chord offered behind others, how it has the chord stand, and where it would place the chord in the ranking, if anywhere. */
+type ReasonPlace = Readonly<{
+  reason: BehindReason;
+  standing: ReasonStanding;
+  placement?: Placement;
+}>;
+
+/**
+ * The chord offered, standing as the reasons given stand, which all stand equally well: with their conditions,
+ * and unless they close it, over its span up to the latest of their ends.
+ */
+function withMergedStanding(
+  heard: Heard,
+  companion: ChordHypothesis,
+  {
+    best,
+    basses,
+  }: Readonly<{
+    best: readonly ReasonPlace[];
+    basses: (end: number | undefined) => readonly BassStretch[];
+  }>,
+): ChordHypothesis {
+  const offeredOn = best.map((each) => each.reason.offeredOn);
+  const first = best[0]?.standing;
+  const status = first?.status ?? "Closed";
+  if (status === "Closed")
+    return withStatus(companion, status, {
+      offeredOn,
+      finding: first?.finding,
+    });
+  const end = latestEnd(best.map((each) => each.standing.end));
+  const spanned = withCopySpan(heard, companion, { end, basses: basses(end) });
+  if (status === "Unlikely")
+    return withStatus(spanned, status, { offeredOn, finding: first?.finding });
+  return withStatus(spanned, end === undefined ? "Open" : "Ended", {
+    offeredOn,
+  });
+}
+
+/** Of the reasons given, the one that places the chord nearest the best path, the first of those that place it equally near. */
+function bestPlaced(
+  reasons: readonly ReasonPlace[],
+  margin: number,
+): ReasonPlace | undefined {
+  const shortfallOf = (placement: Placement | undefined) => {
+    if (placement === undefined) return Number.POSITIVE_INFINITY;
+    return placement.kind === "Own" ? margin : placement.shortfall + BEHIND;
+  };
+  let best: ReasonPlace | undefined;
+  for (const each of reasons)
+    if (
+      best === undefined ||
+      shortfallOf(each.placement) < shortfallOf(best.placement)
+    )
+      best = each;
+  return best;
+}
+
+/** The chord offered, named as ranked behind the leader of the reason given. */
+function withLeader(
+  companion: ChordHypothesis,
+  reason: BehindReason | undefined,
+): ChordHypothesis {
+  if (companion.behind === undefined || reason === undefined) return companion;
+  return {
+    ...companion,
+    behind: {
+      ...companion.behind,
+      leaderId: reason.leaderId,
+      rule: reason.rule,
+    },
+  };
+}
+
+/** Whether the rule already offers the chord behind the leader. */
+function hasReason(
+  companion: ChordHypothesis,
+  rule: BehindRule,
+  leader: ChordHypothesis,
+): boolean {
+  return (companion.behind?.reasons ?? []).some(
+    (each) => each.rule === rule.name && each.leaderId === leader.id,
+  );
+}
+
+/** The chord offered, with one more rule offering it behind a leader, which it now rests on as well. */
+function withReason(
+  companion: ChordHypothesis,
+  rule: BehindRule,
+  reason: BehindReason,
+): ChordHypothesis {
+  const behind = companion.behind;
+  if (behind === undefined) return companion;
+  return {
+    ...companion,
+    restsOn: companion.restsOn.includes(reason.leaderId)
+      ? companion.restsOn
+      : [...companion.restsOn, reason.leaderId],
+    behind: {
+      ...behind,
+      reasons: [...behind.reasons, reason],
+      ...(rule.standsOnItsOwn === true ? { standsOnItsOwn: true } : {}),
+    },
   };
 }
 
@@ -294,34 +438,9 @@ function lastsAsLong(
   return second !== undefined && first >= second;
 }
 
-/** Whether a chord offered behind a leader is offered again by the copy given: the same chord behind the same leader, from the same start or an earlier one. */
-function isCoveredBy(
-  companion: ChordHypothesis,
-  each: ChordHypothesis,
-): boolean {
-  return (
-    each.behind !== undefined &&
-    each.behind.leaderId === companion.behind?.leaderId &&
-    each.start <= companion.start &&
-    chordId(each.chord) === chordId(companion.chord)
-  );
-}
-
-/** The chords the rules offer behind the leader as the chord given, listed or settled. */
-function copiesOf(
-  hypotheses: Revision,
-  leader: ChordHypothesis,
-  rules: readonly BehindRule[],
-  chord: Chord,
-): readonly ChordHypothesis[] {
-  return rules.flatMap((rule) => {
-    const each = hypotheses.get(copyIdOf(leader, rule.name, chord));
-    return each?.kind === "Chord" ? [each] : [];
-  });
-}
-
-function copyIdOf(leader: ChordHypothesis, rule: string, chord: Chord): string {
-  return `${leader.id}:behind:${rule}:${chordId(chord)}`;
+/** The id of the chord offered from the start given, whichever rules offer it. */
+function copyIdOf(chord: Chord, start: number): string {
+  return `behind:${chordId(chord)}:${start}`;
 }
 
 function offersOf(
@@ -354,20 +473,22 @@ function newCompanion(
   leader: ChordHypothesis,
   rule: BehindRule,
   {
+    id,
     chord,
-    reason,
     start,
+    reason,
     before,
   }: Readonly<{
+    id: string;
     chord: Chord;
-    reason: Reason;
     start: number;
+    reason: BehindReason;
     before: readonly BassStretch[];
   }>,
 ): ChordHypothesis {
   return {
     ...leader,
-    id: copyIdOf(leader, rule.name, chord),
+    id,
     start,
     basses:
       before.length === 0 ? leader.basses : bassesUnder(heard, chord, before),
@@ -375,12 +496,13 @@ function newCompanion(
     pattern: entryOf(chord.quality),
     chord,
     restsOn: [leader.id],
-    reasons: [reason],
+    reasons: [reason.offeredOn],
     pending: [],
     doubts: [],
     behind: {
       leaderId: leader.id,
       rule: rule.name,
+      reasons: [reason],
       ...(rule.standsOnItsOwn === true ? { standsOnItsOwn: true } : {}),
     },
   };
@@ -396,48 +518,29 @@ function shortfallFinder(ranking: Ranking): (id: string) => number | undefined {
 }
 
 /**
- * The ranking with each live chord offered behind a ranked leader among its alternatives, one halving behind its leader,
- * on the leader's path with it in the place of the leader and of the chords preferred next that it goes on behind.
- * A live chord that stands on its own without its leader is among them at the margin, on the best path with it in the place of whatever the path takes over its span.
+ * The ranking with each live chord offered behind others among its alternatives, as the reason that places it nearest the best path places it:
+ * one halving behind that reason's leader, on the leader's path with it in the place of the leader and of the chords preferred next that it goes on behind,
+ * or, where that reason stands on its own without its leader, at the margin, on the best path with it in the place of whatever the path takes over its span.
  */
 function withCompanions(
   ranking: Ranking,
   chords: readonly ChordHypothesis[],
-  hypotheses: Revision,
-  {
-    shortfallOf,
-    nextIdsOf,
-    ownIds,
-  }: Readonly<{
-    shortfallOf: (id: string) => number | undefined;
-    nextIdsOf: (id: string) => readonly string[];
-    ownIds: ReadonlySet<string>;
-  }>,
+  placements: ReadonlyMap<string, Placement>,
 ): Ranking {
   const alternatives = new Map<string, Alternative>();
   for (const each of ranking.alternatives)
     if (!alternatives.has(each.id)) alternatives.set(each.id, each);
   const added = chords.flatMap((companion) => {
-    if (ownIds.has(companion.id))
-      return isLive(companion) ? [ownAlternative(ranking, companion)] : [];
-    const leaderId = companion.behind?.leaderId ?? "";
-    const shortfall = shortfallOf(leaderId);
-    const leader = hypotheses.get(leaderId);
-    if (
-      !isLive(companion) ||
-      shortfall === undefined ||
-      leader?.kind !== "Chord"
-    )
-      return [];
-    const alternative = alternatives.get(leaderId);
+    const placement = placements.get(companion.id);
+    if (!isLive(companion) || placement === undefined) return [];
+    if (placement.kind === "Own") return [ownAlternative(ranking, companion)];
+    const { leader, shortfall, nextIds } = placement;
+    const alternative = alternatives.get(leader.id);
     const leaderPath =
       alternative === undefined
         ? ranking.best
         : pathWithDetour(ranking.best, alternative.detour);
-    const path = inLeadersPlace(leaderPath, companion, {
-      leader,
-      nextIds: nextIdsOf(companion.id),
-    });
+    const path = inLeadersPlace(leaderPath, companion, { leader, nextIds });
     return [
       {
         id: companion.id,

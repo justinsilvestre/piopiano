@@ -6,6 +6,7 @@ import {
   groundIdsAt,
   type Hypothesis,
   hypothesisOf,
+  leaderIdsAt,
   type RevisionKind,
   rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -91,7 +92,9 @@ export function detailsOf(
     takesIn.some(
       (taken) =>
         taken.hypothesis.id === each.hypothesis.id ||
-        (taken.hypothesis.id === each.hypothesis.offeredBehind &&
+        (leaderIdsAt(analysis, eventIndex, each.hypothesis).includes(
+          taken.hypothesis.id,
+        ) &&
           each.span.start < taken.span.start) ||
         isSameReading(each, taken),
     );

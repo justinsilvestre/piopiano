@@ -90,7 +90,7 @@ describe("behindOneFunction", () => {
     it("gives ii⁶ a numeral in the key", () => {
       const { snapshot } = chordsOver(fourOrTwoSix, 2);
       const numerals = [...snapshot.hypotheses.values()].flatMap((each) =>
-        each.kind === "Numeral" && each.chordId.includes(":behind:")
+        each.kind === "Numeral" && each.chordId.startsWith("behind:")
           ? [each.numeral.text]
           : [],
       );

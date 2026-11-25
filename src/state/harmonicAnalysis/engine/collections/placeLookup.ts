@@ -121,6 +121,7 @@ export function numeralsOverChordsMeeting(
 /**
  * Whether the numeral is of a chord offered behind a leader of the same chord, heard from another start (see `chordsBehind.ts`),
  * where the leader's numeral in the same key is among the numerals given: there it reads the same chord as its leader, so it adds nothing.
+ * A chord offered for several reasons adds nothing only where this holds of the leader of every one of them.
  */
 function isLeadersCopyAmong(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -129,15 +130,17 @@ function isLeadersCopyAmong(
 ): boolean {
   const chord = hypotheses.get(numeral.chordId);
   if (chord?.kind !== "Chord" || chord.behind === undefined) return false;
-  const leader = hypotheses.get(chord.behind.leaderId);
-  return (
-    leader?.kind === "Chord" &&
-    chordId(leader.chord) === chordId(chord.chord) &&
-    numerals.some(
-      (each) =>
-        each.chordId === leader.id && keyId(each.key) === keyId(numeral.key),
-    )
-  );
+  return chord.behind.reasons.every(({ leaderId }) => {
+    const leader = hypotheses.get(leaderId);
+    return (
+      leader?.kind === "Chord" &&
+      chordId(leader.chord) === chordId(chord.chord) &&
+      numerals.some(
+        (each) =>
+          each.chordId === leader.id && keyId(each.key) === keyId(numeral.key),
+      )
+    );
+  });
 }
 
 /**

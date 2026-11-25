@@ -50,7 +50,7 @@ describe("lanes, for two chords a third apart offered behind the chords heard", 
   const analysis = engineClementiSonatina();
   const end = analysis.events.length - 1;
   const relationId =
-    "succession:chromatic-mediant-relationship:chord:39-41:Am:behind:loneLine:F>chord:43:D:behind:earlierBeat:D";
+    "succession:chromatic-mediant-relationship:behind:F:39>behind:D:41";
   const isDrawn = (chosenId?: string) =>
     lanes(analysis, end, chosenId, new Map())
       .flatMap((lane) => lane.bars)

@@ -8,6 +8,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isChordReading,
+  rulesOfferingBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { ComparedSpan } from "../analysts/analyst-comparison.ts";
@@ -131,9 +132,13 @@ function copyGroupsAt(
 const isCopy = (each: Hypothesis) =>
   each.kind === "Chord" && each.behind !== undefined;
 
+/**
+ * The groups a copy counts in: all copies, the relation of the rule that ranks it, and every rule that offers it.
+ * A copy several rules offer is counted once in the totals and by relation, and under each of its rules.
+ */
 const groupsOf = (copy: ChordHypothesis): readonly string[] => {
   const rule = copy.behind?.rule ?? "";
-  return [ALL_COPIES, relationOf(rule), rule];
+  return [ALL_COPIES, relationOf(rule), ...rulesOfferingBehind(copy)];
 };
 
 export function summedCopyYields(all: readonly CopyYield[]): CopyYield {

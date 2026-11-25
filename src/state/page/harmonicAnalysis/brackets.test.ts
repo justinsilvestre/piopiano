@@ -81,9 +81,7 @@ describe("lanes, for a tonic held across a neighbor chord", () => {
     });
 
     it("marks the tail of a chord it takes in as supporting it", () => {
-      expect(
-        barOf("Harmony", "chord:1-2:F:behind:earlierBeat:F", HELD)?.emphasis,
-      ).toBe("Supporting");
+      expect(barOf("Harmony", "behind:F:0", HELD)?.emphasis).toBe("Supporting");
     });
   });
 

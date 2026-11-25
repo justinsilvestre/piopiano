@@ -47,7 +47,6 @@ export const behindLoneBeat: BehindRule = {
     };
   },
   endOf: () => undefined,
-  givesWay: true,
 };
 
 /** The beat the leader may be heard from, with the notes sounding as it begins, where one qualifies. */

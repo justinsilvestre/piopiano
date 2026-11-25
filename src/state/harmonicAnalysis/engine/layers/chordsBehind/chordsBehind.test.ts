@@ -7,6 +7,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type BehindRule,
@@ -56,23 +57,34 @@ const ruleOffering = (offered: Chord, end?: number): BehindRule => ({
 
 const lastSnapshot = () => snapshotsOf(passage).at(-1) as Snapshot;
 
-/** The chords offered behind others at the end of the passage, with the leader given, and the chord ranking with them. */
+/**
+ * The chords the rules given offer behind others at the end of the passage, with the leader given, and the chord ranking with them.
+ * The engine's own rules' chords are left out, so that the chords given are not one with theirs.
+ */
 function offeredAtEnd(
-  rule: BehindRule,
+  rules: BehindRule | readonly BehindRule[],
   leader: (chord: ChordHypothesis) => ChordHypothesis = (each) => each,
 ) {
   const snapshot = lastSnapshot();
-  const hypotheses = new Revision(snapshot.hypotheses);
+  const hypotheses = new Revision(
+    new Map(
+      [...snapshot.hypotheses].filter(([, each]) => !isOfferedBehind(each)),
+    ),
+  );
   const found = hypotheses.get(LEADER) as ChordHypothesis;
   hypotheses.set(LEADER, leader(found));
-  const ranking = snapshot.rankings.Chord;
-  if (ranking === undefined) throw new Error("No chord ranking.");
+  const ranked = snapshot.rankings.Chord;
+  if (ranked === undefined) throw new Error("No chord ranking.");
+  const ranking = {
+    ...ranked,
+    alternatives: ranked.alternatives.filter((each) => hypotheses.has(each.id)),
+  };
   const offered = chordsBehind(
     snapshot.heard,
     hypotheses,
     ranking,
     C_MAJOR,
-    [rule],
+    [rules].flat(),
     () => false,
   );
   return { ...offered, hypotheses, snapshot };
@@ -222,6 +234,35 @@ describe("chordsBehind", () => {
       () => false,
     );
     expect(companionOf(again.chords)?.status).toBe("Unlikely");
+  });
+});
+
+describe("chordsBehind, where two rules offer the same chord from the same start", () => {
+  const twoRules = (ends: readonly [number?, number?] = []) => [
+    ruleOffering(chord("D", "Minor"), ends[0]),
+    { ...ruleOffering(chord("D", "Minor"), ends[1]), name: "other" },
+  ];
+
+  it("offers one chord", () => {
+    expect(offeredAtEnd(twoRules()).chords).toHaveLength(1);
+  });
+
+  it("lists both rules as its reasons", () => {
+    const [offered] = offeredAtEnd(twoRules()).chords;
+    expect(offered?.behind?.reasons.map((each) => each.rule)).toEqual([
+      "test",
+      "other",
+    ]);
+  });
+
+  it("keeps it offered while one rule still has it hold", () => {
+    const [offered] = offeredAtEnd(twoRules([1, undefined])).chords;
+    expect(offered && isLive(offered)).toBe(true);
+  });
+
+  it("holds it up to the end of the rule that still has it hold", () => {
+    const [offered] = offeredAtEnd(twoRules([1, undefined])).chords;
+    expect(offered?.end).toBe(2);
   });
 });
 

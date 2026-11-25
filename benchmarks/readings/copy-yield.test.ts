@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  behindForTest,
+  chordForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -20,7 +23,7 @@ const copyOf = (
 ): ChordHypothesis => ({
   ...chordForTest(id, [0, 2]),
   chord: chord(root, quality),
-  behind: { leaderId: "c", rule },
+  behind: behindForTest("c", rule),
 });
 
 const readingOf = (hypotheses: readonly Hypothesis[]) => ({

@@ -7,7 +7,10 @@ import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  behindForTest,
+  chordForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   melody,
@@ -150,25 +153,25 @@ describe("toAnalysis, for chords offered behind the likelier chord in Clementi's
       ?.claim;
 
   it("says a chord a lone line implies is one the beat's first note could belong to", () => {
-    expect(claimOf("chord:0:C:behind:loneLine:F")).toBe(
+    expect(claimOf("behind:F:0")).toBe(
       "The notes here form an F-major triad, with C in the bass. Only one note is struck at the start of the beat, and this chord is one that note could belong to.",
     );
   });
 
   it("says a chord a lone leading tone implies is one that note could belong to, beside a bass held on", () => {
-    expect(claimOf("chord:0:C:behind:loneLeadingTone:B°")).toBe(
+    expect(claimOf("behind:B°:16")).toBe(
       "The notes here form a diminished triad on B, over a held C. Only the leading tone is struck at the start of the beat, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
     );
   });
 
   it("says a chord under accented dissonances is the one they move into by step", () => {
-    expect(claimOf("chord:0:C:behind:oneMember:F")).toBe(
+    expect(claimOf("behind:F:12")).toBe(
       "The notes here form an F-major triad, with C in the bass. At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
     );
   });
 
   it("says a chord of the same notes on another root does the same job in the key", () => {
-    expect(claimOf("chord:0:C:behind:oneFunction:Am")).toBe(
+    expect(claimOf("behind:Am:0")).toBe(
       "The notes here form an A-minor triad, with C in the bass. The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
     );
   });
@@ -315,7 +318,7 @@ describe("describedOf, for a chord offered behind another over a bass that moves
       "The notes here form a major-minor seventh chord on G, over a held C.",
     chord: chord("G", "DominantSeventh"),
     basses,
-    behind: { leaderId: "chord:0:C", rule: "oldChordThroughLeap" },
+    behind: behindForTest("chord:0:C", "oldChordThroughLeap"),
   };
 
   it("names each note the bass moves through, not only the first", () => {

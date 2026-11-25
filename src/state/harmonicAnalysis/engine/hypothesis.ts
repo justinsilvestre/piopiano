@@ -76,19 +76,34 @@ export type ChordHypothesis = Base &
      * Each costs the chord in the ranking until that member is heard (see `openingDoubts.ts`).
      */
     doubts: readonly number[];
-    /** For a chord offered behind another (see `chordsBehind.ts`), the chord it is offered behind and the rule that offers it. */
+    /** For a chord offered behind another (see `chordsBehind.ts`), the chords it is offered behind and the rules that offer it. */
     behind?: Behind;
   }>;
 
 /**
- * The chord a chord offered behind another follows, by id, the name of the rule that offers it,
- * and whether that rule has it stand on its own, needing none of what it rests on.
+ * Why a chord is offered behind others: every rule that offers it from its start, each with the chord it was offered behind.
+ * The chord ranks behind the leader of the reason that stands best, named first by `leaderId` and `rule`.
+ * It needs none of what it rests on where one of its rules has it stand on its own.
  */
 export type Behind = Readonly<{
   leaderId: string;
   rule: string;
+  reasons: readonly BehindReason[];
   standsOnItsOwn?: boolean;
 }>;
+
+/** A rule that offers a chord behind a leader, by name, the leader by id, and the condition the rule found met. */
+export type BehindReason = Readonly<{
+  leaderId: string;
+  rule: string;
+  offeredOn: Reason;
+}>;
+
+/** The names of the rules that offer the chord behind others, none where it is not offered behind another. */
+export function rulesOfferingBehind(hypothesis: Hypothesis): readonly string[] {
+  if (hypothesis.kind !== "Chord") return [];
+  return hypothesis.behind?.reasons.map((each) => each.rule) ?? [];
+}
 
 /**
  * Whether the hypothesis is a chord offered behind another: one that what reads the chords heard sees as any other chord,
