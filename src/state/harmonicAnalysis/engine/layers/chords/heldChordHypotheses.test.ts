@@ -116,6 +116,16 @@ describe("held chords heard by the engine", () => {
     expect(labelsOf(events, "HeldChord")).toEqual([]);
   });
 
+  it("hears no tonic held up to its six-four, which does not return to the tonic", () => {
+    const events = chords(
+      ["E3", "G4", "C5", "E5"],
+      ["F3", "G4", "B4", "D5"],
+      ["G3", "G4", "C5", "E5"],
+      ["D3", "F4", "A4", "D5"],
+    );
+    expect(labelsOf(events, "HeldChord")).toEqual([]);
+  });
+
   it("hears no tonic held from its six-four", () => {
     const events = chords(
       ["G2", "C4", "E4", "G4"],

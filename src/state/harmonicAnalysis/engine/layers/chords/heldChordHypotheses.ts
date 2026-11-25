@@ -217,7 +217,7 @@ function numeralsByChord(
 /**
  * The longest span held from the chord at the index: through the chords after it while each bass moves by step or stays, from chord to chord
  * and through any events between them that no chord on the path takes in, and while the key heard stays the tonic's,
- * to the last return of its harmony, or to the first arrival of the dominant, if a chord of another harmony comes between.
+ * to the last return of its harmony as a tonic, or to the first arrival of the dominant, if a chord of another harmony comes between.
  * Where a pre-dominant has come since the tonic's last return when the dominant arrives, the span ends where that pre-dominant begins instead,
  * if a chord of another harmony comes between the tonic and it.
  * The given function finds a chord's numerals in the tonic's key, or nothing where the key heard at the chord is another.
@@ -247,7 +247,7 @@ function spanFrom(
       else if (hasOther) end = after;
       break;
     }
-    if (isSameHarmony(first.chord.chord, after.chord.chord)) {
+    if (isReturn(first, after)) {
       if (hasOther) end = after;
       predominant = undefined;
     } else {
@@ -257,6 +257,19 @@ function spanFrom(
     }
   }
   return end === undefined ? [] : [{ from: first, to: end }];
+}
+
+/**
+ * Whether the chord is the tonic's harmony heard again as a tonic: its triad over its root or third in the bass.
+ * The tonic function holds the tonic triad in root position or first inversion only (Burstein & Straus, p. 115),
+ * so the triad over another bass, such as its fifth or a note outside it, embellishes the passage rather than returning to the tonic.
+ */
+function isReturn(tonic: Placed, chord: Placed): boolean {
+  const [root, third] = pitchClassesOf(tonic.chord.chord);
+  return (
+    isSameHarmony(tonic.chord.chord, chord.chord.chord) &&
+    (chord.bass === root || chord.bass === third)
+  );
 }
 
 /**
