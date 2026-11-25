@@ -30,7 +30,10 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
-import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
+import {
+  notesStruckBetween,
+  soundingBetween,
+} from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
@@ -101,10 +104,9 @@ function rootNoteIds(
     return within.map((note) => note.id);
   const reach = reachOf(heard, leader.start);
   const members = pitchClassesOf(chord);
-  return heard.notes
+  return notesStruckBetween(heard, end)
     .filter(
       (note) =>
-        note.eventIndex >= end &&
         note.onset < reach - TOLERANCE &&
         isRoot(note) &&
         soundingAt(heard, note.eventIndex).every((each) =>

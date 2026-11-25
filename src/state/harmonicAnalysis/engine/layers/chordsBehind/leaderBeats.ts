@@ -4,10 +4,8 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
-import type {
-  ObservedEvent,
-  ObservedNote,
-} from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
+import type { ObservedEvent } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   type Chord,
   pitchClassesOf,
@@ -83,14 +81,8 @@ export function membersWithin(
   chord: Chord,
   { start, end }: Readonly<{ start: number; end: number | undefined }>,
 ): readonly number[] {
-  const onset = heard.events[start]?.onset ?? heard.time;
   const members = pitchClassesOf(chord);
-  return heard.notes
-    .filter(
-      (note: ObservedNote) =>
-        (end === undefined || note.eventIndex < end) &&
-        (note.eventIndex >= start || note.end > onset + TOLERANCE) &&
-        members.includes(note.pitchClass),
-    )
+  return soundingBetween(heard, start, end)
+    .filter((note) => members.includes(note.pitchClass))
     .map((note) => note.id);
 }
