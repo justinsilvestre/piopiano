@@ -428,6 +428,7 @@ export function revised(
   const notesHeard = hasStopped(heard)
     ? heardUpTo(heard.observations, heard.eventIndex - 1)
     : heard;
+  let chordTiesBehind: ReadonlySet<string> = new Set();
   const rankChordsWithBass = () => {
     const ranked = rankChordsAndBasses(notesHeard, found, before, {
       start: memory.rankingStarts.Chord,
@@ -437,6 +438,7 @@ export function revised(
     rankings.Chord = ranked.rankings.Chord;
     rankings.Bass = ranked.rankings.Bass;
     rankingStarts.Chord = ranked.startAfter;
+    chordTiesBehind = ranked.tiedBehind;
     add(
       ranked.unlikely.map((each) => ({
         ...each,
@@ -617,7 +619,10 @@ export function revised(
     .filter(({ repeatedIds }) => !repeatedIds.some(isKept))
     .map((each) => each.judged);
   if (released.length > 0) followed.push(...openChords(released));
-  offerChordsBehind(heard, found, rankings, keyHeard, isSettled);
+  offerChordsBehind(heard, found, rankings, keyHeard, {
+    isSettled,
+    tiedBehind: chordTiesBehind,
+  });
   const chords = [...opened, ...released];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
@@ -753,7 +758,13 @@ function offerChordsBehind(
   found: Revision,
   rankings: Partial<Record<RankedKind, Ranking>>,
   keyHeard: string | undefined,
-  isSettled: (id: string) => boolean,
+  {
+    isSettled,
+    tiedBehind,
+  }: Readonly<{
+    isSettled: (id: string) => boolean;
+    tiedBehind: ReadonlySet<string>;
+  }>,
 ): void {
   const ranking = rankings.Chord;
   if (ranking === undefined) return;
@@ -765,6 +776,7 @@ function offerChordsBehind(
     key?.kind === "Key" ? key.key : undefined,
     [...BEHIND_RULES, behindSetAside(found)],
     isSettled,
+    tiedBehind,
   );
   for (const chord of offered.chords) found.set(chord.id, chord);
   rankings.Chord = offered.ranking;

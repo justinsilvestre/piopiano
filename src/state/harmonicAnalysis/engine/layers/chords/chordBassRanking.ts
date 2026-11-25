@@ -41,6 +41,7 @@ import {
   resolutionCostsAmong,
   resolvesSixFour,
 } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import { sameRootTiesBehind } from "#state/harmonicAnalysis/engine/layers/chords/sameRootTies.ts";
 import {
   keyOnPathAt,
   keysCoveringFinder,
@@ -60,6 +61,7 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/ranking/hypothesisCosts.ts";
+import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import {
   type PathTables,
   pathStartAt,
@@ -136,6 +138,8 @@ export function rankChordsAndBasses(
   chordsAfter: ReadonlyMap<string, ChordAfter>;
   /** Where the ranking starts from at the next event. */
   startAfter: JointStart | undefined;
+  /** The chords that stand behind a reading of their root they tie with (see `sameRootTies.ts`). */
+  tiedBehind: ReadonlySet<string>;
 }> {
   const first = start?.path.event ?? 0;
   const ranked = (kind: Side) =>
@@ -147,9 +151,10 @@ export function rankChordsAndBasses(
         !isBeyondHindsight(each, first),
     );
   const keysAt = keysHeardAtFinder(hypotheses, keyPath);
+  const soundingIn = soundingFinder(heard);
   const chords = inKeyOrder(
     ranked("Chord") as ChordHypothesis[],
-    soundingFinder(heard),
+    soundingIn,
     (event) => keysAt(event).likeliest,
   );
   const basses = ranked("Bass") as BassHypothesis[];
@@ -187,6 +192,7 @@ export function rankChordsAndBasses(
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
   const sides = { Chord: chords, Bass: basses } as const;
   const unlikely: Hypothesis[] = [];
+  let tiedBehind: ReadonlySet<string> = new Set();
   const throughChords = new Map<string, readonly Segment[]>();
   const bassSideOf = sideFinder(pairs, "Bass", hypotheses);
   const bassShortfallOf = ownShortfallFinder(
@@ -242,6 +248,17 @@ export function rankChordsAndBasses(
       };
       for (const each of sides[side].filter(isUnlikely))
         unlikely.push({ ...each, status: "Unlikely", reasons: [reason] });
+      // A chord tied with a reading of its root that leads it stands one halving of likelihood behind that reading.
+      const behindTies =
+        side === "Chord"
+          ? sameRootTiesBehind(
+              chords.filter(isWithin),
+              soundingIn,
+              (id) => onBest.has(id),
+              (id) => shortfallOf(id) <= TOLERANCE,
+            )
+          : new Set<string>();
+      if (side === "Chord") tiedBehind = behindTies;
       const alternatives = sides[side]
         .filter(
           (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
@@ -253,7 +270,9 @@ export function rankChordsAndBasses(
           if (side === "Chord") throughChords.set(each.id, through);
           return {
             id: each.id,
-            shortfall: shortfallOf(each.id),
+            shortfall:
+              shortfallOf(each.id) +
+              (behindTies.has(each.id) ? HALVING_SHORTFALLS.Chord : 0),
             detour: detourAfter(settledSide, windowSide, sideOf(through)),
           };
         })
@@ -286,6 +305,7 @@ export function rankChordsAndBasses(
     rankings,
     bassesUnderChords,
     chordsAfter,
+    tiedBehind,
     startAfter:
       horizon <= first
         ? start
