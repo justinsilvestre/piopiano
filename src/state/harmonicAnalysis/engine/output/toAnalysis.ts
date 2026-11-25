@@ -346,7 +346,7 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   arpeggiatedSeventh:
     "Its root is played on a stronger beat just before, and the likelier chord's notes are its upper notes, so the notes from that beat on can be heard as this one seventh chord, played one note at a time.",
   seventhFromTriad:
-    "The likelier chord's notes are the upper notes of this seventh chord, and its root sounds with them or arrives just after, so the notes can be heard as one seventh chord.",
+    "The likelier chord's notes are the upper notes of this seventh chord, and its root sounds with them or arrives just after, so the notes can be heard as one seventh chord. It lasts as long as the notes that follow are its own or only decorate them.",
   withoutDissonance:
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
   triadBeforeSeventh:
