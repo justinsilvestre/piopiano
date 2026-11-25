@@ -37,6 +37,10 @@ describe("held chords heard by the engine", () => {
       ]);
     });
 
+    it("gives way to the pre-dominant and dominant at its end", () => {
+      expect(heldIn(events).map((each) => each.givesWay)).toEqual([true]);
+    });
+
     it("keeps the chords on the surface on the best path", () => {
       expect(
         snapshotsOf(events)
@@ -46,6 +50,34 @@ describe("held chords heard by the engine", () => {
           ),
       ).toBe(false);
     });
+  });
+
+  describe("over a pre-dominant leading on to the dominant", () => {
+    const events = chords(
+      ["C3", "Eb4", "G4", "C5"],
+      ["Bb2", "D4", "G4", "D5"],
+      ["Ab2", "Eb4", "Ab4", "C5"],
+      ["Ab2", "Eb4", "F#4", "C5"],
+      ["G2", "D4", "G4", "B4"],
+    );
+
+    it("offers the tonic held behind the chords it spans, at half their likelihood", () => {
+      const last = snapshotsOf(events).at(-1);
+      expect(
+        heldIn(events).map((each) => last?.likelihoods.get(each.id)),
+      ).toEqual([0.5]);
+    });
+  });
+
+  it("does not give way where the tonic returns after the pre-dominant", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["D3", "F4", "A4", "D5"],
+      ["E3", "G4", "C5", "E5"],
+      ["F3", "G4", "B4", "D5"],
+      ["G2", "G4", "B4", "D5"],
+    );
+    expect(heldIn(events).map((each) => each.givesWay)).toEqual([false]);
   });
 
   it("hears a chord held between two hearings of it, a neighbor chord between them", () => {

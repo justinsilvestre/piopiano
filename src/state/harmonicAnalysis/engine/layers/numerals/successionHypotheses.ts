@@ -14,11 +14,15 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isTonicBeforeItsSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
+import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import {
   type KeyStanding,
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/layers/keys/keyStanding.ts";
+import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import {
   modulo,
   pitchClassOf,
@@ -37,7 +41,11 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { familyOf, symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  familyOf,
+  pitchClassesOf,
+  symbolOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import { dominantWithSubstitutedSixth } from "#state/harmonicAnalysis/patterns/dominantWithSubstitutedSixth.ts";
 import {
   type Key,
@@ -53,6 +61,7 @@ import {
 import {
   isDominantOfKey,
   isTonic,
+  type Numeral,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
@@ -82,9 +91,9 @@ const OWN_PATTERNS: readonly Pattern[] = [
  * Mediant chains are followed again from every chromatic mediant relationship, of which there are few.
  */
 export function derivedSuccessions(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
-  latest: number,
   standing: KeyStanding = keysByStatus,
 ): readonly SuccessionHypothesis[] {
   const all = ofKinds(hypotheses, ["Chord", "Key", "Numeral", "Succession"]);
@@ -105,7 +114,7 @@ export function derivedSuccessions(
           each.kind === "Numeral" ||
           each.kind === "Chord" ||
           each.kind === "Key",
-        latest,
+        heard.eventIndex,
       ),
       standing.movedRanges,
     ),
@@ -113,7 +122,13 @@ export function derivedSuccessions(
   const found = new Map<string, SuccessionHypothesis>();
   const add = (hypothesis: SuccessionHypothesis) =>
     found.set(hypothesis.id, hypothesis);
-  for (const each of numeralSuccessions(hypotheses, numerals, near, standing))
+  const numeralsNear = numerals.filter((each) => near.has(each.id));
+  for (const each of numeralSuccessions(
+    heard,
+    hypotheses,
+    numeralsNear,
+    standing,
+  ))
     add(each);
   const pairs = mediantPairs(
     chords,
@@ -135,9 +150,9 @@ export function derivedSuccessions(
 }
 
 function numeralSuccessions(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   numerals: readonly NumeralHypothesis[],
-  near: ReadonlySet<string>,
   standing: KeyStanding,
 ): readonly SuccessionHypothesis[] {
   // The numeral after one and the keys that hold both may have settled, so they are looked up by place.
@@ -160,18 +175,15 @@ function numeralSuccessions(
     hypotheses.get(numeral.chordId)?.start;
   return numerals.flatMap((first) => {
     const { end } = first;
-    if (
-      end === undefined ||
-      !near.has(first.id) ||
-      hypotheses.get(first.chordId)?.end !== end
-    )
+    if (end === undefined || hypotheses.get(first.chordId)?.end !== end)
       return [];
     const next = startingAt(first.key, end).filter(
       (each) => chordStartOf(each) === end,
     );
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) &&
-      !isTonicArrivedFirst(hypotheses, next, second) &&
+      isTonicDenied(heard, hypotheses, second) &&
+      !isTonicArrivedFirst(heard, hypotheses, second) &&
       isHeld(first, second)
         ? [deceptive(first, second)]
         : []),
@@ -205,31 +217,70 @@ function isDeceptive(
     isDominantOfKey(first.numeral) &&
     !isSixFour &&
     isGoalInRootPosition &&
-    !isTonic(second.numeral) &&
+    !isTonicOfEitherMode(second.numeral) &&
     second.harmonicFunction !== "Dominant"
   );
 }
 
 /**
+ * Whether the numeral is the key's tonic, or in a major key the minor tonic borrowed from the parallel minor.
+ * Kostka, Payne & Almén count the minor tonic among the chords borrowed in major (p. 361), in passages whose tonal centre stays the same (p. 362),
+ * and a borrowed chord keeps the function of the diatonic chord on its degree, since moving to the parallel mode does not change the tonic
+ * (Burstein & Straus, pp. 391–392, 400). So a dominant moving to it reaches a tonic triad, and the move is not deceptive (Kostka, Payne & Almén, p. 262).
+ */
+function isTonicOfEitherMode(numeral: Numeral): boolean {
+  return (
+    isTonic(numeral) || (numeral.kind === "Borrowed" && numeral.degree === 1)
+  );
+}
+
+/**
+ * Whether a note heard of the chord after a dominant lies outside the key's tonic triad.
+ * A deceptive progression is a dominant followed by something other than the tonic triad (Kostka, Payne & Almén, p. 262).
+ * Where every note heard so far also belongs to the tonic triad, as where the tonic's third sounds alone, the notes have not yet shown
+ * that something other than the tonic followed.
+ */
+function isTonicDenied(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  second: NumeralHypothesis,
+): boolean {
+  const chord = hypotheses.get(second.chordId);
+  if (chord?.kind !== "Chord") return false;
+  const tonic = pitchClassesOf({
+    root: second.key.tonic,
+    quality: second.key.mode,
+  });
+  return chord.memberIds.some((id) => {
+    const note = noteOf(heard, id);
+    return note !== undefined && !tonic.includes(note.pitchClass);
+  });
+}
+
+/**
  * Whether the chord after a dominant was first heard as the key's tonic triad, its seventh entering only after the beat it arrived on,
- * so that the tonic triad is offered behind it (see `behindTriadBeforeSeventh.ts`).
+ * so that the tonic triad may be offered behind it (see `behindTriadBeforeSeventh.ts`). This holds from the moment the seventh is struck, before the triad is offered.
  * A deceptive progression is a dominant followed by something other than the tonic triad (Kostka, Payne & Almén, p. 262).
  * A tonic that takes a minor seventh replaces the tonic, as V⁷/IV, only where the seventh sounds at the tonic's arrival (Caplin, *Cadence*, pp. 153, 157);
  * where the tonic triad arrives first, the arrival completes the authentic cadence and V⁷/IV begins a prolongation of the tonic after it (p. 533).
  */
 function isTonicArrivedFirst(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  alongside: readonly NumeralHypothesis[],
   second: NumeralHypothesis,
 ): boolean {
-  return alongside.some((each) => {
-    const chord = hypotheses.get(each.chordId);
-    return (
-      chord?.kind === "Chord" &&
-      chord.behind?.leaderId === second.chordId &&
-      isTonicBeforeItsSeventh(hypotheses, each)
-    );
-  });
+  const chord = hypotheses.get(second.chordId);
+  return (
+    chord?.kind === "Chord" &&
+    pitchClassOf(chord.chord.root) === pitchClassOf(second.key.tonic) &&
+    behindTriadBeforeSeventh.offerOf(
+      heard,
+      chord,
+      second.key,
+      undefined,
+      () => undefined,
+    ) !== undefined
+  );
 }
 
 function isSubstitutedSixth(

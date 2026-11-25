@@ -60,6 +60,7 @@ export const HALVING_SHORTFALLS = {
 /**
  * A chord offered behind another that the chord ranking does not hold, as one its leader has left behind, is half as likely as its leader,
  * as it is where the ranking holds it (see `chordsBehind.ts`).
+ * A held harmony that gives way to the pre-dominant and dominant it spans is offered behind those chords in the same way (see `heldChordHypotheses.ts`).
  */
 const BEHIND = 0.5;
 
@@ -170,7 +171,12 @@ export function likelihoodsAmong(
           likelihoodUnder(hypothesis),
         ),
         likelihoodAsGoal(hypothesis),
-      ) * (ownRank === undefined && isOfferedBehind(hypothesis) ? BEHIND : 1);
+      ) *
+        (ownRank === undefined &&
+        (isOfferedBehind(hypothesis) ||
+          (hypothesis.kind === "HeldChord" && hypothesis.givesWay))
+          ? BEHIND
+          : 1);
     found.set(hypothesis.id, likelihood);
     return likelihood;
   };

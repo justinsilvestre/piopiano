@@ -4,6 +4,7 @@ import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
   burstein,
+  caplin,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -108,6 +109,10 @@ export const heldHarmony: Pattern = {
     {
       text: "Kostka calls expanding the domain of a chord through subsidiary chords prolongation, as when a weak V⁶₅ prolongs the tonic up to the root-position V of a larger I–V progression.",
       citation: kostka(99),
+    },
+    {
+      text: "Caplin sets a prolongation, which sustains one harmony through subordinate ones, apart from a cadential progression, whose pre-dominant and root-position dominant are harmonies of their own.",
+      citation: caplin(22),
     },
   ],
   presupposes: ["passing-chord", "neighbor-chord"],

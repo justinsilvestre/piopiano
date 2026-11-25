@@ -127,6 +127,8 @@ export type HeldChordHypothesis = Base &
     chord: Chord;
     /** Which member of the chord is lowest where the span begins, from 0 for the root. */
     bassMember: number;
+    /** Whether a pre-dominant within the span leads on to the dominant that ends it, so that the held harmony is offered behind the chords it spans. */
+    givesWay: boolean;
   }>;
 
 export type EmbellishmentHypothesis = Base &
