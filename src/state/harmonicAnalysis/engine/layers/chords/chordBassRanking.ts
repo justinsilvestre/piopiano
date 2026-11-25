@@ -151,9 +151,10 @@ export function rankChordsAndBasses(
         !isBeyondHindsight(each, first),
     );
   const keysAt = keysHeardAtFinder(hypotheses, keyPath);
+  const soundingIn = soundingFinder(heard);
   const chords = inKeyOrder(
     ranked("Chord") as ChordHypothesis[],
-    soundingFinder(heard),
+    soundingIn,
     (event) => keysAt(event).likeliest,
   );
   const basses = ranked("Bass") as BassHypothesis[];
@@ -252,6 +253,7 @@ export function rankChordsAndBasses(
         side === "Chord"
           ? sameRootTiesBehind(
               chords.filter(isWithin),
+              soundingIn,
               (id) => onBest.has(id),
               (id) => shortfallOf(id) <= TOLERANCE,
             )

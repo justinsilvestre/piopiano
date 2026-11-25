@@ -21,6 +21,9 @@ const hypothesis = (
 const bm7 = hypothesis("B", "MinorSeventh");
 const bø7 = hypothesis("B", "HalfDiminishedSeventh");
 
+/** B, D and A sound, as in Bm7 and Bø7 without their fifths. */
+const sounding = () => new Set([11, 2, 9]);
+
 const tiedWith =
   (...ids: readonly string[]) =>
   (id: string) =>
@@ -32,6 +35,7 @@ describe("sameRootTiesBehind", () => {
       expect([
         ...sameRootTiesBehind(
           [bm7, bø7],
+          sounding,
           () => false,
           tiedWith(bm7.id, bø7.id),
         ),
@@ -44,6 +48,7 @@ describe("sameRootTiesBehind", () => {
       expect([
         ...sameRootTiesBehind(
           [bm7, bø7],
+          sounding,
           (id) => id === bø7.id,
           tiedWith(bm7.id, bø7.id),
         ),
@@ -54,7 +59,8 @@ describe("sameRootTiesBehind", () => {
   describe("where the reading listed first falls behind the best path", () => {
     it("puts nothing behind", () => {
       expect(
-        sameRootTiesBehind([bm7, bø7], () => false, tiedWith(bø7.id)).size,
+        sameRootTiesBehind([bm7, bø7], sounding, () => false, tiedWith(bø7.id))
+          .size,
       ).toBe(0);
     });
   });
@@ -65,6 +71,7 @@ describe("sameRootTiesBehind", () => {
       expect(
         sameRootTiesBehind(
           [hypothesis("B", "MinorSeventh", 0, 5), longer],
+          sounding,
           () => false,
           () => true,
         ).size,
@@ -77,6 +84,7 @@ describe("sameRootTiesBehind", () => {
       expect(
         sameRootTiesBehind(
           [hypothesis("D", "HalfDiminishedSeventh"), hypothesis("F", "Major")],
+          sounding,
           () => false,
           () => true,
         ).size,
@@ -85,15 +93,29 @@ describe("sameRootTiesBehind", () => {
   });
 
   describe("where a seventh chord and a triad on one root tie", () => {
-    it("puts the one listed second behind", () => {
-      const gmaj7 = hypothesis("G", "MajorSeventh");
+    const g = hypothesis("G", "Major");
+    const gmaj7 = hypothesis("G", "MajorSeventh");
+
+    it("puts the seventh chord behind where its seventh does not sound", () => {
       expect([
         ...sameRootTiesBehind(
-          [hypothesis("G", "Major"), gmaj7],
+          [g, gmaj7],
+          () => new Set([7, 11, 2]),
           () => false,
           () => true,
         ),
       ]).toEqual([gmaj7.id]);
+    });
+
+    it("puts nothing behind where its seventh sounds", () => {
+      expect(
+        sameRootTiesBehind(
+          [g, gmaj7],
+          () => new Set([7, 11, 2, 6]),
+          () => false,
+          () => true,
+        ).size,
+      ).toBe(0);
     });
   });
 });
