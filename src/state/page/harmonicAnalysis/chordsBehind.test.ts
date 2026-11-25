@@ -187,3 +187,128 @@ describe("withChordsBehind, for chords of the same name offered behind two leade
     ]);
   });
 });
+
+/** B7 heard from beat 2, offered behind from the downbeat before it, each read as V⁷/vi in G major. */
+describe("withChordsBehind, for the numeral of a chord heard from an earlier beat", () => {
+  const leader: Hypothesis = {
+    id: "B7",
+    layer: "Harmony",
+    label: "B7",
+    claim: "",
+  };
+  const earlier: Hypothesis = {
+    id: "B7:behind:earlierBeat:B7",
+    layer: "Harmony",
+    label: "B7",
+    claim: "",
+    offeredBehind: "B7",
+    dependsOn: ["B7"],
+  };
+  const numeral = (id: string, over: string): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: "G: V⁷/vi",
+    claim: "",
+    dependsOn: [over],
+  });
+  const hypotheses = [
+    leader,
+    earlier,
+    numeral("V⁷/vi", "B7"),
+    numeral("V⁷/vi earlier", earlier.id),
+  ];
+  const written = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    events: [],
+    hypotheses,
+  } satisfies Analysis;
+  const starts: Readonly<Record<string, number>> = {
+    B7: 0.25,
+    "B7:behind:earlierBeat:B7": 0,
+    "V⁷/vi": 0.25,
+    "V⁷/vi earlier": 0,
+  };
+  const shown = hypotheses.map(
+    (hypothesis): Shown => ({
+      belief: {
+        hypothesis,
+        span: { start: starts[hypothesis.id] ?? 0, end: 0.5 },
+        standing: "Live",
+        likelihood: 1,
+        shortfall: undefined,
+        fit: undefined,
+        emergedAt: 0,
+      },
+      isDerived: false,
+    }),
+  );
+  const drawn = () =>
+    withChordsBehind(written, 0, shown, 1).find(
+      ({ belief }) => belief.hypothesis.id === "V⁷/vi earlier",
+    );
+
+  it("draws it beneath the same numeral of the chord heard", () => {
+    expect(drawn()?.beneath).toBe("V⁷/vi");
+  });
+
+  it("draws it as a lead-in to that numeral", () => {
+    expect(drawn()?.isTail).toBe(true);
+  });
+
+  it("draws it over the stretch before that numeral begins", () => {
+    expect(drawn()?.belief.span).toEqual({ start: 0, end: 0.25 });
+  });
+
+  it("draws one bar where the numeral of another chord offered behind has its name over the same music", () => {
+    const other: Hypothesis = {
+      id: "E7:behind:oldChordThroughLeap:B7",
+      layer: "Harmony",
+      label: "B7/E",
+      claim: "",
+      offeredBehind: "E7",
+    };
+    const its = numeral("V⁷/vi through leap", other.id);
+    const more = [other, its].map(
+      (hypothesis): Shown => ({
+        belief: {
+          hypothesis,
+          span: { start: 0, end: 0.25 },
+          standing: "Live",
+          likelihood: 0.5,
+          shortfall: undefined,
+          fit: undefined,
+          emergedAt: 0,
+        },
+        isDerived: false,
+      }),
+    );
+    const drawnNumerals = withChordsBehind(
+      { ...written, hypotheses: [...hypotheses, other, its] },
+      0,
+      [...shown, ...more],
+      1,
+    ).filter(
+      ({ belief }) =>
+        belief.hypothesis.layer === "Function" && belief.span.start < 0.25,
+    );
+    expect(drawnNumerals).toHaveLength(1);
+  });
+
+  it("draws no lead-in to the numeral where the chord's own lead-in is not drawn", () => {
+    const withoutEarlierChord = shown.filter(
+      ({ belief }) => belief.hypothesis.id !== earlier.id,
+    );
+    expect(
+      withChordsBehind(written, 0, withoutEarlierChord, 1).map(
+        ({ belief }) => belief.hypothesis.id,
+      ),
+    ).not.toContain("V⁷/vi earlier");
+  });
+});

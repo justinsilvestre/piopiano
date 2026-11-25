@@ -3,8 +3,9 @@
  * One that is the leader's own chord heard from an earlier beat is drawn as a tail over only the stretch before the leader begins,
  * joined to it, and the two read as one chord that may begin in either place (see `tails.ts`).
  * Any other has a bar of its own over its whole stretch, even where it begins before its leader.
- * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's tail
- * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn,
+ * A reading of several chords over such a chord, such as a pair of chords, says nothing that the same reading over the leader and the chord's tail
+ * do not, so where that reading is drawn, it is not. A reading of the numerals row over it, such as its Roman numeral, is drawn as a tail of the same reading
+ * over the leader, as the chord is of its leader, where the chord's own tail is drawn. Of offered chords with the same name over overlapping stretches, one bar is drawn,
  * and the numeral of a chord left out is left out with it.
  */
 import {
@@ -30,17 +31,30 @@ export function withChordsBehind(
   until: number,
 ): readonly Shown[] {
   const byId = new Map(shown.map((each) => [each.belief.hypothesis.id, each]));
-  const isCopy = copyFinder(analysis, eventIndex, shown);
+  const copiedOf = copyFinder(analysis, eventIndex, shown);
   const placed = shown.flatMap((each) => {
     const leader = byId.get(each.belief.hypothesis.offeredBehind ?? "");
     if (leader !== undefined) return [beneath(each, leader)];
-    return isCopy(each) ? [] : [each];
+    const copied = copiedOf(each);
+    if (copied === undefined) return [each];
+    return each.belief.hypothesis.layer === "Function"
+      ? [beneath(each, copied)]
+      : [];
   });
-  const kept = withoutRepeats(placed, until);
+  const isOverOfferedChord = (bar: Shown) =>
+    bar.belief.hypothesis.layer === "Function" &&
+    groundIdsAt(analysis, eventIndex, idOf(bar)).some(
+      (id) => hypothesisOf(analysis, id)?.offeredBehind !== undefined,
+    );
+  const kept = withoutRepeats(placed, until, isOverOfferedChord);
+  const keptIds = new Set(kept.map(idOf));
   const left = new Set(placed.filter((bar) => !kept.includes(bar)).map(idOf));
+  const groundsOf = (bar: Shown) =>
+    groundIdsAt(analysis, eventIndex, idOf(bar));
   const isOverChordLeft = (bar: Shown) =>
     bar.belief.hypothesis.layer === "Function" &&
-    groundIdsAt(analysis, eventIndex, idOf(bar)).some((id) => left.has(id));
+    (groundsOf(bar).some((id) => left.has(id)) ||
+      (bar.isTail === true && !groundsOf(bar).some((id) => keptIds.has(id))));
   return kept.filter((bar) => !isOverChordLeft(bar));
 }
 
@@ -49,37 +63,35 @@ function idOf(bar: Shown): string {
 }
 
 /**
- * Finds whether a reading of several chords, or of the numerals lane, is a copy: it rests on a chord offered behind another from an earlier beat,
- * and a reading of the same lane and name that begins later rests on that chord's leader and is shown.
+ * Finds the reading that a reading of several chords, or of the numerals lane, is a copy of, if it is one: it rests on a chord offered behind another from an earlier beat,
+ * and the reading it copies, of the same lane and name, begins later, rests on that chord's leader and is shown.
  */
 function copyFinder(
   analysis: Analysis,
   eventIndex: number,
   shown: readonly Shown[],
-): (reading: Shown) => boolean {
+): (reading: Shown) => Shown | undefined {
   const chordsUnder = chordsUnderFinder(analysis, eventIndex);
   const isOverChords = ({ belief: { hypothesis } }: Shown) =>
     hypothesis.layer === "Function" ||
     (hypothesis.layer === "Harmony" && hypothesis.noteIds === undefined);
   return (reading) => {
-    if (!isOverChords(reading)) return false;
+    if (!isOverChords(reading)) return undefined;
     const { hypothesis, span } = reading.belief;
     const leaderIds = chordsUnder(hypothesis.id).flatMap((chord) => {
       const leaderId = hypothesisOf(analysis, chord)?.offeredBehind;
       return leaderId === undefined ? [] : [leaderId];
     });
-    return (
-      leaderIds.length > 0 &&
-      shown.some(
-        (other) =>
-          other !== reading &&
-          other.belief.hypothesis.layer === hypothesis.layer &&
-          other.belief.hypothesis.label === hypothesis.label &&
-          other.belief.span.start > span.start + TOLERANCE &&
-          chordsUnder(other.belief.hypothesis.id).some((id) =>
-            leaderIds.includes(id),
-          ),
-      )
+    if (leaderIds.length === 0) return undefined;
+    return shown.find(
+      (other) =>
+        other !== reading &&
+        other.belief.hypothesis.layer === hypothesis.layer &&
+        other.belief.hypothesis.label === hypothesis.label &&
+        other.belief.span.start > span.start + TOLERANCE &&
+        chordsUnder(other.belief.hypothesis.id).some((id) =>
+          leaderIds.includes(id),
+        ),
     );
   };
 }
@@ -108,17 +120,19 @@ function beneath(bar: Shown, above: Shown): Shown {
 }
 
 /**
- * The bars with one for each chord offered behind another over the same music: of such chords and of bars drawn beneath others, in the same lane,
+ * The bars with one for each chord offered behind another over the same music: of such chords, their numerals, and bars drawn beneath others, in the same lane,
  * those with the same name whose stretches overlap, and tails of chords on the same root from the same beat, the one that stands best,
  * then the likeliest, then the shortest.
  */
 function withoutRepeats(
   bars: readonly Shown[],
   until: number,
+  isOverOfferedChord: (bar: Shown) => boolean,
 ): readonly Shown[] {
   const isOffered = (bar: Shown) =>
     bar.beneath !== undefined ||
-    bar.belief.hypothesis.offeredBehind !== undefined;
+    bar.belief.hypothesis.offeredBehind !== undefined ||
+    isOverOfferedChord(bar);
   const offered = bars.filter(isOffered);
   const isAhead = (one: Shown, other: Shown) =>
     standingOrder(one.belief) - standingOrder(other.belief) ||

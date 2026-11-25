@@ -96,7 +96,9 @@ export function placedInLane(
         Number(a.isDerived) - Number(b.isDerived),
     );
   const taken = withBracketSpans(
-    withEachBeneathItsBar(withBracketsBeneath(sorted)).flatMap((each) => {
+    withNumeralTailsLast(
+      withEachBeneathItsBar(withBracketsBeneath(sorted)),
+    ).flatMap((each) => {
       const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
       return span === undefined ? [] : [{ ...each, span }];
     }),
@@ -188,6 +190,19 @@ function withEachBeneathItsBar(bars: readonly Shown[]): readonly Shown[] {
   };
   for (const bar of bars) if (!isMoved(bar)) place(bar);
   return placed;
+}
+
+/**
+ * The bars with each lead-in to a Roman numeral moved to the end, so that it takes the first row free beneath its numeral
+ * and never moves another numeral down a row as it comes and goes.
+ */
+function withNumeralTailsLast(bars: readonly Shown[]): readonly Shown[] {
+  const isNumeralTail = (bar: Shown) =>
+    bar.isTail === true && bar.belief.hypothesis.layer === "Function";
+  return [
+    ...bars.filter((bar) => !isNumeralTail(bar)),
+    ...bars.filter(isNumeralTail),
+  ];
 }
 
 /** The traces of dropped keys, in rows of their own beneath the given one, so that none lies above a key still held. */
