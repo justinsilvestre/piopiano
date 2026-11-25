@@ -32,10 +32,8 @@ import type {
   PhraseHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import {
-  isLive,
-  restsOnChordBehind,
-} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isCadenceOnChordBehind } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceOnChordBehind.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceStanding.ts";
 import { isDominantGoingStraightOn } from "#state/harmonicAnalysis/engine/layers/cadences/dominantGoingOn.ts";
 import { isWayStation } from "#state/harmonicAnalysis/engine/layers/cadences/wayStationCadence.ts";
@@ -141,12 +139,13 @@ function derivedUnits(
     !isFollowedByNothing(level, hypotheses, bestBefore)
   )
     return [];
-  // A cadence on a chord offered behind another is named, but no unit ends with it, so that the units preferred never turn on such a chord (see `chordsBehind.ts`).
+  // A cadence on a chord offered behind another is named, but no unit ends with it, so that the units preferred never turn on such a chord (see `chordsBehind.ts`),
+  // apart from a tonic triad heard before its seventh at the goal (see `isCadenceOnChordBehind`).
   const cadences = everyOfKind(hypotheses, "Cadence").filter(
     (each) =>
       isLive(each) &&
       each.cadence !== "Evaded" &&
-      !restsOnChordBehind(hypotheses, each),
+      !isCadenceOnChordBehind(hypotheses, each),
   );
   const phraseGoals = groupedByGoal(cadences);
   const afterEnds = new Set(phraseStarts(heard, phraseGoals));

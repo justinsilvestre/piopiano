@@ -14,7 +14,7 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
+import { isTonicBeforeItsSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import {
   type KeyStanding,
   keysByStatus,
@@ -171,7 +171,7 @@ function numeralSuccessions(
     );
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) &&
-      !isTonicBeforeItsSeventh(hypotheses, next, second) &&
+      !isTonicArrivedFirst(hypotheses, next, second) &&
       isHeld(first, second)
         ? [deceptive(first, second)]
         : []),
@@ -217,7 +217,7 @@ function isDeceptive(
  * A tonic that takes a minor seventh replaces the tonic, as V⁷/IV, only where the seventh sounds at the tonic's arrival (Caplin, *Cadence*, pp. 153, 157);
  * where the tonic triad arrives first, the arrival completes the authentic cadence and V⁷/IV begins a prolongation of the tonic after it (p. 533).
  */
-function isTonicBeforeItsSeventh(
+function isTonicArrivedFirst(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   alongside: readonly NumeralHypothesis[],
   second: NumeralHypothesis,
@@ -227,8 +227,7 @@ function isTonicBeforeItsSeventh(
     return (
       chord?.kind === "Chord" &&
       chord.behind?.leaderId === second.chordId &&
-      chord.behind.rule === behindTriadBeforeSeventh.name &&
-      isTonic(each.numeral)
+      isTonicBeforeItsSeventh(hypotheses, each)
     );
   });
 }
