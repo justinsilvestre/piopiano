@@ -76,7 +76,7 @@ const NO_LINE = 5;
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
- * In the chords lane, chords offered behind come after the chords as likely heard in the notes as struck, the least usual last, and otherwise in the order they begin and were offered,
+ * In the chords lane, chords offered behind one chord come with the least usual last, and otherwise in the order they begin and were offered,
  * so that a folded row hides the least usual first and each keeps its row as later ones come and go (see `inSteadyOrder`).
  * Where the row of each chord in the chords lane is given, a reading of one chord in the numerals lane lies in its chord's row or the first free row below it,
  * so that each numeral lies in line with its chord and keeps its row while its chord keeps its own.
@@ -242,10 +242,10 @@ function withBracketSpans<Taken extends Shown & { span: DefiniteSpan }>(
 
 /**
  * The bars of the chords lane in the order they are placed: from the likeliest down, a chord heard in the notes as struck before a chord offered behind another as likely,
- * the chord the way of hearing followed takes before another as likely, and of chords offered behind, in the order `copyOrderFinder` gives.
- * Of bars still alike, the one that begins first comes first. A chord offered behind follows the chord it is offered behind wherever that comes later.
- * Every other bar drawn beneath another, such as a tail or a bracket, follows that one directly, and those beneath one bar come in the order they begin,
- * and of those that begin together, in the order they were offered.
+ * the chord the way of hearing followed takes before another as likely, and of bars still alike, the one that begins first.
+ * Each bar drawn beneath another follows that one: first those joined to it, such as a tail or a bracket, in the order they begin and were offered,
+ * then the chords offered behind it, in the order `copyOrderFinder` gives, so that a folded row hides the least usual first.
+ * Each keeps its row as other chords offered behind the same chord come and go, however their likelihoods change.
  */
 function inSteadyOrder(
   analysis: Analysis,
@@ -255,37 +255,32 @@ function inSteadyOrder(
   const ids = new Set(bars.map((each) => each.belief.hypothesis.id));
   const isMoved = (bar: Shown) =>
     bar.beneath !== undefined && ids.has(bar.beneath);
-  const isJoined = (bar: Shown) => isMoved(bar) && !isCopy(bar);
   const copyOrderOf = copyOrderFinder(analysis, eventIndex, bars);
   const placed: Shown[] = [];
-  const isPlaced = new Set<string>();
-  const waiting = new Map<string, Shown[]>();
   const place = (bar: Shown) => {
-    const { id } = bar.belief.hypothesis;
     placed.push(bar);
-    isPlaced.add(id);
     sortBy(
       (other) => [
+        isCopy(other) ? 1 : 0,
+        copyOrderOf(other),
         other.belief.span.start,
         other.belief.emergedAt,
         other.belief.hypothesis.id,
       ],
-      bars.filter((other) => isJoined(other) && other.beneath === id),
+      bars.filter(
+        (other) => isMoved(other) && other.beneath === bar.belief.hypothesis.id,
+      ),
     ).forEach(place);
-    (waiting.get(id) ?? []).forEach(place);
   };
   const keyOf = (bar: Shown) => likelihoodKeyOf(bar, copyOrderOf(bar));
-  for (const bar of bars
-    .filter((bar) => !isJoined(bar))
+  bars
+    .filter((bar) => !isMoved(bar))
     .sort(
       (one, other) =>
         compareShortfalls(one.belief, other.belief) ||
         compare(keyOf(one), keyOf(other)),
-    )) {
-    const above = isMoved(bar) ? (bar.beneath as string) : undefined;
-    if (above === undefined || isPlaced.has(above)) place(bar);
-    else waiting.set(above, [...(waiting.get(above) ?? []), bar]);
-  }
+    )
+    .forEach(place);
   return placed;
 }
 

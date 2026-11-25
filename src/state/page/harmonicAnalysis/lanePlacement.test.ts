@@ -494,22 +494,21 @@ describe("placedInLane, in the chords lane", () => {
     expect(rowOf(shown, "leader")).toBe(0);
   });
 
-  it("puts a chord heard in the notes as struck above an equally likely chord offered behind", () => {
+  it("puts a chord heard in the notes as struck above an equally likely chord offered behind a chord not drawn", () => {
     const shown = [
-      leader,
-      shownOf(chord("copy", "Em", "leader"), 0.5, 1),
+      shownOf(chord("copy", "Em", "absent"), 0.5, 1),
       shownOf(chord("rival", "Am"), 0.5, 2),
     ];
-    expect(rowOf(shown, "rival")).toBe(1);
+    expect(rowOf(shown, "rival")).toBe(0);
   });
 
-  it("puts a likelier chord heard in the notes as struck above a chord offered behind", () => {
+  it("keeps a chord offered behind in the row beneath its chord when a likelier chord heard in the notes as struck overlaps it", () => {
     const shown = [
       leader,
       shownOf(chord("copy", "Em", "leader"), 0.5, 1),
       shownOf(chord("rival", "Am"), 0.6, 2),
     ];
-    expect(rowOf(shown, "rival")).toBe(1);
+    expect(rowOf(shown, "copy")).toBe(1);
   });
 
   it("puts a chord offered behind whose root sounds above one whose root is only implied", () => {
