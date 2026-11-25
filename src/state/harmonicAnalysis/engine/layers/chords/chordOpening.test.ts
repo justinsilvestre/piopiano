@@ -591,37 +591,10 @@ describe("openedChords", () => {
       ...after.map((name, index) => sixteenth(7 / 16 + index / 16, name)),
     ];
 
-    it("opens the dominant seventh chord from where the triad began, where the seventh falls by step", () => {
+    it("opens the dominant seventh chord from the seventh, where it falls by step", () => {
       expect(
         hypothesisAt(snapshotsOf(thenFrom("E6", "D6")), 11, "chord:10:G7"),
       ).toBeDefined();
-    });
-
-    it("opens none where the seventh is the second of two passing tones", () => {
-      const left = (at: number, name: string): TestEvent => ({
-        at: 1 + at,
-        notes: [{ name, length: 1 / 8, hand: "LeftHand" }],
-      });
-      const chromaticBass: readonly TestEvent[] = [
-        block(0, ["C3", "E4", "G4", "C5"]),
-        block(0.25, ["F3", "F4", "A4", "C5"]),
-        block(0.5, ["G3", "D4", "G4", "B4"]),
-        block(0.75, ["C3", "E4", "G4", "C5"]),
-        {
-          at: 1,
-          notes: [
-            { name: "G2", length: 1 / 8, hand: "LeftHand" },
-            { name: "B4", length: 1 / 4 },
-            { name: "D5", length: 1 / 4 },
-          ],
-        },
-        left(1 / 8, "F#2"),
-        left(1 / 4, "F2"),
-        left(3 / 8, "E2"),
-      ];
-      expect(
-        hypothesisAt(snapshotsOf(chromaticBass), 7, "chord:4:G7"),
-      ).toBeUndefined();
     });
 
     it("opens none where the seventh leaps away", () => {
