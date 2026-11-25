@@ -522,6 +522,7 @@ function LaneRow({
                 isLinked={linked.has(bar.belief.hypothesis.id)}
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
                 isBracket={bar.isBracket === true}
+                isBehind={bar.isBehind === true}
                 isClosed={bar.isClosed === true}
                 change={bar.change}
                 emphasis={bar.emphasis}
@@ -636,6 +637,7 @@ const BarButton = memo(function BarButton({
   isLinked,
   isJoinedTo,
   isBracket,
+  isBehind,
   isClosed,
   change,
   emphasis,
@@ -658,6 +660,8 @@ const BarButton = memo(function BarButton({
   isJoinedTo: boolean;
   /** Whether the bar is drawn as a bracket under the bars it takes in, so that pointing at it outlines those bars too. */
   isBracket: boolean;
+  /** Whether the bar is a chord offered behind the chord above it, or a numeral of one, drawn with a solid edge and plain type. */
+  isBehind: boolean;
   /** Whether the bar is a group closed by its cadence, so that it ends with a firm edge. */
   isClosed: boolean;
   change: Bar["change"];
@@ -681,6 +685,7 @@ const BarButton = memo(function BarButton({
         leads && "leads",
         isLinked && "linked",
         isBracket && "bracket",
+        isBehind && "behind",
         isClosed && "closed",
         (standing !== "Live" || rank === "SetAside") && "set-aside",
         pieces && "pieced",
