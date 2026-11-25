@@ -22,7 +22,10 @@ import {
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysis/droppedKeys.ts";
 import { isHeldHarmony } from "#state/page/harmonicAnalysis/heldHarmony.ts";
-import { behindNumeralTakenFilter } from "#state/page/harmonicAnalysis/numeralsBeside.ts";
+import {
+  augmentedSixthUntakenFilter,
+  behindNumeralTakenFilter,
+} from "#state/page/harmonicAnalysis/numeralsBeside.ts";
 import { isPartOfPeriod } from "#state/page/harmonicAnalysis/phraseForms.ts";
 import type { Stretch } from "#state/page/harmonicAnalysis/stretch.ts";
 
@@ -214,6 +217,7 @@ export function shownAt(
  * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
  * a reading of a chord as an embellishing chord, such as a cadential six-four, beside a numeral the interpretation takes (see `besideNumeralTakenFilter`),
  * the numeral of a chord offered behind the chord of a numeral it takes, in that numeral's key (see `behindNumeralTakenFilter`),
+ * the numeral of an augmented sixth chord it takes where it takes none of that chord (see `augmentedSixthUntakenFilter`),
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
  * What a hypothesis rests on is what it rests on after the given event.
  */
@@ -230,9 +234,11 @@ export function alongsideFilter(
       .filter((ground) => ground.layer === "Voice");
     return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
   };
-  const besideTaken = [besideNumeralTakenFilter, behindNumeralTakenFilter].map(
-    (filter) => filter(analysis, eventIndex, memberIds),
-  );
+  const besideTaken = [
+    besideNumeralTakenFilter,
+    behindNumeralTakenFilter,
+    augmentedSixthUntakenFilter,
+  ].map((filter) => filter(analysis, eventIndex, memberIds));
   return (belief) => {
     const { hypothesis } = belief;
     return (

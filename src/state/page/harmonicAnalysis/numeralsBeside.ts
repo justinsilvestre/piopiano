@@ -122,6 +122,38 @@ export function behindNumeralTakenFilter(
   };
 }
 
+/**
+ * Whether a numeral names an augmented sixth chord the interpretation takes where it takes no numeral of that chord, as where the key followed
+ * is one the chord has no numeral in. An augmented sixth chord is named in the key whose sixth degree is its bass, whatever key it is heard in,
+ * so its likeliest numeral as an augmented sixth chord is shown.
+ */
+export function augmentedSixthUntakenFilter(
+  analysis: Analysis,
+  eventIndex: number,
+  memberIds: ReadonlySet<string>,
+): (belief: Belief) => boolean {
+  const likeliestOf = (chord: string) => {
+    const numerals = numeralsOf(analysis, eventIndex, chord);
+    if (numerals.some((numeral) => memberIds.has(numeral.hypothesis.id)))
+      return undefined;
+    return numerals
+      .filter(
+        (numeral) =>
+          numeral.standing === "Live" &&
+          numeral.hypothesis.pattern?.id === augmentedSixthChord.id,
+      )
+      .sort(compareByLikelihood)[0]?.hypothesis.id;
+  };
+  return ({ hypothesis }) =>
+    hypothesis.pattern?.id === augmentedSixthChord.id &&
+    groundIdsAt(analysis, eventIndex, hypothesis.id).some(
+      (chord) =>
+        hypothesisOf(analysis, chord)?.layer === "Harmony" &&
+        memberIds.has(chord) &&
+        likeliestOf(chord) === hypothesis.id,
+    );
+}
+
 /** Finds the likeliest diatonic numeral the notes leave standing of a chord, by id, among those in a key the interpretation takes over it. */
 function diatonicFinder(
   analysis: Analysis,

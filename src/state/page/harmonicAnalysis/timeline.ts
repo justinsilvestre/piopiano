@@ -97,8 +97,8 @@ export type Bar = Readonly<{
    */
   isBehind?: boolean;
   /**
-   * Whether the bar's label keeps the key it names in every form, as the numeral of a chord offered behind does where it names another key
-   * than a numeral the way of hearing followed takes over the same music, so that its short form is not read in that key.
+   * Whether the bar's label keeps the key it names in every form, as a numeral the way of hearing followed does not take does where it names another key
+   * than a numeral it takes over the same music, so that its short form is not read in that key.
    */
   keepsKey?: boolean;
   /** For a group or phrase that may begin elsewhere, a mark at each other beginning, on the bar's line; the marks are joined to the bar as a tail is. */
@@ -274,8 +274,9 @@ function lanesWorkedOut(
         ...tabJoinedOf(tabOf, tabDrawn({ ...bar, tabOf })),
         ...(takesIn ? { joinedTo: takesIn, isBracket: true } : {}),
         ...(tailOf === undefined && isOfferedBehind(bar.belief)
-          ? { isBehind: true, ...(keepsKey(bar) ? { keepsKey: true } : {}) }
+          ? { isBehind: true }
           : {}),
+        ...(!isFollowed(bar.belief) && keepsKey(bar) ? { keepsKey: true } : {}),
         roomEnd: Math.min(
           analysis.length,
           ...placed

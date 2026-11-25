@@ -710,3 +710,70 @@ describe("alongsideFilter with a chord offered behind that has no numeral in its
     expect(isAlongside("B♭: v")).toBe(false);
   });
 });
+
+/**
+ * The Italian sixth on A♭ heard where the way of hearing followed is in G major, as at K457/3 m. 180 in hindsight. The numerals read it only in C minor,
+ * where it leads to the dominant, G, and in E♭ major as a borrowed chord.
+ */
+describe("alongsideFilter with an augmented sixth chord heard, with no numeral taken", () => {
+  const numeral = (
+    id: string,
+    dependsOn: readonly string[],
+    pattern: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    dependsOn,
+    pattern,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      { id: "G major", layer: "Key", label: "G major", claim: "" },
+      { id: "C minor", layer: "Key", label: "C minor", claim: "" },
+      { id: "E♭ major", layer: "Key", label: "E♭ major", claim: "" },
+      { id: "A♭It⁺⁶", layer: "Harmony", label: "A♭It⁺⁶", claim: "" },
+      numeral("Cm: It⁺⁶", ["A♭It⁺⁶", "C minor"], augmentedSixthChord),
+      numeral("E♭: IV⁺⁶", ["A♭It⁺⁶", "E♭ major"], borrowedChord),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...(
+          [
+            ["G major", 0.6],
+            ["C minor", 0.4],
+            ["E♭ major", 0.3],
+            ["A♭It⁺⁶", 0.6],
+            ["Cm: It⁺⁶", 0.5],
+            ["E♭: IV⁺⁶", 0.3],
+          ] as const
+        ).map(([id, weight]) =>
+          emerged(
+            id,
+            { start: 0, end: 0.5 },
+            because("Continuity", weight, ""),
+          ),
+        ),
+      ),
+    ],
+  };
+  const isAlongside = (id: string) =>
+    alongsideFilter(
+      passage,
+      0,
+      new Set(["G major", "A♭It⁺⁶"]),
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows its numeral as an augmented sixth chord", () => {
+    expect(isAlongside("Cm: It⁺⁶")).toBe(true);
+  });
+
+  it("leaves out its numerals of other kinds", () => {
+    expect(isAlongside("E♭: IV⁺⁶")).toBe(false);
+  });
+});
