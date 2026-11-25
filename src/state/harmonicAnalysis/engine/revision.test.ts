@@ -7,6 +7,7 @@ import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   BuilderLog,
   everyOfKind,
+  meetingInAnyOrder,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 
@@ -113,6 +114,11 @@ describe("Revision", () => {
       expect(revision.beginningAt("Chord", [0]).map((each) => each.id)).toEqual(
         ["early", "also"],
       );
+    });
+
+    it("finds it by place with the listed ones when their order does not matter", () => {
+      const found = meetingInAnyOrder(settledOne(), "Chord", 4, 4);
+      expect(new Set(found)).toEqual(new Set([early, late]));
     });
 
     it("finds it near a range", () => {
