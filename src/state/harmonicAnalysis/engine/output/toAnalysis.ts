@@ -347,6 +347,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "The likelier chord's notes are the upper notes of this seventh chord, and its root sounds with them or arrives just after, so the notes can be heard as one seventh chord.",
   withoutDissonance:
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
+  triadBeforeSeventh:
+    "The likelier chord's seventh only comes in later, so the notes can also be heard as this chord, with the seventh passing through it.",
   embellishingChord:
     "Its notes move on by step or stay from the likelier chord, so it can be heard as a brief chord in passing within that one.",
   augmentedSixth:
