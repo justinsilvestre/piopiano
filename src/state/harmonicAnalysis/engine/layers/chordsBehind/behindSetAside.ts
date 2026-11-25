@@ -1,11 +1,13 @@
 /**
  * A chord the ranking sets aside, kept offered behind the chord it prefers over the same notes (see `chordsBehind.ts`):
  * where two or more members of the set-aside chord heard within the preferred chord's span are members of both chords,
- * the notes heard tell the set-aside chord from the others on its root (see `heardAsEither.ts`), and the bass is one of its members wherever it is one of the preferred chord's,
- * the set-aside chord is offered behind the preferred one over the span the two share.
+ * the notes heard tell the set-aside chord from the others on its root (see `heardAsEither.ts`), the bass is one of its members wherever it is one of the preferred chord's,
+ * and the set-aside chord is no triad whose root is still unheard, the set-aside chord is offered behind the preferred one over the span the two share.
  * Such notes fit both chords. The compatibility rule alone gives no clear preference between the two roots of two such notes, as for F♯–A (Temperley, *Cognition*, p. 150).
  * vii° and V share the dominant function, so that moving from one to the other is not a progression (Kostka, Payne & Almén, pp. 101–102),
  * and where an inverted triad without its root and the triad on its bass share a function, either analysis is correct (p. 122).
+ * But an incomplete triad almost never leaves out its root, and notes that do may be heard as a triad on another root (p. 121),
+ * so a set-aside triad is offered only once its root has been heard (see `openingDoubts.ts`), and the rule for one function speaks for the rest.
  * In a passage of passing and neighbour chords one may label every chord or only the harmony underneath (Burstein & Straus, p. 331),
  * and how to hear sonorities that are subsets, supersets or intersections of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
@@ -18,6 +20,7 @@ import {
   isLive,
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { standingDoubts } from "#state/harmonicAnalysis/engine/layers/chords/openingDoubts.ts";
 import { soundingBetween } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type {
   BehindRule,
@@ -37,6 +40,9 @@ import {
   chordId,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+
+/** The member a standing doubt names for a chord whose root is unheard. */
+const ROOT = 0;
 
 /** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
 export function behindSetAside(
@@ -73,6 +79,7 @@ function offersBeside(
       (end !== undefined && end <= start) ||
       id === chordId(leader.chord) ||
       offers.has(id) ||
+      standingDoubts(heard, each).includes(ROOT) ||
       isOfferedOnItsOwn(chords, each.chord, start)
     )
       continue;

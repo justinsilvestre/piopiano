@@ -66,18 +66,18 @@ function likelihoodBehind(
 
 describe("behindSetAside", () => {
   describe("over A and C, where E follows and the ranking sets F aside for Am", () => {
-    it("offers F behind Am, half as likely", () => {
-      expect(likelihoodBehind(overAAndC("E5"), 1, "F")).toBe(0.5);
-    });
-
-    it("ends F where its own span ends", () => {
-      expect(chordsBehind(overAAndC("E5"), 1, "F")[0]?.end).toBe(2);
+    it("offers nothing, since F's root is not heard", () => {
+      expect(chordsBehind(overAAndC("E5"), 1, "F")).toHaveLength(0);
     });
   });
 
   describe("over A and C, where F follows and the ranking sets Am aside for F", () => {
     it("offers Am behind F, half as likely", () => {
       expect(likelihoodBehind(overAAndC("F5"), 1, "Am")).toBe(0.5);
+    });
+
+    it("ends Am where its own span ends", () => {
+      expect(chordsBehind(overAAndC("F5"), 1, "Am")[0]?.end).toBe(2);
     });
   });
 
