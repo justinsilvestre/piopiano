@@ -1,6 +1,6 @@
 /**
- * The rules are asked about each stretch of the best path, a chord the ranking prefers from one event to another, only while what they read there may change.
- * They are asked again while notes still arrive within a measure of the stretch's end, and wherever the chord, the chord before it, the key heard,
+ * The rules are asked about each leader, a chord the ranking keeps over a stretch of events, on the best path or off it, only while what they read there may change.
+ * They are asked again while notes still arrive within a measure of the leader's end, and wherever the leader's record, the chord the path takes before it, the key heard,
  * or the best path up to that point has changed since the event before. Otherwise each rule's offers from the event before stand.
  * A rule that reads the other readings the analysis holds is asked at every event.
  * Listening for a measure past the stretch is a choice of the analysis: each rule reads the notes no further than that past the chord it is asked about.
@@ -15,7 +15,7 @@ import type { Heard } from "#state/harmonicAnalysis/engine/observations/heard.ts
 import { TOLERANCE } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
-/** What the rules offered about each stretch at the latest event, and what they read there, kept for the next event. */
+/** What the rules offered about each leader at the latest event, and what they read there, kept for the next event. */
 export type AskedOffers = Readonly<{
   event: number;
   key: string | undefined;
@@ -23,14 +23,14 @@ export type AskedOffers = Readonly<{
   byLeader: ReadonlyMap<string, AskedStretch>;
 }>;
 
-/** The chord a stretch of the best path takes, the chord the path takes just before it, and each rule's offers about it, by rule. */
+/** The leader, the chord the best path takes just before it, and each rule's offers about it, by rule. */
 type AskedStretch = Readonly<{
   leader: ChordHypothesis;
   before: ChordHypothesis | undefined;
   offers: ReadonlyMap<string, readonly Offer[]>;
 }>;
 
-/** Asks the rules about the stretches of the best path at the latest event, keeping the offers they made at the event before where nothing they read has changed. */
+/** Asks the rules about the leaders at the latest event, keeping the offers they made at the event before where nothing they read has changed. */
 export function offersAsker(
   heard: Heard,
   path: readonly Segment[],
