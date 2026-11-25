@@ -244,6 +244,7 @@ export function withChordGroups(
           span: { start: group.start, end: group.end },
         },
         isDerived: false,
+        isTaken: false,
       })),
     ],
     groups: new Map(groups.map(({ id, readings }) => [id, { id, readings }])),
