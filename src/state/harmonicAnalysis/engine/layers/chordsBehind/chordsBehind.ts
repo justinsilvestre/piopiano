@@ -24,6 +24,7 @@ import { segmentsByEvent } from "#state/harmonicAnalysis/engine/collections/segm
 import {
   type BehindReason,
   type ChordHypothesis,
+  type Hypothesis,
   isLive,
   isOfferedBehind,
   type Reason,
@@ -99,8 +100,11 @@ export type BehindRule = Readonly<{
    * Ranking it there is a choice of the analysis.
    */
   standsOnItsOwn?: boolean;
-  /** Whether the rule reads the other readings the analysis holds, besides the notes and the best path, so that it is asked at every event (see `askedOffers.ts`). */
-  readsOtherReadings?: boolean;
+  /**
+   * The other readings the analysis holds that the rule reads about the leader, besides the notes and the best path,
+   * so that it is asked again wherever one of them changes (see `askedOffers.ts`).
+   */
+  othersRead?: (heard: Heard, leader: ChordHypothesis) => readonly Hypothesis[];
 }>;
 
 /** How far a chord offered behind its leader ranks behind it: one halving of likelihood. */

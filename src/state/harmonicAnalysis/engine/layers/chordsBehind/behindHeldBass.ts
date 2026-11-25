@@ -12,12 +12,12 @@
  */
 
 import type {
+  CadenceHypothesis,
   ChordHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
-  chordsMeeting,
   isOfferedOnItsOwn,
   membersOf,
   notesWithin,
@@ -28,12 +28,18 @@ import type {
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import { isQualityHeard } from "#state/harmonicAnalysis/engine/layers/chordsBehind/heardAsEither.ts";
 import {
+  chordsMeeting,
+  type RivalsOf,
+  rivalsFinder,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/setAsideRivals.ts";
+import {
   bassAt,
   type Heard,
   lastEventHeard,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   chordId,
@@ -43,21 +49,60 @@ import {
 /** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
 export function behindHeldBass(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  rivalsOf: RivalsOf = rivalsFinder(hypotheses),
 ): BehindRule {
+  let cadences: readonly CadenceHypothesis[] | undefined;
+  const authenticCadences = () => {
+    cadences ??= liveAuthenticCadences(hypotheses);
+    return cadences;
+  };
   return {
     name: "heldBass",
-    readsOtherReadings: true,
+    othersRead: (heard, leader) => [
+      ...rivalsOf(heard, leader),
+      ...goalsMeeting(authenticCadences(), leader, heard),
+    ],
     offerOf: (heard, leader, _key, _before, chordAt) =>
-      offersOverHeldBass(heard, leader, { hypotheses, chordAt }),
+      offersOverHeldBass(heard, leader, {
+        rivals: rivalsOf(heard, leader),
+        cadences: authenticCadences(),
+        chordAt,
+      }),
     endOf: (_heard, _leader, chord, start) =>
       endOfShortest(hypotheses, chord, start),
   };
 }
 
 type Context = Readonly<{
-  hypotheses: ReadonlyMap<string, Hypothesis>;
+  rivals: readonly ChordHypothesis[];
+  cadences: readonly CadenceHypothesis[];
   chordAt: (event: number) => ChordHypothesis | undefined;
 }>;
+
+/** The live authentic cadences listed among the hypotheses. */
+function liveAuthenticCadences(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly CadenceHypothesis[] {
+  return ofKinds(hypotheses, ["Cadence"]).filter(
+    (each): each is CadenceHypothesis =>
+      each.kind === "Cadence" && each.cadence === "Authentic" && isLive(each),
+  );
+}
+
+/** The cadences given whose goal sounds within the leader's span heard so far. */
+function goalsMeeting(
+  cadences: readonly CadenceHypothesis[],
+  leader: ChordHypothesis,
+  heard: Heard,
+): readonly CadenceHypothesis[] {
+  const last =
+    leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
+  return cadences.filter(
+    (each) =>
+      each.goalStart <= last &&
+      (each.goalEnd === undefined || leader.start < each.goalEnd),
+  );
+}
 
 /**
  * The set-aside chords that begin within the leader's span over a held bass the leader holds, one for each chord, the earliest first.
@@ -68,9 +113,7 @@ function offersOverHeldBass(
   leader: ChordHypothesis,
   context: Context,
 ): readonly Offer[] {
-  const last =
-    leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
-  const chords = chordsMeeting(context.hypotheses, leader.start, last);
+  const chords = context.rivals;
   const offers = new Map<string, Offer>();
   const weighed = new Set<string>();
   for (const each of shortestFirst(chords.filter(isOutranked))) {
@@ -83,7 +126,7 @@ function offersOverHeldBass(
       pitchClassOf(each.chord.root) === pitchClassOf(leader.chord.root) ||
       isOfferedOnItsOwn(chords, each.chord, start) ||
       !isOverHeldBass(heard, { chord: each.chord, leader, start }, context) ||
-      isWithinAuthenticGoal(context.hypotheses, start)
+      isWithinAuthenticGoal(context.cadences, start)
     )
       continue;
     const members = membersOf(each.chord, notesWithin(heard, start, end));
@@ -133,21 +176,16 @@ function isOverHeldBass(
   );
 }
 
-/** Whether a live authentic cadence heard so far has its goal sounding at the event. */
+/** Whether one of the live authentic cadences given has its goal sounding at the event. */
 function isWithinAuthenticGoal(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadences: readonly CadenceHypothesis[],
   event: number,
 ): boolean {
-  for (const each of hypotheses.values())
-    if (
-      each.kind === "Cadence" &&
-      each.cadence === "Authentic" &&
-      isLive(each) &&
+  return cadences.some(
+    (each) =>
       each.goalStart <= event &&
-      (each.goalEnd === undefined || event < each.goalEnd)
-    )
-      return true;
-  return false;
+      (each.goalEnd === undefined || event < each.goalEnd),
+  );
 }
 
 /** The chords from the earliest start, and of those from one start, the shortest first, where a span not yet ended is longest. */

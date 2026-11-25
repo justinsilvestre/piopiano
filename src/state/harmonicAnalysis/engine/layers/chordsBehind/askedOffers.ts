@@ -2,11 +2,15 @@
  * The rules are asked about each leader, a chord the ranking keeps over a stretch of events, on the best path or off it, only while what they read there may change.
  * They are asked again while notes still arrive within a measure of the leader's end, and wherever the leader's record, the chord the path takes before it, the key heard,
  * or the best path up to that point has changed since the event before. Otherwise each rule's offers from the event before stand.
- * A rule that reads the other readings the analysis holds is asked at every event.
+ * A rule that reads the other readings the analysis holds is asked again while notes still arrive within the leader's span,
+ * and wherever the leader's record, the chord before it, the key heard, the best path up to the leader's end, or the readings it reads have changed since the event before.
  * Listening for a measure past the stretch is a choice of the analysis: each rule reads the notes no further than that past the chord it is asked about.
  */
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
-import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  ChordHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type {
   BehindRule,
   Offer,
@@ -23,11 +27,12 @@ export type AskedOffers = Readonly<{
   byLeader: ReadonlyMap<string, AskedStretch>;
 }>;
 
-/** The leader, the chord the best path takes just before it, and each rule's offers about it, by rule. */
+/** The leader, the chord the best path takes just before it, each rule's offers about it, and the other readings each rule read there, by rule. */
 type AskedStretch = Readonly<{
   leader: ChordHypothesis;
   before: ChordHypothesis | undefined;
   offers: ReadonlyMap<string, readonly Offer[]>;
+  read: ReadonlyMap<string, readonly Hypothesis[]>;
 }>;
 
 /** Asks the rules about the leaders at the latest event, keeping the offers they made at the event before where nothing they read has changed. */
@@ -57,20 +62,29 @@ export function offersAsker(
   return {
     offersOf: (leader, before, rules, ask) => {
       const last = asked?.byLeader.get(leader.id);
+      const isSameStretch =
+        last !== undefined && last.leader === leader && last.before === before;
       const isAsBefore =
-        last !== undefined &&
-        last.leader === leader &&
-        last.before === before &&
-        isPastHearing(heard, leader, unchangedUntil);
+        isSameStretch && isPastHearing(heard, leader, unchangedUntil);
+      const isHeardThrough =
+        isSameStretch && isHeardToItsEnd(heard, leader, unchangedUntil);
+      const read = new Map<string, readonly Hypothesis[]>();
       const offers = new Map(
-        rules.map((rule) => [
-          rule.name,
-          isAsBefore && !rule.readsOtherReadings
-            ? (last.offers.get(rule.name) ?? [])
-            : ask(rule),
-        ]),
+        rules.map((rule) => {
+          const readings = rule.othersRead?.(heard, leader);
+          if (readings !== undefined) read.set(rule.name, readings);
+          const isKept =
+            readings === undefined
+              ? isAsBefore
+              : isHeardThrough &&
+                isSameList(last?.read.get(rule.name), readings);
+          return [
+            rule.name,
+            isKept ? (last?.offers.get(rule.name) ?? []) : ask(rule),
+          ] as const;
+        }),
       );
-      byLeader.set(leader.id, { leader, before, offers });
+      byLeader.set(leader.id, { leader, before, offers, read });
       return offers;
     },
     asked: () => ({ event: heard.eventIndex, key: keyHeard, path, byLeader }),
@@ -94,6 +108,31 @@ function isPastHearing(
     if ((heard.events[event]?.onset ?? Number.POSITIVE_INFINITY) >= limit)
       return event <= unchangedUntil;
   return false;
+}
+
+/** Whether the leader had ended by the event before, and the best path is unchanged up to its end. */
+function isHeardToItsEnd(
+  heard: Heard,
+  leader: ChordHypothesis,
+  unchangedUntil: number,
+): boolean {
+  return (
+    leader.end !== undefined &&
+    leader.end <= heard.eventIndex &&
+    leader.end <= unchangedUntil
+  );
+}
+
+/** Whether the two lists hold the same records in the same order. */
+function isSameList(
+  before: readonly Hypothesis[] | undefined,
+  after: readonly Hypothesis[],
+): boolean {
+  return (
+    before !== undefined &&
+    before.length === after.length &&
+    before.every((each, index) => each === after[index])
+  );
 }
 
 /** The earliest event at which the two paths take different chords, or take a chord in only one of them. */

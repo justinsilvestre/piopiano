@@ -14,12 +14,17 @@ import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { setAsideRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAside.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import { isHeardAsWell } from "#state/harmonicAnalysis/engine/layers/chordsBehind/heardAsEither.ts";
+import {
+  type RivalsOf,
+  rivalsFinder,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/setAsideRivals.ts";
 
 /** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
 export function behindSetAsideAsManyNotes(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  rivalsOf: RivalsOf = rivalsFinder(hypotheses),
 ): BehindRule {
-  return setAsideRule(hypotheses, {
+  return setAsideRule(hypotheses, rivalsOf, {
     name: "setAsideAsManyNotes",
     isHeard: isHeardAsWell,
     condition:

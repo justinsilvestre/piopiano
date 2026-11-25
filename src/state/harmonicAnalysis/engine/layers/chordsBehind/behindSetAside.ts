@@ -19,13 +19,17 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
-  isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type {
   BehindRule,
   Offer,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import { isHeardAsEither } from "#state/harmonicAnalysis/engine/layers/chordsBehind/heardAsEither.ts";
+import {
+  chordsMeeting,
+  type RivalsOf,
+  rivalsFinder,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/setAsideRivals.ts";
 import {
   type Heard,
   lastEventHeard,
@@ -34,7 +38,6 @@ import {
 import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
-import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   chordId,
@@ -44,8 +47,9 @@ import {
 /** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
 export function behindSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  rivalsOf: RivalsOf = rivalsFinder(hypotheses),
 ): BehindRule {
-  return setAsideRule(hypotheses, {
+  return setAsideRule(hypotheses, rivalsOf, {
     name: "setAside",
     isHeard: isHeardAsEither,
     condition:
@@ -64,15 +68,20 @@ export type SetAsideFit = Readonly<{
   condition: string;
 }>;
 
-/** A rule offering behind the leader the set-aside chords that the notes heard over the span they share fit, as the fit given tells. */
+/**
+ * A rule offering behind the leader the set-aside chords that the notes heard over the span they share fit, as the fit given tells,
+ * among the chords beside the leader that the finder given works out.
+ */
 export function setAsideRule(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  rivalsOf: RivalsOf,
   fit: SetAsideFit,
 ): BehindRule {
   return {
     name: fit.name,
-    readsOtherReadings: true,
-    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses, fit),
+    othersRead: rivalsOf,
+    offerOf: (heard, leader) =>
+      offersBeside(heard, leader, rivalsOf(heard, leader), fit),
     endOf: (heard, leader, chord, start) =>
       earlierEnd(
         endOfSetAside(hypotheses, chord, start),
@@ -81,16 +90,13 @@ export function setAsideRule(
   };
 }
 
-/** The set-aside chords that the notes heard within the leader's span fit, as the fit given tells, one for each chord, the earliest first. */
+/** The set-aside chords among those beside the leader that the notes heard within the leader's span fit, as the fit given tells, one for each chord, the earliest first. */
 function offersBeside(
   heard: Heard,
   leader: ChordHypothesis,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  chords: readonly ChordHypothesis[],
   fit: SetAsideFit,
 ): readonly Offer[] {
-  const last =
-    leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
-  const chords = chordsMeeting(hypotheses, leader.start, last);
   const offers = new Map<string, Offer>();
   for (const each of chords.filter(isOutranked)) {
     const start = Math.max(each.start, leader.start);
@@ -141,20 +147,6 @@ function isOverItsBass(
     !pitchClassesOf(leader.chord).includes(note.pitchClass) ||
     pitchClassesOf(chord).includes(note.pitchClass)
   );
-}
-
-/** The chords, other than those offered behind others, whose span meets the events given, settled or not, the earliest first. */
-export function chordsMeeting(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  from: number,
-  to: number,
-): readonly ChordHypothesis[] {
-  return meeting(hypotheses, ["Chord"], from, to)
-    .filter(
-      (each): each is ChordHypothesis =>
-        each.kind === "Chord" && !isOfferedBehind(each),
-    )
-    .sort((one, other) => one.start - other.start);
 }
 
 /** Whether a live chord of its own, not offered behind another, holds the chord at the event. */
