@@ -537,4 +537,24 @@ describe("placedInLane, in the chords lane", () => {
     ];
     expect(rowOf(shown, "tail")).toBe(1);
   });
+
+  describe("for a bracket over two chords heard one after another, as likely", () => {
+    const over = (shown: Shown, start: number, end: number): Shown => ({
+      ...shown,
+      belief: { ...shown.belief, span: { start, end } },
+    });
+    const first = over(shownOf(chord("Am"), 1, 0), 0, 0.5);
+    const second = over(shownOf(chord("C"), 1, 1), 0.5, 1);
+    const rest = [
+      over(shownOf(chord("E", "E", "Am"), 0.5, 10), 0, 0.5),
+      over(shownOf(chord("Em", "Em", "C"), 0.5, 2), 0.5, 1),
+      shownOf(chord("Am–C"), 1, 9, { takesIn: ["Am", "C"] }),
+    ];
+
+    it("draws it in the same row whichever order the chords come in", () => {
+      expect(rowOf([second, first, ...rest], "Am–C")).toBe(
+        rowOf([first, second, ...rest], "Am–C"),
+      );
+    });
+  });
 });
