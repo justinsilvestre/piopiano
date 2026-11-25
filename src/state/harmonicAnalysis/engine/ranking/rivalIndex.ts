@@ -3,6 +3,7 @@
  * so that hypotheses the notes later set aside, or whose spans later shrank apart, stay rivals at the events where they clashed.
  * A hypothesis never competes with one it rests on, directly or through others, as a cadential six-four rests on the chords it joins.
  * A cadence competes with every phrase that divides the music otherwise than the phrases it ends.
+ * A progression that begins on the tonic another ends on follows it, and does not compete with it.
  */
 import { finished, type Steps } from "#core/steps.ts";
 import {
@@ -190,9 +191,24 @@ function competes(hypothesis: Hypothesis, other: Hypothesis): boolean {
   // A unit grouping phrases divides the music at a higher level than a phrase or a progression, so it competes only with other such units.
   if (hypothesis.kind === "CadencedGroup" || other.kind === "CadencedGroup")
     return hypothesis.kind === other.kind;
+  if (isFollowedBy(hypothesis, other) || isFollowedBy(other, hypothesis))
+    return false;
   if (isCombined(hypothesis))
     return isBarePhrase(hypothesis) && isBarePhrase(other);
   return !isCombined(other);
+}
+
+/**
+ * Whether the second progression begins on the tonic chord the first ends on.
+ * The two follow each other rather than compete, since most tonal music is heard as a series of such progressions,
+ * each returning to the tonic, which may then be followed by any chord (Burstein and Straus, p. 117; Kostka, Payne and Almén, p. 99).
+ */
+function isFollowedBy(first: Hypothesis, second: Hypothesis): boolean {
+  return (
+    first.kind === "Progression" &&
+    second.kind === "Progression" &&
+    first.restsOn.at(-1) === second.restsOn[0]
+  );
 }
 
 /**

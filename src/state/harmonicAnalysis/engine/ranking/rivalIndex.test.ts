@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chordForTest,
   keyForTest,
+  progressionForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
@@ -96,6 +97,20 @@ describe("rivalIndexOf", () => {
 
     it("pairs a unit only with the other units over the same music", () => {
       expect(rivalsAfter(events, "one")).toEqual(["other"]);
+    });
+  });
+
+  describe("for progressions", () => {
+    const first = progressionForTest("first", [0, 8], ["I", "V", "I again"]);
+
+    it("pairs two progressions from the same tonic", () => {
+      const other = progressionForTest("other", [0, 8], ["I", "V⁷", "I again"]);
+      expect(rivalsAfter([eventOf(first, other)], "first")).toEqual(["other"]);
+    });
+
+    it("leaves out a progression that begins on the tonic the other ends on", () => {
+      const next = progressionForTest("next", [6, undefined], ["I again", "V"]);
+      expect(rivalsAfter([eventOf(first, next)], "first")).toEqual([]);
     });
   });
 });
