@@ -11,10 +11,12 @@
  * and it lies at most one measure before it. Both bounds are choices of the analysis.
  * From the lone beat up to the opening, the path takes one chord or none, some note sounds throughout,
  * and every note sounding is a member of the chord, a dissonance that delays one, or a weaker ornamental note, as for a chord heard from an earlier beat (see `behindEarlierBeat.ts`).
+ * A lone note never sounds an augmented sixth, so no augmented sixth chord is offered from one (see `augmentedSixthHeard.ts`).
  * The chord offered ends where the chord it is offered behind ends.
  */
 
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isAugmentedSixthHeardAt } from "#state/harmonicAnalysis/engine/layers/chordsBehind/augmentedSixthHeard.ts";
 import { isHeardFromBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import { isBeatStart } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
@@ -66,6 +68,7 @@ function loneBeatBefore(
     only !== undefined &&
     notes.some((note) => note.eventIndex === event) &&
     pitchClassesOf(leader.chord).includes(only) &&
+    isAugmentedSixthHeardAt(heard, leader.chord, event) &&
     isHeardFromBeat(heard, leader.chord, { beat: event, start: leader.start })
     ? { event, notes }
     : undefined;
