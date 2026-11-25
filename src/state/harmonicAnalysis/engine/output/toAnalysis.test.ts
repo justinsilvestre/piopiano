@@ -151,7 +151,13 @@ describe("toAnalysis, for chords offered behind the likelier chord in Clementi's
 
   it("says a chord a lone line implies is one the beat's first note could belong to", () => {
     expect(claimOf("chord:0:C:behind:loneLine:F")).toBe(
-      "The notes here form an F-major triad, with C in the bass. The beat begins with one note on its own, and this chord is one that note could belong to.",
+      "The notes here form an F-major triad, with C in the bass. Only one note is struck at the start of the beat, and this chord is one that note could belong to.",
+    );
+  });
+
+  it("says a chord a lone leading tone implies is one that note could belong to, beside a bass held on", () => {
+    expect(claimOf("chord:0:C:behind:loneLeadingTone:B°")).toBe(
+      "The notes here form a diminished triad on B, over a held C. Only the leading tone is struck at the start of the beat, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
     );
   });
 
