@@ -392,12 +392,13 @@ function withSeventhAdded(
 }
 
 /**
- * The dominant seventh chords heard where a major triad took its seventh, spelled as its seventh, for a decoration that then did not go on as one,
+ * The dominant seventh chords heard where a major triad took its seventh, spelled as its seventh and reached as a seventh is, for a decoration that then did not go on as one,
  * and the next note in its line, struck at the latest event, falls from it by step: each from where the triad began,
  * where its root was heard with it, and its root was the bass there or, over another member of the triad in the bass, the triad is V of the key heard likeliest
  * and every note struck within it belongs to the seventh chord.
- * The seventh of V⁷ may be approached as an appoggiatura or by another figure, and it resolves down by step (Kostka, Payne & Almén, pp. 235–36),
+ * The seventh of V⁷ is approached as a suspension, a passing tone, a neighbor tone or an appoggiatura, and it resolves down by step (Kostka, Payne & Almén, pp. 235–36),
  * so a note that fails as a decoration of the triad but resolves as its seventh is a member of the seventh chord.
+ * Those figures reach the seventh from a member, by common tone or by leap, so a note reached by step from another note outside the triad, as the second of two passing tones is, is not taken for its seventh.
  * An incomplete seventh chord keeps at least its root and its seventh (p. 237), so the root must have been heard.
  */
 function seventhsProven(
@@ -426,7 +427,7 @@ function seventhsProven(
 }
 
 /**
- * Whether the major triad, as it stood before the latest event, tolerated a note spelled as its seventh that its span now ends before,
+ * Whether the major triad, as it stood before the latest event, tolerated a note spelled as its seventh, reached from a member, by common tone or by leap, that its span now ends before,
  * and the next note in that note's line is struck at the latest event a step below it.
  */
 function isSeventhProven(
@@ -439,7 +440,7 @@ function isSeventhProven(
     spelledMembers({ root: triad.chord.root, quality: "DominantSeventh" })[3] ??
       triad.chord.root,
   );
-  return earlier.pending.some(({ noteId }) => {
+  return earlier.pending.some(({ noteId, approach, isFromMember }) => {
     const note = noteOf(heard, noteId);
     const after = note === undefined ? undefined : nextInLine(heard, note);
     return (
@@ -447,6 +448,7 @@ function isSeventhProven(
       after?.eventIndex === heard.eventIndex &&
       (triad.end ?? Number.POSITIVE_INFINITY) <= note.eventIndex &&
       nameOf(note.spelling) === seventh &&
+      (approach !== "Step" || isFromMember) &&
       after.midi < note.midi &&
       motionBetween(note.midi, after.midi) === "Step"
     );
