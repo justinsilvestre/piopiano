@@ -9,15 +9,16 @@ import {
   beliefIn,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
-import { rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
+import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Shown } from "#state/page/harmonicAnalysis/barsShown.ts";
 import { numeralsOf } from "#state/page/harmonicAnalysis/numeralsBeside.ts";
 
 /**
  * The numerals to show for the chords given, which have bars of their own: for each chord the way of hearing followed does not take,
  * that is not offered behind another and that has no numeral among those shown, its likeliest numeral the notes leave standing
- * in a key the way of hearing takes over the chord, unless that numeral is far less likely than its rivals,
- * so that a rival chord drawn beside the chord heard can be read in the key heard there.
+ * in a key the way of hearing takes over the chord, where that numeral is the most likely or close to it,
+ * so that a rival chord nearly as likely as the chord heard can be read in the key heard there. Numerals less likely are left out,
+ * since their chords come and go beside the chord heard from one note to the next.
  */
 export function numeralsOfRivalChords(
   analysis: Analysis,
@@ -45,7 +46,7 @@ export function numeralsOfRivalChords(
   });
 }
 
-/** Finds a chord's likeliest numeral the notes leave standing, and not far less likely than its rivals, in a key the way of hearing takes over some of the chord's stretch. */
+/** Finds a chord's likeliest numeral the notes leave standing, if it is the most likely or close to it, in a key the way of hearing takes over some of the chord's stretch. */
 function numeralInKeyTakenFinder(
   analysis: Analysis,
   eventIndex: number,
@@ -70,8 +71,10 @@ function numeralInKeyTakenFinder(
       .filter(
         (numeral) =>
           numeral.standing === "Live" &&
-          rankOf(numeral) !== "FarBehind" &&
+          RANKS_SHOWN.includes(rankOf(numeral)) &&
           keysOf(numeral).some((key) => isTakenOver(key, chord)),
       )
       .sort(compareByLikelihood)[0];
 }
+
+const RANKS_SHOWN: readonly Rank[] = ["MostLikely", "Close"];
