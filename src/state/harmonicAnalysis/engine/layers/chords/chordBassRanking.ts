@@ -41,6 +41,7 @@ import {
   resolutionCostsAmong,
   resolvesSixFour,
 } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import { sameRootTiesBehind } from "#state/harmonicAnalysis/engine/layers/chords/sameRootTies.ts";
 import {
   keyOnPathAt,
   keysCoveringFinder,
@@ -60,6 +61,7 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/ranking/hypothesisCosts.ts";
+import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import {
   type PathTables,
   pathStartAt,
@@ -242,6 +244,15 @@ export function rankChordsAndBasses(
       };
       for (const each of sides[side].filter(isUnlikely))
         unlikely.push({ ...each, status: "Unlikely", reasons: [reason] });
+      // A chord tied with a reading of its root that leads it stands one halving of likelihood behind that reading.
+      const behindTies =
+        side === "Chord"
+          ? sameRootTiesBehind(
+              chords.filter(isWithin),
+              (id) => onBest.has(id),
+              (id) => shortfallOf(id) <= TOLERANCE,
+            )
+          : new Set<string>();
       const alternatives = sides[side]
         .filter(
           (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
@@ -253,7 +264,9 @@ export function rankChordsAndBasses(
           if (side === "Chord") throughChords.set(each.id, through);
           return {
             id: each.id,
-            shortfall: shortfallOf(each.id),
+            shortfall:
+              shortfallOf(each.id) +
+              (behindTies.has(each.id) ? HALVING_SHORTFALLS.Chord : 0),
             detour: detourAfter(settledSide, windowSide, sideOf(through)),
           };
         })
