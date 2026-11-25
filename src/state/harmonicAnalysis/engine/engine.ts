@@ -90,6 +90,7 @@ import {
   type BehindRule,
   chordsBehind,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { rivalsFinder } from "#state/harmonicAnalysis/engine/layers/chordsBehind/setAsideRivals.ts";
 import { pendingWithinReach } from "#state/harmonicAnalysis/engine/layers/embellishments/decoration.ts";
 import {
   openedEmbellishments,
@@ -795,6 +796,7 @@ function offerChordsBehind(
   const ranking = rankings.Chord;
   if (ranking === undefined) return undefined;
   const key = found.get(keyHeard ?? "");
+  const rivalsOf = rivalsFinder(found);
   const offered = chordsBehind(
     heard,
     found,
@@ -802,9 +804,9 @@ function offerChordsBehind(
     key?.kind === "Key" ? key.key : undefined,
     [
       ...BEHIND_RULES,
-      behindSetAside(found),
-      behindSetAsideAsManyNotes(found),
-      behindHeldBass(found),
+      behindSetAside(found, rivalsOf),
+      behindSetAsideAsManyNotes(found, rivalsOf),
+      behindHeldBass(found, rivalsOf),
     ],
     isSettled,
     tiedBehind,

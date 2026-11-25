@@ -20,6 +20,7 @@ import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { segmentsByEvent } from "#state/harmonicAnalysis/engine/collections/segmentsByEvent.ts";
 import {
   type ChordHypothesis,
+  type Hypothesis,
   isLive,
   isOfferedBehind,
   type Reason,
@@ -90,8 +91,11 @@ export type BehindRule = Readonly<{
    * Ranking it there is a choice of the analysis.
    */
   standsOnItsOwn?: boolean;
-  /** Whether the rule reads the other readings the analysis holds, besides the notes and the best path, so that it is asked at every event (see `askedOffers.ts`). */
-  readsOtherReadings?: boolean;
+  /**
+   * The other readings the analysis holds that the rule reads about the leader, besides the notes and the best path,
+   * so that it is asked again wherever one of them changes (see `askedOffers.ts`).
+   */
+  othersRead?: (heard: Heard, leader: ChordHypothesis) => readonly Hypothesis[];
   /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start or an earlier one, for at least as long. */
   givesWay?: boolean;
 }>;

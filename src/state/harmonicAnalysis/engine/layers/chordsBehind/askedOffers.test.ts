@@ -68,9 +68,35 @@ describe("offersAsker", () => {
     expect(timesAsked(rule, { end: 1, path: pathOf("another") })).toBe(1);
   });
 
-  it("asks a rule that reads the other readings at every event", () => {
-    expect(timesAsked({ ...rule, readsOtherReadings: true }, { end: 1 })).toBe(
-      1,
-    );
+  describe("when a rule reads other readings", () => {
+    const rival = { id: "rival" } as ChordHypothesis;
+
+    /** The rule, reading the rival first, then the readings given. */
+    const reading = (
+      ...later: readonly (readonly ChordHypothesis[])[]
+    ): BehindRule => {
+      const lists = [[rival], ...later];
+      return { ...rule, othersRead: () => lists.shift() ?? [] };
+    };
+
+    it("keeps its offers once the chord has ended where the readings are the same", () => {
+      expect(timesAsked(reading([rival]), { end: 2 })).toBe(0);
+    });
+
+    it("asks it again where the readings changed", () => {
+      expect(
+        timesAsked(reading([{ ...rival } as ChordHypothesis]), { end: 2 }),
+      ).toBe(1);
+    });
+
+    it("asks it again while notes arrive within the chord's span", () => {
+      expect(timesAsked(reading([rival]), { end: 4 })).toBe(1);
+    });
+
+    it("asks it again where the best path changed before the chord's end", () => {
+      expect(
+        timesAsked(reading([rival]), { end: 2, path: pathOf("another") }),
+      ).toBe(1);
+    });
   });
 });
