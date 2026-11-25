@@ -31,10 +31,14 @@ describe("held chords heard by the engine", () => {
       expect(labelsOf(events, "HeldChord")).toEqual(["C: I held"]);
     });
 
-    it("holds it from the tonic up to where the pre-dominant before the dominant begins", () => {
+    it("holds it from the tonic up to the dominant", () => {
       expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
-        [0, 3],
+        [0, 4],
       ]);
+    });
+
+    it("gives way to the pre-dominant and dominant at its end", () => {
+      expect(heldIn(events).map((each) => each.givesWay)).toEqual([true]);
     });
 
     it("keeps the chords on the surface on the best path", () => {
@@ -48,28 +52,32 @@ describe("held chords heard by the engine", () => {
     });
   });
 
-  describe("where a pre-dominant leads on to the dominant", () => {
-    it("ends the tonic held where an augmented sixth begins", () => {
-      const events = chords(
-        ["C3", "Eb4", "G4", "C5"],
-        ["Bb2", "D4", "G4", "D5"],
-        ["Ab2", "Eb4", "Ab4", "C5"],
-        ["Ab2", "Eb4", "F#4", "C5"],
-        ["G2", "D4", "G4", "B4"],
-      );
-      expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
-        [0, 3],
-      ]);
-    });
+  describe("over a pre-dominant leading on to the dominant", () => {
+    const events = chords(
+      ["C3", "Eb4", "G4", "C5"],
+      ["Bb2", "D4", "G4", "D5"],
+      ["Ab2", "Eb4", "Ab4", "C5"],
+      ["Ab2", "Eb4", "F#4", "C5"],
+      ["G2", "D4", "G4", "B4"],
+    );
 
-    it("hears no tonic held where the pre-dominant follows it directly", () => {
-      const events = chords(
-        ["E3", "G4", "C5", "E5"],
-        ["F3", "A4", "C5", "F5"],
-        ["G3", "B4", "D5", "G5"],
-      );
-      expect(labelsOf(events, "HeldChord")).toEqual([]);
+    it("offers the tonic held behind the chords it spans, at half their likelihood", () => {
+      const last = snapshotsOf(events).at(-1);
+      expect(
+        heldIn(events).map((each) => last?.likelihoods.get(each.id)),
+      ).toEqual([0.5]);
     });
+  });
+
+  it("does not give way where the tonic returns after the pre-dominant", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["D3", "F4", "A4", "D5"],
+      ["E3", "G4", "C5", "E5"],
+      ["F3", "G4", "B4", "D5"],
+      ["G2", "G4", "B4", "D5"],
+    );
+    expect(heldIn(events).map((each) => each.givesWay)).toEqual([false]);
   });
 
   it("hears a chord held between two hearings of it, a neighbor chord between them", () => {
@@ -83,7 +91,7 @@ describe("held chords heard by the engine", () => {
     ]);
   });
 
-  it("holds the tonic where its bass rises by step within it to a neighbor chord", () => {
+  it("holds the tonic where its bass rises by step within it to the next chord", () => {
     const left = (name: string, at: number) => ({
       at,
       notes: [{ name, length: 0.25, hand: "LeftHand" as const }],
@@ -98,7 +106,7 @@ describe("held chords heard by the engine", () => {
       },
       left("D3", 0.25),
       left("E3", 0.5),
-      ...chords(["F3", "G4", "B4", "D5"], ["E3", "G4", "C5", "E5"]).map(
+      ...chords(["F3", "A4", "C5", "F5"], ["G3", "B4", "D5", "G5"]).map(
         (each) => ({ ...each, at: each.at + 0.75 }),
       ),
     ];
@@ -112,16 +120,6 @@ describe("held chords heard by the engine", () => {
       ["C3", "E4", "G4", "C5"],
       ["F3", "A4", "C5", "F5"],
       ["C3", "E4", "G4", "C5"],
-    );
-    expect(labelsOf(events, "HeldChord")).toEqual([]);
-  });
-
-  it("hears no tonic held up to its six-four, which does not return to the tonic", () => {
-    const events = chords(
-      ["E3", "G4", "C5", "E5"],
-      ["F3", "G4", "B4", "D5"],
-      ["G3", "G4", "C5", "E5"],
-      ["D3", "F4", "A4", "D5"],
     );
     expect(labelsOf(events, "HeldChord")).toEqual([]);
   });
@@ -146,21 +144,19 @@ describe("held chords heard by the engine", () => {
       ...arpeggiated(2, ["F3", "G4", "B4", "D5"], "G2"),
     ];
     expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
-      [0, 3],
+      [0, 4],
     ]);
   });
 
   it("holds the tonic up to a cadential six-four", () => {
     const events = chords(
-      ["C3", "E4", "G4", "C5"],
-      ["D3", "F4", "A4", "D5"],
       ["E3", "G4", "C5", "E5"],
       ["F3", "A4", "D5", "F5"],
       ["G3", "C5", "E5", "G5"],
       ["G3", "B4", "D5", "G5"],
     );
     expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
-      [0, 3],
+      [0, 2],
     ]);
   });
 

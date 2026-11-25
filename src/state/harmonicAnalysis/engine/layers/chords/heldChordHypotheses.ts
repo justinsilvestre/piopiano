@@ -9,11 +9,13 @@
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
  * (Burstein & Straus, pp. 224, 235). A dominant over the tonic held in the bass is no root-position V, so it does not end the hold.
  * A prolongation sustains one harmony through subordinate ones, while in a cadential progression a pre-dominant leads to the root-position dominant
- * as harmonies of their own (Caplin, pp. 22–23). So where a pre-dominant comes after the tonic's last return and the dominant follows it, the hold ends where that pre-dominant begins.
+ * as harmonies of their own (Caplin, pp. 22–23). So a tonic held up to a dominant that a pre-dominant leads to, with no return of the tonic between them,
+ * gives way to the chords it spans: it is offered as a hearing behind them.
  * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
- * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant.
+ * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant,
+ * except where it gives way to a pre-dominant and dominant.
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
@@ -46,10 +48,14 @@ import {
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
-/** The chords on the surface the held chord is read from: the chord the span begins with, and where it ends, the chord that ends it. */
+/**
+ * The chords on the surface the held chord is read from: the chord the span begins with, and where it ends, the chord that ends it;
+ * and whether a pre-dominant leads on to the dominant that ends it.
+ */
 type Span = Readonly<{
   from: Placed;
   to: Placed;
+  givesWay: boolean;
 }>;
 
 /** A span held from a tonic, with the numeral that hears its first chord so. */
@@ -203,23 +209,11 @@ function numeralsFinder(
   };
 }
 
-/** The live numerals of each chord, by the chord's id. */
-function numeralsByChord(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-): ReadonlyMap<string, readonly NumeralHypothesis[]> {
-  const numerals = new Map<string, NumeralHypothesis[]>();
-  for (const each of ofKinds(hypotheses, ["Numeral"]))
-    if (each.kind === "Numeral" && isLive(each))
-      numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
-  return numerals;
-}
-
 /**
  * The longest span held from the chord at the index: through the chords after it while each bass moves by step or stays, from chord to chord
  * and through any events between them that no chord on the path takes in, and while the key heard stays the tonic's,
- * to the last return of its harmony as a tonic, or to the first arrival of the dominant, if a chord of another harmony comes between.
- * Where a pre-dominant has come since the tonic's last return when the dominant arrives, the span ends where that pre-dominant begins instead,
- * if a chord of another harmony comes between the tonic and it.
+ * to the last return of its harmony, or to the first arrival of the dominant, if a chord of another harmony comes between.
+ * A span up to the dominant gives way where a pre-dominant has come since the tonic's last return.
  * The given function finds a chord's numerals in the tonic's key, or nothing where the key heard at the chord is another.
  */
 function spanFrom(
@@ -231,7 +225,7 @@ function spanFrom(
   const first = placed[index] as Placed;
   let end: Placed | undefined;
   let hasOther = false;
-  let predominant: Readonly<{ at: Placed; hasOther: boolean }> | undefined;
+  let hasPredominant = false;
   for (let next = index + 1; next < placed.length; next++) {
     const before = placed[next - 1] as Placed;
     const after = placed[next] as Placed;
@@ -242,34 +236,30 @@ function spanFrom(
     )
       break;
     if (isDominantArriving(first, after, placed[next + 1])) {
-      if (predominant !== undefined)
-        end = predominant.hasOther ? predominant.at : undefined;
-      else if (hasOther) end = after;
+      if (hasOther)
+        return [{ from: first, to: after, givesWay: hasPredominant }];
       break;
     }
-    if (isReturn(first, after)) {
+    if (isSameHarmony(first.chord.chord, after.chord.chord)) {
       if (hasOther) end = after;
-      predominant = undefined;
+      hasPredominant = false;
     } else {
-      if (predominant === undefined && numerals.some(isPredominant))
-        predominant = { at: after, hasOther };
       hasOther = true;
+      hasPredominant ||= numerals.some(isPredominant);
     }
   }
-  return end === undefined ? [] : [{ from: first, to: end }];
+  return end === undefined ? [] : [{ from: first, to: end, givesWay: false }];
 }
 
-/**
- * Whether the chord is the tonic's harmony heard again as a tonic: its triad over its root or third in the bass.
- * The tonic function holds the tonic triad in root position or first inversion only (Burstein & Straus, p. 115),
- * so the triad over another bass, such as its fifth or a note outside it, embellishes the passage rather than returning to the tonic.
- */
-function isReturn(tonic: Placed, chord: Placed): boolean {
-  const [root, third] = pitchClassesOf(tonic.chord.chord);
-  return (
-    isSameHarmony(tonic.chord.chord, chord.chord.chord) &&
-    (chord.bass === root || chord.bass === third)
-  );
+/** The live numerals of each chord, by the chord's id. */
+function numeralsByChord(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): ReadonlyMap<string, readonly NumeralHypothesis[]> {
+  const numerals = new Map<string, NumeralHypothesis[]>();
+  for (const each of ofKinds(hypotheses, ["Numeral"]))
+    if (each.kind === "Numeral" && isLive(each))
+      numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
+  return numerals;
 }
 
 /**
@@ -386,7 +376,12 @@ function outermost(spans: readonly HeldSpan[]): readonly HeldSpan[] {
   return spans.filter((span) => !spans.some((other) => within(span, other)));
 }
 
-function opened({ from, to, numeral }: HeldSpan): HeldChordHypothesis {
+function opened({
+  from,
+  to,
+  numeral,
+  givesWay,
+}: HeldSpan): HeldChordHypothesis {
   const { chord } = from.chord;
   const bassMember = memberInBassAt(from.chord, from.from);
   return {
@@ -411,6 +406,7 @@ function opened({ from, to, numeral }: HeldSpan): HeldChordHypothesis {
     ],
     chord,
     bassMember,
+    givesWay,
   };
 }
 

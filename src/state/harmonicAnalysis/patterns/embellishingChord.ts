@@ -142,7 +142,7 @@ export const embellishingChordConditions = {
     "The notes of the tonic triad sound over the fifth degree in the bass.",
   sixFourResolves:
     "V or V⁷ in root position follows over the same bass, taking the sixth and fourth down by step.",
-  held: "From it, the bass of each chord moves only by step or stays, up to its harmony again or to a dominant in root position a fifth above it, or to a pre-dominant that leads on to that dominant.",
+  held: "From it, the bass of each chord moves only by step or stays, up to its harmony again or to a dominant in root position a fifth above it.",
   sixFourAccented:
     "It is metrically accented, falling on a stronger beat than the V it resolves to.",
 } as const;
