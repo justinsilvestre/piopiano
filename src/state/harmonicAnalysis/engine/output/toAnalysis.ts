@@ -344,6 +344,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
   embellishingChord:
     "Its notes move on by step or stay from the likelier chord, so it can be heard as a brief chord in passing within that one.",
+  augmentedSixth:
+    "The bass at the start of the measure and the note an augmented sixth above it make this chord, even after the bass has stopped sounding.",
   setAside:
     "The notes heard here fit this chord as well as the likelier one, so it stays a way of hearing them.",
 };
