@@ -64,6 +64,19 @@ function drawn(labels: readonly ExpertLabel[]): void {
 }
 
 describe("Page.ExpertRowView", () => {
+  describe("when an expert's label begins partway through a beat", () => {
+    it("names the beat with its fraction", () => {
+      drawn([
+        { ...label("V7/vi", "G major", 0, 0.1), beat: 2.6666666666666665 },
+      ]);
+      expect(
+        screen
+          .getByRole("button", { pressed: false })
+          .getAttribute("aria-label"),
+      ).toBe("DCML: chords: V7/vi, from measure 4, beat 2⅔");
+    });
+  });
+
   describe("when an expert's label has notes left out or added", () => {
     it("says the whole label in words when pointed at", () => {
       drawn([label("V[no3][add4]", "F major", 0, 0.1)]);

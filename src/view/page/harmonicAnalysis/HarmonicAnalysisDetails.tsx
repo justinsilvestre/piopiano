@@ -203,8 +203,8 @@ function ExpertLabelDetails({
       </h2>
       <p className="analysis-claim">
         {inspected.row === "Chords"
-          ? `${inspected.expert} labels this ${first.numeral} in ${first.key}, from measure ${first.measure}, beat ${first.beat}.`
-          : `${inspected.expert} hears ${first.key} from measure ${first.measure}, beat ${first.beat}.`}
+          ? `${inspected.expert} labels this ${first.numeral} in ${first.key}, from measure ${first.measure}, beat ${Position.beatName(first.beat)}.`
+          : `${inspected.expert} hears ${first.key} from measure ${first.measure}, beat ${Position.beatName(first.beat)}.`}
       </p>
       {words !== undefined && (
         <p className="analysis-claim">That is, {words}.</p>

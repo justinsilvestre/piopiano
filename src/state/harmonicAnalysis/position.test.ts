@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  beatName,
   beatOfMeasureLabel,
   label,
   measuresLabel,
   spanLabel,
   timeOf,
+  withBeatsWritten,
 } from "#state/harmonicAnalysis/position.ts";
 
 const meter = { firstMeasureNumber: 1, measureLength: 1, beatLength: 0.25 };
@@ -33,6 +35,40 @@ describe("label", () => {
       beatLength: 0.375,
     };
     expect(label(compound, 0.25)).toBe("Measure 1, beat 1⅔");
+  });
+
+  it("writes a time five sixths of the way through a beat with five sixths", () => {
+    expect(label(meter, 5 / 24)).toBe("Measure 1, beat 1⅚");
+  });
+
+  it("writes a time a sixth of the way through a beat with a sixth", () => {
+    expect(label(meter, 1 / 24)).toBe("Measure 1, beat 1⅙");
+  });
+
+  it("writes a time three eighths of the way through a beat with three eighths", () => {
+    expect(label(meter, 3 / 32)).toBe("Measure 1, beat 1⅜");
+  });
+});
+
+describe("beatName", () => {
+  it("writes a beat given as a long decimal with its fraction", () => {
+    expect(beatName(2.6666666666666665)).toBe("2⅔");
+  });
+
+  it("writes a whole beat as a number", () => {
+    expect(beatName(3)).toBe("3");
+  });
+});
+
+describe("withBeatsWritten", () => {
+  it("writes a beat a sentence gives in hundredths with its fraction", () => {
+    expect(
+      withBeatsWritten("The C in measure 157, beat 1.83 is a neighbor tone."),
+    ).toBe("The C in measure 157, beat 1⅚ is a neighbor tone.");
+  });
+
+  it("leaves a beat with no fraction to write as it is", () => {
+    expect(withBeatsWritten("measure 2, beat 1.1")).toBe("measure 2, beat 1.1");
   });
 });
 

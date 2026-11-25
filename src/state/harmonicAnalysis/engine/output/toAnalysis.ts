@@ -36,6 +36,7 @@ import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/output/joine
 import { movingBassClaimOf } from "#state/harmonicAnalysis/engine/output/movingBass.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/output/toRevisions.ts";
 import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
+import { withBeatsWritten } from "#state/harmonicAnalysis/position.ts";
 
 export type Passage = Readonly<{
   title: string;
@@ -247,7 +248,7 @@ export function describedOf(
     layer: layerOf(hypothesis),
     label: labelOf(observations, hypothesis),
     ...shortLabelOf(observations, hypothesis),
-    claim: claimOf(observations, hypothesis),
+    claim: withBeatsWritten(claimOf(observations, hypothesis)),
     pattern: hypothesis.pattern,
     ...(dependence === "All" ? {} : { dependence }),
     ...(noteIds.length > 0 ? { noteIds } : {}),

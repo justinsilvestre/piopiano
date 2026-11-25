@@ -153,22 +153,53 @@ function isOnBarline(meter: Meter, time: number): boolean {
 }
 
 function beatText(beat: number): string {
-  const whole = Math.floor(beat + TOLERANCE);
-  const fraction = beat - whole;
-  if (fraction < TOLERANCE) return String(whole);
-  const written = FRACTIONS.find(
-    ([value]) => Math.abs(fraction - value) < TOLERANCE,
-  );
-  return written === undefined
-    ? beat.toFixed(2).replace(/0+$/, "")
-    : `${whole}${written[1]}`;
+  return fractionText(beat, TOLERANCE) ?? beat.toFixed(2).replace(/0+$/, "");
 }
 
-/** The parts of a beat written as fractions: halves and quarters of a plain beat, and thirds of a dotted one. */
+/** A beat counted from 1, as the screen writes it, such as "2" or "2⅔", whatever the decimals it is given with. */
+export function beatName(beat: number): string {
+  return beatText(beat);
+}
+
+/**
+ * The sentence with each beat it gives in hundredths, such as "beat 1.83", written with its fraction, as "beat 1⅚", where it has one.
+ * Some sentences come with their places already written, rounded to hundredths.
+ */
+export function withBeatsWritten(sentence: string): string {
+  return sentence.replace(
+    DECIMAL_BEAT,
+    (_match, number: string) =>
+      `beat ${fractionText(Number(number), HUNDREDTH) ?? number}`,
+  );
+}
+
+const DECIMAL_BEAT = /\bbeat (\d+\.\d{1,2})(?!\d)/g;
+
+/** Half a hundredth, the most a beat rounded to hundredths lies from the fraction it stands for. */
+const HUNDREDTH = 0.0051;
+
+/** The beat with its fraction written, as "2⅔", where it lies within the tolerance of a whole beat or of one of the fractions written. */
+function fractionText(beat: number, tolerance: number): string | undefined {
+  const whole = Math.floor(beat + tolerance);
+  const fraction = beat - whole;
+  if (fraction < tolerance) return String(whole);
+  const written = FRACTIONS.find(
+    ([value]) => Math.abs(fraction - value) < tolerance,
+  );
+  return written === undefined ? undefined : `${whole}${written[1]}`;
+}
+
+/** The parts of a beat written as fractions: halves, quarters and eighths of a plain beat, and thirds and sixths of a dotted one. */
 const FRACTIONS: readonly (readonly [number, string])[] = [
+  [1 / 8, "⅛"],
+  [1 / 6, "⅙"],
   [1 / 4, "¼"],
   [1 / 3, "⅓"],
+  [3 / 8, "⅜"],
   [1 / 2, "½"],
+  [5 / 8, "⅝"],
   [2 / 3, "⅔"],
   [3 / 4, "¾"],
+  [5 / 6, "⅚"],
+  [7 / 8, "⅞"],
 ];
