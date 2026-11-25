@@ -53,6 +53,7 @@ import {
 import {
   isDominantOfKey,
   isTonic,
+  type Numeral,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
@@ -205,8 +206,20 @@ function isDeceptive(
     isDominantOfKey(first.numeral) &&
     !isSixFour &&
     isGoalInRootPosition &&
-    !isTonic(second.numeral) &&
+    !isTonicOfEitherMode(second.numeral) &&
     second.harmonicFunction !== "Dominant"
+  );
+}
+
+/**
+ * Whether the numeral is the key's tonic, or in a major key the minor tonic borrowed from the parallel minor.
+ * Kostka, Payne & Almén count the minor tonic among the chords borrowed in major (p. 361), in passages whose tonal centre stays the same (p. 362),
+ * and a borrowed chord keeps the function of the diatonic chord on its degree, since moving to the parallel mode does not change the tonic
+ * (Burstein & Straus, pp. 391–392, 400). So a dominant moving to it reaches a tonic triad, and the move is not deceptive (Kostka, Payne & Almén, p. 262).
+ */
+function isTonicOfEitherMode(numeral: Numeral): boolean {
+  return (
+    isTonic(numeral) || (numeral.kind === "Borrowed" && numeral.degree === 1)
   );
 }
 

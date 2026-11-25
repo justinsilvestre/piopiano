@@ -15,6 +15,8 @@ const E = ["E3", "E4", "G#4", "B4"];
 const Ab = ["Ab2", "Eb4", "Ab4", "C5"];
 const Eminor = ["E3", "E4", "G4", "B4"];
 const iii6 = ["G2", "E4", "G4", "B4"];
+const IV = ["F2", "F4", "A4", "C5"];
+const i = ["C3", "Eb4", "G4", "C5"];
 
 const right = (name: string, length: number): TestNote => ({ name, length });
 const left = (name: string, length: number): TestNote => ({
@@ -67,6 +69,12 @@ describe("successions heard by the engine", () => {
   it("hears no deceptive progression in V–I", () => {
     expect(labelsOf(chords(I, V, I), "Succession")).not.toContain(
       "V–I deceptive",
+    );
+  });
+
+  it("hears no deceptive progression in V–i, with the minor tonic borrowed in a major key", () => {
+    expect(labelsOf(chords(I, IV, V, I, IV, V, i), "Succession")).not.toContain(
+      "V–i deceptive",
     );
   });
 
