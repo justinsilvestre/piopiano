@@ -11,6 +11,10 @@
  * so the root may arrive after the upper notes, as long as what sounds with it still belongs to the seventh chord.
  * How late the root may come, to the end of the next beat, is a choice of the analysis, not from a source.
  * The chord offered stops holding where the triad hears a member outside the seventh chord.
+ * Where the triad ends first, the seventh chord goes on behind the chords preferred next for as long as the notes struck are its members,
+ * or passing and neighbour tones between them (see `endThroughDecorations.ts`): a note outside a chord that only decorates one of its tones does not change the harmony.
+ * So V⁴₃ goes on being offered where its root arrives under its upper notes and a neighbour tone in the melody makes them sound like another triad,
+ * such as III⁺⁶ or iii⁶, which with the dominant's root beneath works as a dominant, not as a mediant (Kostka, Payne & Almén, p. 420).
  */
 
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -21,6 +25,7 @@ import {
   soundingWithin,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { endThroughDecorations } from "#state/harmonicAnalysis/engine/layers/chordsBehind/endThroughDecorations.ts";
 import {
   eventOf,
   type Heard,
@@ -62,7 +67,12 @@ export const behindSeventhFromTriad: BehindRule = {
     }
     return undefined;
   },
-  endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
+  endsOnItsOwn: true,
+  endOf: (heard, leader, chord) =>
+    endBesideLeader(heard, leader, chord) ??
+    (leader.end === undefined
+      ? undefined
+      : endThroughDecorations(heard, chord, leader.end)),
   membersOf: (heard, companion, end) =>
     soundingWithin(heard, companion.start, end)
       .filter((note) =>
