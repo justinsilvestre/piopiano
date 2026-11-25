@@ -352,9 +352,12 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
     expect(companionOf(chords)?.end).toBe(2);
   });
 
-  describe("where the leader stands one halving behind a reading of its root it ties with", () => {
-    /** The chords offered at the end, with the leader moved off the best path to one halving behind it. */
-    const offeredBehindTie = (tiedBehind: ReadonlySet<string>) => {
+  describe("where the ranking keeps the leader behind the best path", () => {
+    /** The chords offered at the end, with the leader moved off the best path to the shortfall given. */
+    const offeredBehindAlternative = (
+      shortfall: number,
+      tiedBehind: ReadonlySet<string> = new Set(),
+    ) => {
       const snapshot = lastSnapshot();
       const ranking = snapshot.rankings.Chord;
       if (ranking === undefined) throw new Error("No chord ranking.");
@@ -366,24 +369,39 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
           ...ranking,
           best,
           alternatives: [
-            { id: LEADER, shortfall: 1, detour: detourOf(best, ranking.best) },
+            { id: LEADER, shortfall, detour: detourOf(best, ranking.best) },
           ],
         },
         C_MAJOR,
         [ruleOffering(chord("D", "Minor"))],
         () => false,
         tiedBehind,
-      ).chords;
+      );
     };
 
     it("offers the rule's chord behind it", () => {
-      expect(companionOf(offeredBehindTie(new Set([LEADER])))?.chord).toEqual(
+      expect(companionOf(offeredBehindAlternative(1).chords)?.chord).toEqual(
         chord("D", "Minor"),
       );
     });
 
-    it("offers nothing behind it where it is not tied", () => {
-      expect(companionOf(offeredBehindTie(new Set()))).toBeUndefined();
+    it("ranks the chord offered one halving behind it", () => {
+      const { chords, ranking } = offeredBehindAlternative(1);
+      const id = companionOf(chords)?.id;
+      expect(
+        ranking.alternatives.find((each) => each.id === id)?.shortfall,
+      ).toBe(2);
+    });
+
+    it("offers nothing behind it where the chord offered would fall past the margin", () => {
+      expect(companionOf(offeredBehindAlternative(1.5).chords)).toBeUndefined();
+    });
+
+    it("offers the rule's chord behind it where it ties with a reading of its root", () => {
+      expect(
+        companionOf(offeredBehindAlternative(1.5, new Set([LEADER])).chords)
+          ?.chord,
+      ).toEqual(chord("D", "Minor"));
     });
   });
 });

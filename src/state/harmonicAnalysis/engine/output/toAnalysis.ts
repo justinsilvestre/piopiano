@@ -319,8 +319,8 @@ function claimOf(
 }
 
 /**
- * What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim.
- * Only the first three are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
+ * What a chord offered behind a likelier chord is, by the rule that offers it, as the screen says it beside the chord's own claim.
+ * Only the first three are the likelier chord's own notes heard again; the others are other chords the music could be heard as.
  */
 const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:

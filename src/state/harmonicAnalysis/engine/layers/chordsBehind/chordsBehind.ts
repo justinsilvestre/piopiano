@@ -110,8 +110,11 @@ export const BEHIND = HALVING_SHORTFALLS.Chord;
 /**
  * The chords offered behind others after the latest event, new and brought up to date, the chord ranking with each one that stands among its alternatives,
  * and what the rules offered, for the next event.
- * A rule offers a chord only behind a leader the ranking prefers, or one tied with a reading of its root that the ranking lists first (`tiedBehind`, see `sameRootTies.ts`),
+ * A rule offers a chord behind every live leader the ranking keeps, preferred or not, as long as a chord one halving behind that leader stays within the layer's margin,
+ * and behind one tied with a reading of its root that the ranking lists first (`tiedBehind`, see `sameRootTies.ts`);
  * and only where the same chord from the same start is not already a live chord of its own that lasts as long.
+ * A second reading is worth offering wherever two analyses are roughly equal in score (Temperley, *Cognition*, p. 219), whichever of them is preferred,
+ * and no rule's own source asks that the reading it doubts be the one preferred; asking only about preferred leaders was a choice, now given up.
  */
 export function chordsBehind(
   heard: Heard,
@@ -161,7 +164,8 @@ export function chordsBehind(
     .filter(
       (leader) =>
         isLive(leader) &&
-        (shortfallOf(leader.id) === 0 || tiedBehind.has(leader.id)),
+        (tiedBehind.has(leader.id) ||
+          isWithinMarginBehind(shortfallOf(leader.id), ranking.margin)),
     )
     .flatMap((leader) => {
       const fromLeader: ChordHypothesis[] = [];
@@ -279,6 +283,14 @@ function isStanding(
     isLive(leader) &&
     (shortfall === undefined || shortfall + BEHIND <= margin + TOLERANCE)
   );
+}
+
+/** Whether a chord one halving behind a leader with the shortfall given would rank within the margin, where the ranking holds the leader at all. */
+function isWithinMarginBehind(
+  shortfall: number | undefined,
+  margin: number,
+): boolean {
+  return shortfall !== undefined && shortfall + BEHIND <= margin + TOLERANCE;
 }
 
 /** Whether a span ending as first given lasts at least as long as one ending as second given, where an end not yet heard lasts longest. */
