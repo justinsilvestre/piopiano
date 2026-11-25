@@ -3436,5 +3436,41 @@
     "lostIn": "a01f899f",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight; DCML's HC) when a V⁷ in inversion came to be heard from its triad's start where its seventh is struck later (KPA p. 236): at m4 G⁷/B is now heard over the V⁶, the HC no expert gives there goes, and the phrase path over mm. 1-11 regroups. The chords over mm. 10-11 are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (offered-in-pieces.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m24 b3",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in C minor) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m31 b4",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in E♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m35 b3",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in E♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m39 b4",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in A♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
   }
 ]
