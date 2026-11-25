@@ -14,9 +14,8 @@ import type { Shown } from "#state/page/harmonicAnalysis/barsShown.ts";
 import { overlaps } from "#state/page/harmonicAnalysis/chordGroups.ts";
 
 /**
- * Finds what orders a chord offered behind another among the others: one whose chord a bar placed before it already shows over the same music comes last,
- * and of the rest, one whose root sounds within its span comes before one whose root is only implied, then the one that begins first, then the one offered first.
- * Every other bar gets the same key, so that it keeps its order.
+ * Finds what orders the bars drawn beneath one bar: a chord offered behind whose chord a bar placed before it already shows over the same music comes last,
+ * and a chord offered behind whose root is only implied comes after every other bar; bars still alike come in the order they begin, then the order they were offered.
  */
 export function copyOrderFinder(
   analysis: Analysis,
@@ -47,7 +46,9 @@ export function copyOrderFinder(
         isAhead(other, bar),
     );
   return (bar) =>
-    isCopy(bar) ? [isRepeat(bar) ? 1 : 0, ...keyOf(bar)] : [0, 0, 0, 0];
+    isCopy(bar)
+      ? [isRepeat(bar) ? 1 : 0, ...keyOf(bar)]
+      : [0, 0, bar.belief.span.start, bar.belief.emergedAt];
 }
 
 /** Whether the bar is a chord offered behind another with a bar of its own, rather than a tail joined to it. */

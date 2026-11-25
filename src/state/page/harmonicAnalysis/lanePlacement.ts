@@ -243,8 +243,8 @@ function withBracketSpans<Taken extends Shown & { span: DefiniteSpan }>(
 /**
  * The bars of the chords lane in the order they are placed: from the likeliest down, a chord heard in the notes as struck before a chord offered behind another as likely,
  * the chord the way of hearing followed takes before another as likely, and of bars still alike, the one that begins first.
- * Each bar drawn beneath another follows that one: first those joined to it, such as a tail or a bracket, in the order they begin and were offered,
- * then the chords offered behind it, in the order `copyOrderFinder` gives, so that a folded row hides the least usual first.
+ * Each bar drawn beneath another follows that one: first a tail joined to it, then the rest in the order `copyOrderFinder` gives,
+ * so that a folded row hides the least usual chords offered behind first.
  * Each keeps its row as other chords offered behind the same chord come and go, however their likelihoods change.
  */
 function inSteadyOrder(
@@ -261,10 +261,8 @@ function inSteadyOrder(
     placed.push(bar);
     sortBy(
       (other) => [
-        isCopy(other) ? 1 : 0,
+        other.isTail === true ? 0 : 1,
         copyOrderOf(other),
-        other.belief.span.start,
-        other.belief.emergedAt,
         other.belief.hypothesis.id,
       ],
       bars.filter(
@@ -295,7 +293,7 @@ function likelihoodKeyOf(bar: Shown, copyOrder: Comparable): Comparable {
     isCopy(bar) ? 1 : 0,
     belief.shortfall === undefined ? 1 : 0,
     isTaken === false ? 1 : 0,
-    copyOrder,
+    isCopy(bar) ? copyOrder : 0,
     belief.span.start,
     belief.hypothesis.id,
   ];
