@@ -64,6 +64,7 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
 import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
 import { resolvesSixFour } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import { behindArpeggiatedSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedSeventh.ts";
 import { behindAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindAugmentedSixth.ts";
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
@@ -741,6 +742,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
   behindWithoutDissonance,
   behindTriadBeforeSeventh,
   behindDominantSeventh,
+  behindArpeggiatedSeventh,
   behindSeventhFromTriad,
   behindLoneLine,
   behindLoneLeadingTone,

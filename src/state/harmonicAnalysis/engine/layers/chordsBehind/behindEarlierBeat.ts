@@ -267,12 +267,15 @@ function isMember(chord: Chord, note: ObservedNote): boolean {
   return spelledMembers(chord).map(nameOf).includes(nameOf(note.spelling));
 }
 
-function weightOf(heard: Heard, event: number): number {
+export function weightOf(heard: Heard, event: number): number {
   return heard.events[event]?.metricWeight ?? 0;
 }
 
 /** The events before the given one that begin a beat, less than one measure before it, latest first. */
-function earlierBeatStarts(heard: Heard, event: number): readonly number[] {
+export function earlierBeatStarts(
+  heard: Heard,
+  event: number,
+): readonly number[] {
   const at = heard.events[event];
   if (at === undefined) return [];
   const earliest = at.onset - at.measureLength + TOLERANCE;
