@@ -71,6 +71,8 @@ const NO_LINE = 5;
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
+ * Where the row of each chord in the chords lane is given, a reading of one chord in the numerals lane lies in its chord's row or the first free row below it,
+ * so that each numeral lies in line with its chord and keeps its row while its chord keeps its own.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
  * In the groups and phrases rows, each line lies in a row of its own, in order, and every bar with no line lies beneath them (see `lines.ts`).
@@ -80,6 +82,7 @@ export function placedInLane(
   analysis: Analysis,
   eventIndex: number,
   shown: readonly Shown[],
+  chordRowOf?: (belief: Belief) => number | undefined,
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
@@ -108,16 +111,26 @@ export function placedInLane(
   const indexOf = new Map(
     ranked.map((belief, index) => [belief.hypothesis.id, index]),
   );
+  const beneathOf = taken.map((each) => indexOf.get(each.beneath ?? ""));
   const rows = ranked.some((belief) => belief.hypothesis.layer === "Key")
     ? stackedRowsOf(spans)
-    : rowsByLine(
-        onsetsOf(analysis),
-        ranked.map((belief, index) =>
-          withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
-        ),
-        taken.map((each) => indexOf.get(each.beneath ?? "")),
-        taken.map((each) => each.line),
-      );
+    : chordRowOf !== undefined
+      ? rowsOf(
+          onsetsOf(analysis),
+          spans,
+          beneathOf,
+          taken.map((each) =>
+            each.isTail ? undefined : chordRowOf(each.belief),
+          ),
+        )
+      : rowsByLine(
+          onsetsOf(analysis),
+          ranked.map((belief, index) =>
+            withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
+          ),
+          beneathOf,
+          taken.map((each) => each.line),
+        );
   const placed = ranked.map((belief, index) => ({
     belief,
     ...(spans[index] ?? NO_SPAN),
@@ -139,6 +152,46 @@ export function placedInLane(
       Math.max(0, ...placed.map((bar) => bar.row + 1)),
     ),
   ];
+}
+
+/**
+ * The bars of every lane at an event, given the bars shown in each, placed as `placedInLane` places them,
+ * with each reading of one chord in the numerals lane in line with its chord where it can be.
+ */
+export function placedLanes(
+  analysis: Analysis,
+  eventIndex: number,
+  inLane: (layer: Layer) => readonly Shown[],
+): ReadonlyMap<Layer, readonly Placed[]> {
+  const chords = placedInLane(analysis, eventIndex, inLane("Harmony"));
+  const chordRows = new Map(
+    chords
+      .filter((bar) => bar.tailOf === undefined)
+      .map((bar) => [bar.belief.hypothesis.id, bar.row]),
+  );
+  const chordRowOf = (belief: Belief) => {
+    const [chord, ...others] = groundIdsAt(
+      analysis,
+      eventIndex,
+      belief.hypothesis.id,
+    ).filter((id) => hypothesisOf(analysis, id)?.layer === "Harmony");
+    return chord === undefined || others.length > 0
+      ? undefined
+      : chordRows.get(chord);
+  };
+  return new Map(
+    layers.map((layer) => [
+      layer,
+      layer === "Harmony"
+        ? chords
+        : placedInLane(
+            analysis,
+            eventIndex,
+            inLane(layer),
+            layer === "Function" ? chordRowOf : undefined,
+          ),
+    ]),
+  );
 }
 
 /** The bars in the order given, with each bracket drawn beneath the last of the bars it takes in that is shown. */
@@ -193,15 +246,17 @@ function withEachBeneathItsBar(bars: readonly Shown[]): readonly Shown[] {
 }
 
 /**
- * The bars with each lead-in to a Roman numeral moved to the end, so that it takes the first row free beneath its numeral
- * and never moves another numeral down a row as it comes and goes.
+ * The bars with each lead-in to a Roman numeral, and then each numeral of a rival chord, moved to the end, so that it takes the first row free
+ * beneath the numerals before it and never moves another numeral down a row as it comes and goes.
  */
 function withNumeralTailsLast(bars: readonly Shown[]): readonly Shown[] {
   const isNumeralTail = (bar: Shown) =>
     bar.isTail === true && bar.belief.hypothesis.layer === "Function";
+  const isLast = (bar: Shown) => isNumeralTail(bar) || bar.isOfRival === true;
   return [
-    ...bars.filter((bar) => !isNumeralTail(bar)),
+    ...bars.filter((bar) => !isLast(bar)),
     ...bars.filter(isNumeralTail),
+    ...bars.filter((bar) => bar.isOfRival === true),
   ];
 }
 
@@ -307,18 +362,17 @@ export function rowsAndLinesNeededAt(
     undefined,
     stretch,
   );
+  const lanes = placedLanes(analysis, eventIndex, (layer) => {
+    const inLane = shown.filter(
+      ({ belief }) => laneOf(belief.hypothesis) === layer,
+    );
+    return layer === "Key"
+      ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
+      : inLane;
+  });
   return new Map(
     layers.map((layer) => {
-      const inLane = shown.filter(
-        ({ belief }) => laneOf(belief.hypothesis) === layer,
-      );
-      const placed = placedInLane(
-        analysis,
-        eventIndex,
-        layer === "Key"
-          ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
-          : inLane,
-      );
+      const placed = lanes.get(layer) ?? [];
       return [
         layer,
         {

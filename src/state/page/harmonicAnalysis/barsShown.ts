@@ -43,6 +43,8 @@ export type Shown = Readonly<{
   beneath?: string;
   /** Whether the bar is drawn as a tail over only the stretch before the bar it is beneath begins, joined to it. */
   isTail?: boolean;
+  /** Whether the bar is the numeral of a rival chord, which the way of hearing followed does not take (see `rivalNumerals.ts`). */
+  isOfRival?: boolean;
   /** Whether the bar is drawn as a tab joined to the underside of the bar it is beneath, as a tonicization is to its key's bar (see `tabs.ts`). */
   isTab?: boolean;
   /**

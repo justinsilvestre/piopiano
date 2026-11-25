@@ -171,7 +171,7 @@ function diatonicFinder(
       .sort(compareByLikelihood)[0]?.hypothesis.id;
 }
 
-function numeralsOf(
+export function numeralsOf(
   analysis: Analysis,
   eventIndex: number,
   chord: string,

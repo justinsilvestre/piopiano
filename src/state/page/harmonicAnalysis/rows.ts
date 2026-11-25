@@ -31,12 +31,14 @@ export function stackedRowsOf(spans: readonly Span[]): number[] {
 
 /**
  * The row of each span, in the order given, from 0 for the top row.
- * Where `beneath` gives the index of an earlier span for a span, the span lies in a row below that one's.
+ * Where `beneath` gives the index of an earlier span for a span, the span lies in a row below that one's,
+ * and where `lowest` gives a row for a span, the span lies in that row or below it.
  */
 export function rowsOf(
   onsets: readonly number[],
   spans: readonly Span[],
   beneath: readonly (number | undefined)[] = [],
+  lowest: readonly (number | undefined)[] = [],
 ): number[] {
   const occupied: number[][] = onsets.map(() => []);
   const rows: number[] = [];
@@ -51,7 +53,10 @@ export function rowsOf(
     const above = beneath[index];
     const row = firstClear(
       taken,
-      above === undefined ? 0 : (rows[above] ?? -1) + 1,
+      Math.max(
+        above === undefined ? 0 : (rows[above] ?? -1) + 1,
+        lowest[index] ?? 0,
+      ),
     );
     for (let slot = first; slot < last; slot++) {
       const words = occupied[slot] as number[];

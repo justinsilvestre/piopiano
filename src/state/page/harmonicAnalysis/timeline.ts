@@ -48,7 +48,7 @@ import {
 import {
   keyRankFinder,
   type Placed,
-  placedInLane,
+  placedLanes,
   rankShownFinder,
 } from "#state/page/harmonicAnalysis/lanePlacement.ts";
 import { leaderFinder } from "#state/page/harmonicAnalysis/leaders.ts";
@@ -74,6 +74,8 @@ export type Lane = Readonly<{
   bars: readonly Bar[];
   /** The stretches of the music heard where the chords lane has no chord at all, in whole notes. Other lanes have none. */
   chordless: readonly TimeSpan[];
+  /** The time up to which the music has been heard at the event, in whole notes. */
+  heardUntil: number;
 }>;
 
 export type Bar = Readonly<{
@@ -238,14 +240,13 @@ function lanesWorkedOut(
       stretch?.end ?? Number.POSITIVE_INFINITY,
     ),
   };
+  const placedByLane = placedLanes(analysis, eventIndex, (layer) =>
+    layer === "Key"
+      ? keys
+      : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
+  );
   return layers.map((layer) => {
-    const placed = placedInLane(
-      analysis,
-      eventIndex,
-      layer === "Key"
-        ? keys
-        : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
-    );
+    const placed = placedByLane.get(layer) ?? [];
     const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
     const tabDrawn = tabFinder(analysis, placed);
     const keepsKey = keyKeptFinder(placed, isFollowed);
@@ -299,6 +300,7 @@ function lanesWorkedOut(
         dropped: droppedOf.get(bar.belief),
       })),
       chordless: layer === "Harmony" ? chordlessSpans(placed, heard) : [],
+      heardUntil: heardUntil(analysis, eventIndex),
     };
   });
 }
