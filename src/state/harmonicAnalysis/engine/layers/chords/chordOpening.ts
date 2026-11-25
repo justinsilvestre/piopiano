@@ -12,6 +12,7 @@
  * Once a beat of one pitch class alone has passed, which the chord before it does not hold, the primary triads of the key that hold it open from the beat, as the harmonies a lone line implies.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
  * A seventh chord needs three members, its seventh among them and sounding within its span, except that the dominant seventh chord of the key heard as likeliest is enough from its root and seventh;
+ * and a major triad that took its seventh for a decoration, which then falls by step as a seventh resolves, is heard as its dominant seventh chord from where it began;
  * a ninth chord needs four members, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
@@ -174,6 +175,7 @@ export function openedChords(
       .filter((boundary) => boundary < heard.eventIndex)
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
     ...seventhsAdded(heard, context),
+    ...seventhsProven(heard, context, before),
     ...impliedByLoneLine(heard, context),
     ...resolutions,
   ];
@@ -387,6 +389,100 @@ function withSeventhAdded(
   );
   const candidate = { chord, notes, doubts: [] };
   return heldFrom(heard, candidate, triad.start, context);
+}
+
+/**
+ * The dominant seventh chords heard where a major triad took its seventh, spelled as its seventh, for a decoration that then did not go on as one,
+ * and the next note in its line, struck at the latest event, falls from it by step: each from where the triad began,
+ * where its root was heard with it, and its root was the bass there or, over another member of the triad in the bass, the triad is V of the key heard likeliest
+ * and every note struck within it belongs to the seventh chord.
+ * The seventh of V⁷ may be approached as an appoggiatura or by another figure, and it resolves down by step (Kostka, Payne & Almén, pp. 235–36),
+ * so a note that fails as a decoration of the triad but resolves as its seventh is a member of the seventh chord.
+ * An incomplete seventh chord keeps at least its root and its seventh (p. 237), so the root must have been heard.
+ */
+function seventhsProven(
+  heard: Heard,
+  context: Context,
+  before: ReadonlyMap<string, Hypothesis>,
+): readonly Judgement[] {
+  return context.chords.flatMap((triad) => {
+    const earlier = before.get(triad.id);
+    if (earlier?.kind !== "Chord" || !isSeventhProven(heard, triad, earlier))
+      return [];
+    const chord: Chord = { root: triad.chord.root, quality: "DominantSeventh" };
+    const heardWith = [
+      ...earlier.memberIds.flatMap((id) => noteOf(heard, id) ?? []),
+      ...heard.notes.filter((note) => note.eventIndex >= triad.start),
+    ];
+    if (!isSeventhBorne(heard, context, triad, heardWith)) return [];
+    const notes = membersAmong(chord, heardWith);
+    return judgedOver(
+      heard,
+      { chord, notes, doubts: [] },
+      triad.start,
+      context,
+    );
+  });
+}
+
+/**
+ * Whether the major triad, as it stood before the latest event, tolerated a note spelled as its seventh that its span now ends before,
+ * and the next note in that note's line is struck at the latest event a step below it.
+ */
+function isSeventhProven(
+  heard: Heard,
+  triad: ChordHypothesis,
+  earlier: ChordHypothesis,
+): boolean {
+  if (triad.chord.quality !== "Major" || !isLive(earlier)) return false;
+  const seventh = nameOf(
+    spelledMembers({ root: triad.chord.root, quality: "DominantSeventh" })[3] ??
+      triad.chord.root,
+  );
+  return earlier.pending.some(({ noteId }) => {
+    const note = noteOf(heard, noteId);
+    const after = note === undefined ? undefined : nextInLine(heard, note);
+    return (
+      note !== undefined &&
+      after?.eventIndex === heard.eventIndex &&
+      (triad.end ?? Number.POSITIVE_INFINITY) <= note.eventIndex &&
+      nameOf(note.spelling) === seventh &&
+      after.midi < note.midi &&
+      motionBetween(note.midi, after.midi) === "Step"
+    );
+  });
+}
+
+/**
+ * Whether the triad's root was heard among the notes given, and its root was the bass where it began
+ * or, over another of its members in the bass, it is V of the key heard likeliest and every note struck within it before the latest event belongs to its dominant seventh chord.
+ */
+function isSeventhBorne(
+  heard: Heard,
+  context: Context,
+  triad: ChordHypothesis,
+  heardWith: readonly ObservedNote[],
+): boolean {
+  const triadMembers = pitchClassesOf(triad.chord);
+  const [root = -1] = triadMembers;
+  const members = spelledMembers({
+    root: triad.chord.root,
+    quality: "DominantSeventh",
+  }).map(nameOf);
+  const basses = context
+    .basses(triad.start)
+    .flatMap(({ note }) => (note === undefined ? [] : [note.pitchClass]));
+  const struckWithin = heard.notes.filter(
+    (note) =>
+      note.eventIndex >= triad.start && note.eventIndex < heard.eventIndex,
+  );
+  return (
+    heardWith.some((note) => note.pitchClass === root) &&
+    (basses.includes(root) ||
+      (isDominantOf(context.likeliestKey, triad.chord) &&
+        basses.some((bass) => triadMembers.includes(bass)) &&
+        struckWithin.every((note) => members.includes(nameOf(note.spelling)))))
+  );
 }
 
 /** The chords a six-four's sixth and fourth may resolve into over its bass. */

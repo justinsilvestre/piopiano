@@ -555,6 +555,55 @@ describe("openedChords", () => {
     });
   });
 
+  describe("where a major triad's seventh proves no decoration", () => {
+    const block = (at: number, names: readonly string[]): TestEvent => ({
+      at,
+      notes: names.map((name) => ({ name, length: 0.25 })),
+    });
+    /** A sixteenth in the right hand, with a left-hand note of the given length where one is given, from the second beat of the second measure. */
+    const sixteenth = (
+      at: number,
+      name: string,
+      left?: Readonly<{ name: string; length: number }>,
+    ): TestEvent => ({
+      at: 1 + 1 / 8 + at,
+      notes: [
+        { name, length: 1 / 16 },
+        ...(left === undefined ? [] : [{ ...left, hand: "LeftHand" as const }]),
+      ],
+    });
+    /**
+     * I–IV–V–I in C major, then C major broken over C3, E3 and G3, and the seventh F6 struck over B2 on the third beat, followed by the notes given.
+     * After K311/3, m. 35: G and B open G/B, and F6, its seventh, is struck with them.
+     */
+    const thenFrom = (...after: readonly string[]): readonly TestEvent[] => [
+      block(0, ["C3", "E4", "G4", "C5"]),
+      block(0.25, ["F3", "F4", "A4", "C5"]),
+      block(0.5, ["G3", "D4", "G4", "B4"]),
+      block(0.75, ["C3", "E4", "G4", "C5"]),
+      sixteenth(0, "E6", { name: "C3", length: 1 / 8 }),
+      sixteenth(1 / 16, "D6"),
+      sixteenth(1 / 8, "C6", { name: "E3", length: 1 / 8 }),
+      sixteenth(3 / 16, "E6"),
+      sixteenth(1 / 4, "D6", { name: "G3", length: 1 / 8 }),
+      sixteenth(5 / 16, "C6"),
+      sixteenth(3 / 8, "F6", { name: "B2", length: 1 / 4 }),
+      ...after.map((name, index) => sixteenth(7 / 16 + index / 16, name)),
+    ];
+
+    it("opens the dominant seventh chord from where the triad began, where the seventh falls by step", () => {
+      expect(
+        hypothesisAt(snapshotsOf(thenFrom("E6", "D6")), 11, "chord:10:G7"),
+      ).toBeDefined();
+    });
+
+    it("opens none where the seventh leaps away", () => {
+      expect(
+        hypothesisAt(snapshotsOf(thenFrom("D6", "B5")), 11, "chord:10:G7"),
+      ).toBeUndefined();
+    });
+  });
+
   describe("where a six-four resolves", () => {
     const left = (name: string, length: number) => ({
       name,
