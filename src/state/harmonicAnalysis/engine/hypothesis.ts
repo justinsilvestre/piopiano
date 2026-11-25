@@ -80,8 +80,15 @@ export type ChordHypothesis = Base &
     behind?: Behind;
   }>;
 
-/** The chord a chord offered behind another follows, by id, and the name of the rule that offers it. */
-export type Behind = Readonly<{ leaderId: string; rule: string }>;
+/**
+ * The chord a chord offered behind another follows, by id, the name of the rule that offers it,
+ * and whether that rule has it stand on its own, needing none of what it rests on.
+ */
+export type Behind = Readonly<{
+  leaderId: string;
+  rule: string;
+  standsOnItsOwn?: boolean;
+}>;
 
 /**
  * Whether the hypothesis is a chord offered behind another: one that what reads the chords heard sees as any other chord,

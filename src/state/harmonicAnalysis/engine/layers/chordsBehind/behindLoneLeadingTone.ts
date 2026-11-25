@@ -6,7 +6,8 @@
  * The leading tone is usually harmonized by V or vii°, and vii° usually stands in for V, since the two share the dominant function of resolving to the tonic (p. 102),
  * so the leading-tone triad is offered beside V, which the lone line's primary triads already take in (see `behindLoneLine.ts`).
  * A lone 2̂ or 4̂ is left to the primary triads, since the source names the leading tone alone.
- * The chord offered stops holding at the next beat that strikes a note outside it, even where the chord it is offered behind ends first.
+ * The chord offered stops holding at the next beat that strikes a note outside it, even where the chord it is offered behind ends first,
+ * and it stays offered over its span where that chord is set aside or closed, as the lone line's primary triads do.
  */
 import {
   type LoneBeat,
@@ -48,6 +49,7 @@ export const behindLoneLeadingTone: BehindRule = {
     };
   },
   endsOnItsOwn: true,
+  standsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
   membersOf: (heard, companion, end) =>

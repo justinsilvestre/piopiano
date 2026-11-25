@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detourOf } from "#state/harmonicAnalysis/detour.ts";
+import { dependenceOf } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
@@ -207,6 +208,66 @@ describe("chordsBehind", () => {
       () => false,
     );
     expect(companionOf(again.chords)?.status).toBe("Unlikely");
+  });
+});
+
+describe("chordsBehind, for a rule whose chords stand on their own", () => {
+  const rule = (end?: number): BehindRule => ({
+    ...ruleOffering(chord("D", "Minor"), end),
+    standsOnItsOwn: true,
+  });
+
+  /** The chord offered by the rule, worked out again once its leader has the status given, as the chord given. */
+  const offeredAfterLeader = (
+    status: ChordHypothesis["status"],
+    { end, as }: Readonly<{ end?: number; as?: Chord }> = {},
+  ) => {
+    const { chords } = offeredAtEnd(rule(end));
+    const offered = companionOf(chords) as ChordHypothesis;
+    const after = offeredAtEnd(rule(end), (each) => ({ ...each, status }));
+    after.hypotheses.set(offered.id, {
+      ...offered,
+      chord: as ?? offered.chord,
+    });
+    const again = chordsBehind(
+      after.snapshot.heard,
+      after.hypotheses,
+      after.ranking,
+      C_MAJOR,
+      [rule(end)],
+      () => false,
+    );
+    return { chord: companionOf(again.chords), ranking: again.ranking };
+  };
+
+  it("keeps the chord offered where its leader is set aside", () => {
+    expect(offeredAfterLeader("Unlikely").chord?.status).toBe("Open");
+  });
+
+  it("keeps the chord offered where its leader is closed", () => {
+    expect(offeredAfterLeader("Closed").chord?.status).toBe("Open");
+  });
+
+  it("makes the chord offered need none of what it rests on", () => {
+    const offered = companionOf(offeredAtEnd(rule()).chords);
+    expect(offered && dependenceOf(offered)).toBe("Suggested");
+  });
+
+  it("ranks the chord offered at the margin where its leader no longer stands", () => {
+    const { chord: offered, ranking } = offeredAfterLeader("Unlikely");
+    expect(
+      ranking.alternatives.find((each) => each.id === offered?.id)?.shortfall,
+    ).toBe(ranking.margin);
+  });
+
+  it("ends the chord offered where its rule says it stops holding", () => {
+    expect(offeredAfterLeader("Unlikely", { end: 2 }).chord?.end).toBe(2);
+  });
+
+  it("closes the chord offered where the best path takes a chord on its root", () => {
+    expect(
+      offeredAfterLeader("Unlikely", { as: chord("F") }).chord?.status,
+    ).toBe("Closed");
   });
 });
 

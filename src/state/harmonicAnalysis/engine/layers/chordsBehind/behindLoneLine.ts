@@ -11,6 +11,8 @@
  * Their roots are also the three nearest the tonic on the line of fifths, as the variance rule prefers within a key. Offering only these three is a choice of the analysis.
  * A triad on the root of the chord preferred names the harmony that chord already names, so none is offered.
  * A chord offered stops holding at the next beat that strikes a note outside it, even where the chord it is offered behind ends first.
+ * Since the listener chooses the harmony from the context rather than from the chord preferred over the same note, a chord offered here stands on its own:
+ * it stays offered over its span where the chord it is offered behind is set aside or closed.
  * Such a beat is looked for within the measure up to the event before the latest, since the opener weighs a lone beat as a chord of its own only once the beat has passed (see `chordOpening.ts`).
  * Looking back one measure is a choice of the analysis.
  */
@@ -65,6 +67,7 @@ export const behindLoneLine: BehindRule = {
     );
   },
   endsOnItsOwn: true,
+  standsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
   membersOf: (heard, companion, end) =>
