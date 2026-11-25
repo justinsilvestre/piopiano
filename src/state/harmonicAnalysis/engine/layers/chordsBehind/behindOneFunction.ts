@@ -6,6 +6,10 @@
  * as IV and ii⁶ do as pre-dominants, either reading is correct (Kostka, Payne & Almén, pp. 121–122).
  * The compatibility rule alone gives no clear preference between the two roots of two such notes, as for F♯–A (Temperley, *Cognition*, p. 150).
  * The chord offered stops holding where a note that only the chord preferred has among the two is heard as its member, or where the bass moves to another member.
+ *
+ * vi⁶ is offered behind a root-position I (VI⁶ behind i in minor) only once its root has sounded within the span.
+ * An incomplete triad almost always leaves out its fifth (p. 121), so the tonic's root and third alone are heard as the tonic.
+ * vi⁶ is not a free stand-in for the root-position tonic: its usual place there is the 5–6 motion from I to ii, where the sixth above the bass, vi's root, is heard (p. 117).
  */
 
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -13,6 +17,7 @@ import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBeh
 import {
   type Heard,
   noteOf,
+  soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import {
   letterIndexOf,
@@ -69,9 +74,12 @@ const PAIRS = [
 export const behindOneFunction: BehindRule = {
   name: "oneFunction",
   offerOf: (heard, leader, key) => {
-    const chord = key === undefined ? undefined : partnerOf(leader, key);
-    if (chord === undefined) return undefined;
+    const partner = key === undefined ? undefined : partnerOf(leader, key);
+    if (partner === undefined) return undefined;
+    const { chord, needsRootHeard } = partner;
     const end = endBesideLeader(heard, leader, chord);
+    if (needsRootHeard && !isRootHeard(heard, chord, leader.start, end))
+      return undefined;
     const shared = sharedNoteIds(heard, leader, chord, end);
     const sharedHeard = new Set(
       shared.map((id) => noteOf(heard, id)?.pitchClass),
@@ -91,8 +99,14 @@ export const behindOneFunction: BehindRule = {
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
 };
 
-/** The triad that shares the leader's function a third away, with the leader's bass as the root of the upper of the two, if there is one. */
-function partnerOf(leader: ChordHypothesis, key: Key): Chord | undefined {
+/**
+ * The triad that shares the leader's function a third away, with the leader's bass as the root of the upper of the two, if there is one,
+ * and whether it is vi⁶ behind a root-position I, which needs its root heard.
+ */
+function partnerOf(
+  leader: ChordHypothesis,
+  key: Key,
+): Readonly<{ chord: Chord; needsRootHeard: boolean }> | undefined {
   const degree = degreeOf(leader.chord, key);
   const member = leader.basses.find(
     (each) => each.from === leader.start,
@@ -100,10 +114,31 @@ function partnerOf(leader: ChordHypothesis, key: Key): Chord | undefined {
   if (degree === undefined || member === undefined) return undefined;
   for (const [lower, upper] of PAIRS) {
     // The bass is the upper triad's root, so the lower triad's third.
-    if (degree === lower && member === 1) return triadOf(key, upper);
-    if (degree === upper && member === 0) return triadOf(key, lower);
+    const partner =
+      degree === lower && member === 1
+        ? triadOf(key, upper)
+        : degree === upper && member === 0
+          ? triadOf(key, lower)
+          : undefined;
+    if (partner !== undefined)
+      return { chord: partner, needsRootHeard: degree === 1 && lower === 6 };
   }
   return undefined;
+}
+
+/** Whether the chord's root sounds at an event heard from the start until the end, if there is one. */
+function isRootHeard(
+  heard: Heard,
+  chord: Chord,
+  start: number,
+  end: number | undefined,
+): boolean {
+  const root = pitchClassOf(chord.root);
+  const last = Math.min(end ?? heard.eventIndex + 1, heard.eventIndex + 1);
+  for (let event = start; event < last; event++)
+    if (soundingAt(heard, event).some((note) => note.pitchClass === root))
+      return true;
+  return false;
 }
 
 /** The degree of the chord in the key, where it is the triad of that degree. */

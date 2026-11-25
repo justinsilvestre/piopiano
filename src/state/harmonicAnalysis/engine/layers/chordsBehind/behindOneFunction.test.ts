@@ -177,6 +177,32 @@ describe("behindOneFunction", () => {
     });
   });
 
+  /** Whether a chord of the given name is offered behind another by this rule over the event. */
+  const isOfferedBehindOver = (
+    events: readonly TestEvent[],
+    event: number,
+    name: string,
+  ) =>
+    chordsOver(events, event).chords.some(
+      (each) =>
+        chordId(each.chord) === name &&
+        each.behind?.reasons.some((reason) => reason.rule === "oneFunction"),
+    );
+
+  /** I, IV and V in C major, a half measure each, then the given passage from the second measure on, then V. */
+  const afterCadenceInC = (...events: readonly TestEvent[]) => [
+    struck(0, 0.5, ["C3", "E4", "G4", "C5"]),
+    struck(0.5, 0.5, ["F2", "A4", "C5", "F5"]),
+    struck(1, 1, ["G2", "D4", "G4", "B4"]),
+    ...events,
+    struck(2.5, 0.5, ["G2", "D4", "G4", "B4"]),
+  ];
+
+  it("offers no vi⁶ behind I over C and E alone after I, IV and V", () => {
+    const events = afterCadenceInC(struck(2, 0.5, ["C3", "C4", "E4"]));
+    expect(isOfferedBehindOver(events, 3, "Am")).toBe(false);
+  });
+
   /** A and C over A after I, which may be IV⁶ or vi, of different functions. */
   const subdominantOrSubmediant = inC(
     struck(1, 0.5, ["A2", "A3", "C4"]),
