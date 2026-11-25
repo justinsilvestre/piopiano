@@ -32,6 +32,10 @@ import {
 import { bassesDrawnAt } from "#state/page/harmonicAnalysis/bassDrawn.ts";
 import { isBassReading } from "#state/page/harmonicAnalysis/bassNotes.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysis/chordGroupsShown.ts";
+import {
+  copyOrderFinder,
+  isCopy,
+} from "#state/page/harmonicAnalysis/copyOrder.ts";
 import { withDroppedKeys } from "#state/page/harmonicAnalysis/droppedKeys.ts";
 import { laneOf } from "#state/page/harmonicAnalysis/heldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysis/interpretations.ts";
@@ -72,7 +76,8 @@ const NO_LINE = 5;
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
- * In the chords lane, chords offered behind one chord come in the order they begin and were offered, so that each keeps its row as later ones come and go (see `inSteadyOrder`).
+ * In the chords lane, chords offered behind come after the chords as likely heard in the notes as struck, the least usual last, and otherwise in the order they begin and were offered,
+ * so that a folded row hides the least usual first and each keeps its row as later ones come and go (see `inSteadyOrder`).
  * Where the row of each chord in the chords lane is given, a reading of one chord in the numerals lane lies in its chord's row or the first free row below it,
  * so that each numeral lies in line with its chord and keeps its row while its chord keeps its own.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
@@ -104,7 +109,7 @@ export function placedInLane(
     ({ belief }) => laneOf(belief.hypothesis) === "Harmony",
   );
   const ordered = isChordsLane
-    ? inSteadyOrder(withBracketsBeneath(sorted))
+    ? inSteadyOrder(analysis, eventIndex, withBracketsBeneath(sorted))
     : withEachBeneathItsBar(withBracketsBeneath(sorted));
   const taken = withBracketSpans(
     withNumeralTailsLast(ordered).flatMap((each) => {
@@ -236,46 +241,66 @@ function withBracketSpans<Taken extends Shown & { span: DefiniteSpan }>(
 }
 
 /**
- * The bars of the chords lane in the order they are placed: from the likeliest down, the chord the way of hearing followed takes before another as likely,
- * and of bars still alike, the one that begins first. Each bar drawn beneath another follows that one, and those beneath one bar come in the order they begin,
- * and of those that begin together, in the order they were offered, so that a chord offered behind keeps its row as others offered after it come and go,
- * however their likelihoods change.
+ * The bars of the chords lane in the order they are placed: from the likeliest down, a chord heard in the notes as struck before a chord offered behind another as likely,
+ * the chord the way of hearing followed takes before another as likely, and of chords offered behind, in the order `copyOrderFinder` gives.
+ * Of bars still alike, the one that begins first comes first. A chord offered behind follows the chord it is offered behind wherever that comes later.
+ * Every other bar drawn beneath another, such as a tail or a bracket, follows that one directly, and those beneath one bar come in the order they begin,
+ * and of those that begin together, in the order they were offered.
  */
-function inSteadyOrder(bars: readonly Shown[]): readonly Shown[] {
+function inSteadyOrder(
+  analysis: Analysis,
+  eventIndex: number,
+  bars: readonly Shown[],
+): readonly Shown[] {
   const ids = new Set(bars.map((each) => each.belief.hypothesis.id));
   const isMoved = (bar: Shown) =>
     bar.beneath !== undefined && ids.has(bar.beneath);
+  const isJoined = (bar: Shown) => isMoved(bar) && !isCopy(bar);
+  const copyOrderOf = copyOrderFinder(analysis, eventIndex, bars);
   const placed: Shown[] = [];
+  const isPlaced = new Set<string>();
+  const waiting = new Map<string, Shown[]>();
   const place = (bar: Shown) => {
+    const { id } = bar.belief.hypothesis;
     placed.push(bar);
+    isPlaced.add(id);
     sortBy(
       (other) => [
         other.belief.span.start,
         other.belief.emergedAt,
         other.belief.hypothesis.id,
       ],
-      bars.filter(
-        (other) => isMoved(other) && other.beneath === bar.belief.hypothesis.id,
-      ),
+      bars.filter((other) => isJoined(other) && other.beneath === id),
     ).forEach(place);
+    (waiting.get(id) ?? []).forEach(place);
   };
-  bars
-    .filter((bar) => !isMoved(bar))
+  const keyOf = (bar: Shown) => likelihoodKeyOf(bar, copyOrderOf(bar));
+  for (const bar of bars
+    .filter((bar) => !isJoined(bar))
     .sort(
       (one, other) =>
         compareShortfalls(one.belief, other.belief) ||
-        compare(likelihoodKeyOf(one), likelihoodKeyOf(other)),
-    )
-    .forEach(place);
+        compare(keyOf(one), keyOf(other)),
+    )) {
+    const above = isMoved(bar) ? (bar.beneath as string) : undefined;
+    if (above === undefined || isPlaced.has(above)) place(bar);
+    else waiting.set(above, [...(waiting.get(above) ?? []), bar]);
+  }
   return placed;
 }
 
-/** What orders bars of the chords lane that `compareShortfalls` finds alike, as `compareByLikelihood` does, but by where they begin rather than by how well they fit. */
-function likelihoodKeyOf({ belief, isTaken }: Shown): Comparable {
+/**
+ * What orders bars of the chords lane that `compareShortfalls` finds alike, as `compareByLikelihood` does, but by where they begin rather than by how well they fit,
+ * and with a chord offered behind after a chord as likely heard in the notes as struck.
+ */
+function likelihoodKeyOf(bar: Shown, copyOrder: Comparable): Comparable {
+  const { belief, isTaken } = bar;
   return [
     -belief.likelihood,
+    isCopy(bar) ? 1 : 0,
     belief.shortfall === undefined ? 1 : 0,
     isTaken === false ? 1 : 0,
+    copyOrder,
     belief.span.start,
     belief.hypothesis.id,
   ];
