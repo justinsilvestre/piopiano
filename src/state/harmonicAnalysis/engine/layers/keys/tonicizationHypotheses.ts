@@ -62,12 +62,24 @@ export function derivedTonicizations(
       each.kind === "EmbellishingChord",
     latest,
   );
-  const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
-    (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
+  const earlier = ofKinds(hypotheses, ["Tonicization"]).flatMap((each) =>
+    each.kind === "Tonicization" ? [each] : [],
   );
+  const reread = appliedOfChanged(earlier, changes);
+  const numerals = [
+    ...new Map(
+      [
+        ...near(hypotheses, ["Numeral"], ranges.merged, 1),
+        ...[...reread].flatMap((id) => hypotheses.get(id) ?? []),
+      ].map((each) => [each.id, each]),
+    ).values(),
+  ].flatMap((each) => (each.kind === "Numeral" && isLive(each) ? [each] : []));
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const isNear = anchorsNear(numerals, changes, ranges);
+  const isNear = new Set([
+    ...anchorsNear(numerals, changes, ranges),
+    ...reread,
+  ]);
   const found = new Map<string, TonicizationHypothesis>();
   for (const applied of numerals) {
     if (applied.numeral.kind !== "Applied" || !isNear.has(applied.id)) continue;
@@ -98,13 +110,23 @@ export function derivedTonicizations(
     );
     found.set(hypothesis.id, hypothesis);
   }
-  return rebuiltFrom(
-    found,
-    ofKinds(hypotheses, ["Tonicization"]).flatMap((each) =>
-      each.kind === "Tonicization" ? [each] : [],
+  return rebuiltFrom(found, earlier, (each) => each.restsOn[0], isNear);
+}
+
+/**
+ * The applied chords of the tonicizations found before that rest on a hypothesis that changed,
+ * since a six-four one awaits or a goal it reached may change far from its applied chord.
+ */
+function appliedOfChanged(
+  earlier: readonly TonicizationHypothesis[],
+  changes: Changes,
+): ReadonlySet<string> {
+  return new Set(
+    earlier.flatMap((each) =>
+      each.restsOn.some((id) => changes.has(id))
+        ? each.restsOn.slice(0, 1)
+        : [],
     ),
-    (each) => each.restsOn[0],
-    isNear,
   );
 }
 
