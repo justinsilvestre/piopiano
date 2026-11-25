@@ -523,6 +523,7 @@ function LaneRow({
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
                 isBracket={bar.isBracket === true}
                 isBehind={bar.isBehind === true}
+                keepsKey={bar.keepsKey === true}
                 isClosed={bar.isClosed === true}
                 change={bar.change}
                 emphasis={bar.emphasis}
@@ -638,6 +639,7 @@ const BarButton = memo(function BarButton({
   isJoinedTo,
   isBracket,
   isBehind,
+  keepsKey,
   isClosed,
   change,
   emphasis,
@@ -662,6 +664,8 @@ const BarButton = memo(function BarButton({
   isBracket: boolean;
   /** Whether the bar is a chord offered behind the chord above it, or a numeral of one, drawn with a solid edge and plain type. */
   isBehind: boolean;
+  /** Whether every form of the bar's label names its key (see `Bar`). */
+  keepsKey: boolean;
   /** Whether the bar is a group closed by its cadence, so that it ends with a firm edge. */
   isClosed: boolean;
   change: Bar["change"];
@@ -730,7 +734,11 @@ const BarButton = memo(function BarButton({
         {liesBack ? (
           <CadenceForms hypothesis={hypothesis} right={right} />
         ) : (
-          <LabelForms hypothesis={hypothesis} room={labelRoom} />
+          <LabelForms
+            hypothesis={hypothesis}
+            room={labelRoom}
+            keepsKey={keepsKey}
+          />
         )}
       </span>
     </button>

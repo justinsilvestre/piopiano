@@ -403,6 +403,16 @@ describe("labelFormsFor", () => {
     expect(labelFormsFor({ ...onF, shortLabel: undefined }, 20)).toEqual([]);
   });
 
+  it("keeps a numeral's key in every form where the key is to be kept", () => {
+    expect(
+      labelFormsFor(
+        { id: "", layer: "Function", label: "E♭m: It⁺⁶", claim: "" },
+        200,
+        true,
+      ),
+    ).toEqual(["E♭m: It⁺⁶"]);
+  });
+
   it("gives a note's role its shortest form even where none fits", () => {
     expect(
       labelFormsFor(

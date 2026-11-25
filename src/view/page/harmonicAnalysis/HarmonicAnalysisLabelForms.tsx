@@ -13,11 +13,16 @@ import { labelFormsFor } from "#state/page/harmonicAnalysis/timeline.ts";
 export function LabelForms({
   hypothesis,
   room,
+  keepsKey = false,
 }: {
   hypothesis: Hypothesis;
   room: number;
+  /** Whether every form shown names the key the label begins with. */
+  keepsKey?: boolean;
 }) {
-  return <FormSpans forms={labelFormsFor(hypothesis, room)} room={room} />;
+  return (
+    <FormSpans forms={labelFormsFor(hypothesis, room, keepsKey)} room={room} />
+  );
 }
 
 /**
