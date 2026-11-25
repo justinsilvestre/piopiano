@@ -1,6 +1,6 @@
 /**
  * Where a chord offered behind another holds, and the notes and the bass it holds there, worked out once at each event and set on the chord itself.
- * Its end still follows its leader, the chord it is offered behind (see `chordsBehind.ts`); its notes and its bass are read from its own span.
+ * Its end follows its leader, the chord it is offered behind, while that stands (see `chordsBehind.ts`); its notes and its bass are read from its own span.
  */
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -13,6 +13,7 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import type { BassStretch } from "#state/harmonicAnalysis/engine/layers/chords/chordBassRanking.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { endThroughDecorations } from "#state/harmonicAnalysis/engine/layers/chordsBehind/endThroughDecorations.ts";
 import { membersWithin } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import {
   bassAt,
@@ -24,6 +25,7 @@ import type { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   chordFit,
+  chordId,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** A chord the ranking prefers after the leader ends, which the chord offered goes on behind from the event given. */
@@ -86,30 +88,66 @@ export function endFinder(
 }
 
 /**
- * Finds where a chord offered that stands on its own stops holding once its leader no longer stands: at its rule's end,
- * or earlier where the best path takes a chord on its root, which names the harmony the chord offered names.
+ * Finds where a chord offered stops holding on its own once its leader no longer stands: at its rule's end where the rule hears it in the notes alone,
+ * and until then, or for any other rule, no later than its leader's end.
+ * A leader set aside or closed before it ended has no end the analysis still follows, so there the chord holds only while its own notes go on, through decorations (see `endThroughDecorations.ts`).
+ * A chord named by its root, as the harmony a lone line implies, is not among the notes struck, so it keeps its rule's end alone.
+ * The chord stops earlier where the best path takes a chord that names the harmony it names.
  */
 export function ownEndFinder(
   heard: Heard,
   chordAt: (event: number) => ChordHypothesis | undefined,
 ): (
-  leader: ChordHypothesis,
+  leader: ChordHypothesis | undefined,
   rule: BehindRule,
   companion: ChordHypothesis,
 ) => number | undefined {
-  return (leader, rule, { chord, start }) => {
-    const ruleEnd = rule.endOf(heard, leader, chord, start);
-    const last = Math.min(heard.eventIndex, (ruleEnd ?? Infinity) - 1);
+  return (leader, rule, companion) => {
+    const { chord, start } = companion;
+    const ruleEnd = rule.endOf(heard, leader ?? companion, chord, start);
+    const isOwnEnd =
+      rule.endsOnItsOwn === true &&
+      (ruleEnd !== undefined || rule.namedByItsRoot === true);
+    const end = isOwnEnd
+      ? ruleEnd
+      : earlierEnd(leaderEndOf(heard, leader, companion), ruleEnd);
+    const last = Math.min(heard.eventIndex, (end ?? Infinity) - 1);
     for (let event = start; event <= last; event++) {
       const preferred = chordAt(event);
       if (
         preferred !== undefined &&
-        pitchClassOf(preferred.chord.root) === pitchClassOf(chord.root)
+        namesSameHarmony(rule, preferred.chord, chord)
       )
         return event;
     }
-    return ruleEnd;
+    return end;
   };
+}
+
+/** Where the leader's span ends for the chord offered behind it: its end, or where the analysis no longer follows it, where the chord's own notes stop going on from the later of their starts. */
+function leaderEndOf(
+  heard: Heard,
+  leader: ChordHypothesis | undefined,
+  companion: ChordHypothesis,
+): number | undefined {
+  if (leader?.end !== undefined) return leader.end;
+  if (leader !== undefined && isLive(leader)) return undefined;
+  return endThroughDecorations(
+    heard,
+    companion.chord,
+    Math.max(companion.start, leader?.start ?? companion.start),
+  );
+}
+
+/** Whether the chord the best path takes names the harmony the chord offered names: the same chord, or for a rule that says so, any chord on its root. */
+function namesSameHarmony(
+  rule: BehindRule,
+  preferred: Chord,
+  chord: Chord,
+): boolean {
+  return rule.namedByItsRoot === true
+    ? pitchClassOf(preferred.root) === pitchClassOf(chord.root)
+    : chordId(preferred) === chordId(chord);
 }
 
 /** The chord offered with its span set on it: its end, the members of its chord heard within the span, how well they fit it, and the bass the best path holds beneath it. */

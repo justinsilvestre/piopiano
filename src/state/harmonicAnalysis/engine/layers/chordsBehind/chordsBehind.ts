@@ -4,14 +4,15 @@
  * but no rule of the chord layer weighs it: it is no step of the joint path of chords and the bass, and the opener's, the judge's, and reevaluation's rules leave it out,
  * so it can neither change which chord is preferred nor be preferred itself.
  * There is one such chord for each chord and start, whichever rules offer it and behind whichever leaders: it lists each of them as a reason.
- * Each reason's standing follows its leader's: it ranks one halving of likelihood behind it, and is set aside with it, or where that puts it past the layer's margin.
- * Both are choices of the analysis, not from a source. The chord stands as its best reason does, ranks behind that reason's leader,
+ * While a reason's leader stands, the reason ranks one halving of likelihood behind it, a choice of the analysis, not from a source.
+ * Once offered, each reason stands on its own: where its leader is set aside, closed, or falls past the layer's margin,
+ * it goes on over its own span, at the margin of the ranking, behind every reading the ranking keeps, until the best path takes the same harmony there.
+ * A second reading is worth offering wherever two analyses are roughly equal in score (Temperley, *Cognition*, pp. 219–222), and each rule's own source speaks of the notes, not of the chord preferred over them,
+ * so a reading does not lose its standing because the chord it was first offered behind does. Ranking it at the margin is a choice of the analysis.
+ * The chord stands as its best reason does, ranks behind that reason's leader where it stands,
  * and holds up to the latest end of the reasons that stand that well, so that it stays offered while some rule still offers it.
  * Its notes are the members of its chord heard within its own span, and its bass is the one the best path holds there.
- * A reason ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end,
- * and follows the standing of each chord it lies behind.
- * A reason whose rule hears the chord in the notes alone, as the harmony a lone line implies, stands on its own once offered (see `BehindRule`):
- * where its leader is set aside, closed, or falls past the margin, it goes on over its own span, at the margin of the ranking, behind every reading the ranking keeps.
+ * A reason ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end.
  * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading is live and lasts as long.
  */
 import type {
@@ -38,6 +39,7 @@ import {
 import {
   behindStandingOf,
   bestReasonsOf,
+  endedStanding,
   latestEnd,
   ownStandingOf,
   type ReasonStanding,
@@ -93,13 +95,10 @@ export type BehindRule = Readonly<{
    */
   endsOnItsOwn?: boolean;
   /**
-   * Whether the chord offered rests on the notes alone rather than on its leader, so that it needs none of what it rests on (see `dependence.ts`).
-   * Once offered, such a chord keeps its standing where its leader no longer stands:
-   * it holds over its own span, up to its rule's end or where the best path takes a chord on its root, over the bass the best path holds there.
-   * It then ranks at the margin of the chord ranking, so that it is offered behind every reading the ranking keeps and is never preferred to one.
-   * Ranking it there is a choice of the analysis.
+   * Whether any chord on the root of the chord offered names the harmony it names, so that it stops holding on its own where the best path takes one.
+   * Otherwise it stops where the best path takes the same chord.
    */
-  standsOnItsOwn?: boolean;
+  namedByItsRoot?: boolean;
   /**
    * The other readings the analysis holds that the rule reads about the leader, besides the notes and the best path,
    * so that it is asked again wherever one of them changes (see `askedOffers.ts`).
@@ -181,7 +180,7 @@ export function chordsBehind(
       for (const offer of offers.get(rule.name) ?? []) {
         const start = offer.start ?? leader.start;
         const id = copyIdOf(offer.chord, start);
-        const existing = copies.get(id);
+        const existing = copies.get(id) ?? settledCopyOf(hypotheses, id);
         if (
           (existing !== undefined &&
             (isSettled(id) || hasReason(existing, rule, leader))) ||
@@ -201,7 +200,7 @@ export function chordsBehind(
         copies.set(
           id,
           existing === undefined
-            ? newCompanion(heard, leader, rule, {
+            ? newCompanion(heard, leader, {
                 id,
                 chord: offer.chord,
                 start,
@@ -211,7 +210,7 @@ export function chordsBehind(
                   to: leader.start,
                 }),
               })
-            : withReason(existing, rule, reason),
+            : withReason(existing, reason),
         );
       }
   }
@@ -227,11 +226,13 @@ export function chordsBehind(
     // The chords preferred next lie on the best path, so the chord offered falls behind it by its leader's shortfall alone.
     const shortfall = leader === undefined ? undefined : shortfallOf(leader.id);
     const { chord, start } = companion;
+    if (rule === undefined)
+      return { reason, standing: endedStanding(start, start) };
     if (
-      rule?.standsOnItsOwn === true &&
+      leader === undefined ||
       !isStanding(leader, shortfall, ranking.margin)
     ) {
-      const end = ownEndOf(leader ?? companion, rule, companion);
+      const end = ownEndOf(leader, rule, companion);
       return {
         reason,
         placement: { kind: "Own" },
@@ -241,13 +242,10 @@ export function chordsBehind(
         }),
       };
     }
-    const { end, next } =
-      leader !== undefined && rule !== undefined
-        ? copyEndOf(leader, rule, chord, start)
-        : { end: start, next: [] };
+    const { end, next } = copyEndOf(leader, rule, chord, start);
     return {
       reason,
-      ...(leader === undefined || shortfall === undefined
+      ...(shortfall === undefined
         ? {}
         : {
             placement: {
@@ -258,11 +256,8 @@ export function chordsBehind(
             },
           }),
       standing: behindStandingOf(start, {
-        leader,
         end,
-        shortfall,
         hasOwnReading: isOwnReading(start, chord, end),
-        margin: ranking.margin,
       }),
     };
   };
@@ -394,7 +389,6 @@ function hasReason(
 /** The chord offered, with one more rule offering it behind a leader, which it now rests on as well. */
 function withReason(
   companion: ChordHypothesis,
-  rule: BehindRule,
   reason: BehindReason,
 ): ChordHypothesis {
   const behind = companion.behind;
@@ -407,19 +401,20 @@ function withReason(
     behind: {
       ...behind,
       reasons: [...behind.reasons, reason],
-      ...(rule.standsOnItsOwn === true ? { standsOnItsOwn: true } : {}),
     },
   };
 }
 
-/** Whether the leader still stands for the chord offered behind it: it is live, and it does not fall so far behind the best path that the chord offered falls past the margin. */
+/**
+ * Whether the leader still stands for the chord offered behind it: it is live, and it does not fall so far behind the best path that the chord offered falls past the margin,
+ * where the ranking still holds it.
+ */
 function isStanding(
-  leader: ChordHypothesis | undefined,
+  leader: ChordHypothesis,
   shortfall: number | undefined,
   margin: number,
 ): boolean {
   return (
-    leader !== undefined &&
     isLive(leader) &&
     (shortfall === undefined || shortfall + BEHIND <= margin + TOLERANCE)
   );
@@ -440,6 +435,15 @@ function lastsAsLong(
 ): boolean {
   if (first === undefined) return true;
   return second !== undefined && first >= second;
+}
+
+/** The chord offered under the id given that the analysis no longer lists among the chords it works through, once settled, if there is one. */
+function settledCopyOf(
+  hypotheses: Revision,
+  id: string,
+): ChordHypothesis | undefined {
+  const found = hypotheses.get(id);
+  return found?.kind === "Chord" ? found : undefined;
 }
 
 /** The id of the chord offered from the start given, whichever rules offer it. */
@@ -470,12 +474,11 @@ function chordBefore(
 /**
  * A chord offered behind the leader as the rule first offers it, before its standing is worked out,
  * with the bass the best path holds from its start up to the leader's, where it begins before the leader.
- * It rests on its leader, and needs it unless its rule has it stand on its own.
+ * It rests on its leader, but does not need it.
  */
 function newCompanion(
   heard: Heard,
   leader: ChordHypothesis,
-  rule: BehindRule,
   {
     id,
     chord,
@@ -505,9 +508,8 @@ function newCompanion(
     doubts: [],
     behind: {
       leaderId: leader.id,
-      rule: rule.name,
+      rule: reason.rule,
       reasons: [reason],
-      ...(rule.standsOnItsOwn === true ? { standsOnItsOwn: true } : {}),
     },
   };
 }

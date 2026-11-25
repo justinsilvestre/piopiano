@@ -83,13 +83,12 @@ export type ChordHypothesis = Base &
 /**
  * Why a chord is offered behind others: every rule that offers it from its start, each with the chord it was offered behind.
  * The chord ranks behind the leader of the reason that stands best, named first by `leaderId` and `rule`.
- * It needs none of what it rests on where one of its rules has it stand on its own.
+ * It rests on its leaders but needs none of them, since it stands on its own once offered (see `chordsBehind.ts`).
  */
 export type Behind = Readonly<{
   leaderId: string;
   rule: string;
   reasons: readonly BehindReason[];
-  standsOnItsOwn?: boolean;
 }>;
 
 /** A rule that offers a chord behind a leader, by name, the leader by id, and the condition the rule found met. */

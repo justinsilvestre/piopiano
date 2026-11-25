@@ -46,7 +46,7 @@ export const behindLoneLeadingTone: BehindRule = {
     };
   },
   endsOnItsOwn: true,
-  standsOnItsOwn: true,
+  namedByItsRoot: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
 };
