@@ -244,7 +244,7 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
-      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C and F♯. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C, F♯ and C. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
     );
   });
 

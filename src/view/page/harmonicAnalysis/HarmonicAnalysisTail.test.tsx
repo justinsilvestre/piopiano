@@ -38,7 +38,7 @@ describe("TailButton", () => {
   it("says which chord may begin there when pointed at", () => {
     drawn();
     expect(screen.getByRole("button").title).toBe(
-      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C and F♯. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C, F♯ and C. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
     );
   });
 
