@@ -14,8 +14,9 @@
  * in `dcml` two folders above the corpus folder unless `--dcml` gives another; where a table is missing, DCML's cadences are derived from its numerals.
  * Each piece runs from its first measure to its end, or its theme's end, as written; `--measures N` stops after N measures, and `--only` keeps
  * the pieces whose name holds the text. Pieces are measured on several threads at once. A report per piece, `summary.md`, and `summary.json`
- * are written to `.cache/harmonic-analysis-agreement/`; they hold no timings, so that two runs on the same code give the same files.
- * `summary.json` holds every figure of the summary under `figures`, which `compare-summaries.ts` compares between two runs.
+ * are written to `.cache/harmonic-analysis-agreement/`. The reports and the figures hold no timings, so that two runs on the same code give the same figures.
+ * `summary.json` holds every figure of the summary under `figures`, which `compare-summaries.ts` compares between two runs,
+ * and how long the run took under `runTime`: the seconds the pieces took on their threads added up, and the slowest pieces.
  * For the `held-out` set, only the totals by kind are written: no report per piece, and no figures by piece.
  *
  * `--save` keeps the engine's output for each piece as soon as it is analysed, labelled with the engine (the commit, and any uncommitted changes to `src/`),
@@ -60,6 +61,7 @@ import {
   committedEngine,
   engineName,
 } from "./runs/engine-version.ts";
+import { runTimeLine, runTimeOf } from "./runs/run-time.ts";
 import { fileNameOf, problemsOfSaved } from "./runs/saved-engine-output.ts";
 import { figuresOfSummary } from "./runs/summary-figures.ts";
 
@@ -79,6 +81,7 @@ const threadScript = new URL("./analysis-agreement-thread.ts", import.meta.url);
 const HEAP_PER_THREAD_MB = 12_000;
 
 type Options = ReturnType<typeof optionsOf>;
+type Measured = Readonly<{ result: PieceResult; seconds: number }>;
 type Answer = Readonly<{
   result: PieceResult;
   report: string;
@@ -94,10 +97,23 @@ async function main(options: Options) {
   const extractions = await extractAll(runnable);
   fs.rmSync(outputFolder, { recursive: true, force: true });
   fs.mkdirSync(outputFolder, { recursive: true });
+  const started = performance.now();
   const measured = await measureAll(runnable, extractions, {
     ...options,
     engineOutput,
   });
+  const runTime = runTimeOf(
+    measured.flatMap((each) =>
+      "seconds" in each
+        ? [{ piece: each.result.name, seconds: each.seconds }]
+        : [],
+    ),
+    {
+      threads: options.threads,
+      wallSeconds: (performance.now() - started) / 1000,
+      isRescored: options.rescore,
+    },
+  );
   const results = measured.flatMap((each) =>
     "result" in each ? [each.result] : [],
   );
@@ -112,10 +128,10 @@ async function main(options: Options) {
   fs.writeFileSync(path.join(outputFolder, "summary.md"), summary);
   fs.writeFileSync(
     path.join(outputFolder, "summary.json"),
-    `${JSON.stringify({ set: options.set, measures: options.measures, figures: figuresOfSummary(summary), pieces: isHeldOut ? undefined : results, leftOut: [...leftOut, ...failed] }, rounded, 1)}\n`,
+    `${JSON.stringify({ set: options.set, measures: options.measures, figures: figuresOfSummary(summary), pieces: isHeldOut ? undefined : results, leftOut: [...leftOut, ...failed], runTime }, rounded, 1)}\n`,
   );
   console.log(
-    `\n${byKindOf(summary)}\n\n${READING_THE_FIGURES}\n\nReports in ${outputFolder}.`,
+    `\n${byKindOf(summary)}\n\n${READING_THE_FIGURES}\n\nRun time: ${runTimeLine(runTime)}\n\nReports in ${outputFolder}.`,
   );
 }
 
@@ -230,7 +246,7 @@ async function measureAll(
   planned: readonly Planned[],
   extractions: readonly string[],
   options: Options & Readonly<{ engineOutput: EngineOutput }>,
-): Promise<readonly ({ result: PieceResult } | LeftOut)[]> {
+): Promise<readonly (Measured | LeftOut)[]> {
   const pool = startThreadPool<Answer>(
     threadScript,
     { resourceLimits: { maxOldGenerationSizeMb: HEAP_PER_THREAD_MB } },
@@ -242,7 +258,7 @@ async function measureAll(
       (one, other) =>
         (extractions[other]?.length ?? 0) - (extractions[one]?.length ?? 0),
     );
-  const answers = new Map<number, Promise<{ result: PieceResult } | LeftOut>>();
+  const answers = new Map<number, Promise<Measured | LeftOut>>();
   for (const index of order) {
     const { piece, paths } = planned[index] as Planned;
     answers.set(
@@ -257,8 +273,7 @@ async function measureAll(
   try {
     return await Promise.all(
       planned.map(
-        (_, index) =>
-          answers.get(index) as Promise<{ result: PieceResult } | LeftOut>,
+        (_, index) => answers.get(index) as Promise<Measured | LeftOut>,
       ),
     );
   } finally {
@@ -270,7 +285,7 @@ async function measureOne(
   ask: (request: object) => Promise<Answer>,
   request: PieceRequest,
   writesReport: boolean,
-): Promise<{ result: PieceResult } | LeftOut> {
+): Promise<Measured | LeftOut> {
   try {
     const { result, report, seconds } = await ask(request);
     if (writesReport)
@@ -281,7 +296,7 @@ async function measureOne(
     console.log(
       `${request.name}: ${result.events} events, ${seconds.toFixed(1)} s`,
     );
-    return { result };
+    return { result, seconds };
   } catch (error) {
     console.log(`${request.name}: failed, ${String(error)}`);
     return {

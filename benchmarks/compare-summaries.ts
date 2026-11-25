@@ -4,9 +4,11 @@
  * Usage: node benchmarks/compare-summaries.ts <summary.json before> <summary.json after> [--changed]
  *
  * `--changed` leaves out the figures that are the same in both runs.
+ * Below the table, a paragraph compares how long the two runs took, where both summaries record it.
  */
 import fs from "node:fs";
 import { comparisonTable } from "./changes/summary-comparison.ts";
+import { type RunTime, runTimeWords } from "./runs/run-time.ts";
 import type { SummaryFigures } from "./runs/summary-figures.ts";
 
 const args = process.argv.slice(2);
@@ -15,12 +17,16 @@ if (before === undefined || after === undefined)
   throw new Error(
     "Give the summary.json of the run before and of the run after.",
   );
-const figuresIn = (file: string): SummaryFigures =>
-  JSON.parse(fs.readFileSync(file, "utf8")).figures ?? {};
+type Summary = Readonly<{ figures?: SummaryFigures; runTime?: RunTime }>;
+const summaryIn = (file: string): Summary =>
+  JSON.parse(fs.readFileSync(file, "utf8"));
+const [was, is] = [summaryIn(before), summaryIn(after)];
 console.log(
   comparisonTable(
-    figuresIn(before),
-    figuresIn(after),
+    was.figures ?? {},
+    is.figures ?? {},
     args.includes("--changed"),
   ),
 );
+if (was.runTime !== undefined || is.runTime !== undefined)
+  console.log(`\n${runTimeWords(was.runTime, is.runTime)}`);
