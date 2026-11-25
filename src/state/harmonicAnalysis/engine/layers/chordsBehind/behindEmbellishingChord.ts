@@ -21,7 +21,6 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
-import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import { BEAT_WEIGHT } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
@@ -72,12 +71,6 @@ export const behindEmbellishingChord: BehindRule = {
   },
   endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) => endOf(heard, chord, start),
-  membersOf: (heard, companion, end) =>
-    soundingBetween(heard, companion.start, end)
-      .filter((note) =>
-        pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id),
 };
 
 /**

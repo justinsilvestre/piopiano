@@ -52,10 +52,6 @@ export function behindHeldBass(
       offersOverHeldBass(heard, leader, { hypotheses, chordAt }),
     endOf: (_heard, _leader, chord, start) =>
       endOfShortest(hypotheses, chord, start),
-    membersOf: (heard, companion, end) =>
-      membersOf(companion.chord, notesWithin(heard, companion.start, end)).map(
-        (note) => note.id,
-      ),
   };
 }
 

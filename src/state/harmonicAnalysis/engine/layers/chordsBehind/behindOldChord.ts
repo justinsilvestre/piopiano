@@ -66,18 +66,6 @@ export const behindOldChord: BehindRule = {
   },
   endOf: (heard, leader, chord) =>
     keptThroughBeat(heard, leader.start, chord, leader.chord)?.end,
-  membersOf: (heard, companion, end) => {
-    const onset = heard.events[companion.start]?.onset ?? heard.time;
-    return heard.notes
-      .filter(
-        (note) =>
-          (end === undefined || note.eventIndex < end) &&
-          (note.eventIndex >= companion.start ||
-            note.end > onset + TOLERANCE) &&
-          isMember(companion.chord, note),
-      )
-      .map((note) => note.id);
-  },
 };
 
 /**

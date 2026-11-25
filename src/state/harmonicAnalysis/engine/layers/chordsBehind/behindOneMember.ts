@@ -18,7 +18,6 @@ import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBeh
 import {
   beatsUnderLeader,
   firstBeatOutside,
-  membersWithin,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import { delayingResolutionOf } from "#state/harmonicAnalysis/engine/layers/embellishments/accentedDissonance.ts";
 import {
@@ -81,8 +80,6 @@ export const behindOneMember: BehindRule = {
   endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 /** What a beat's dissonances resolve into: the pitch classes of the bass and of the notes they move to, those of the dissonances, and the notes heard. */

@@ -38,10 +38,7 @@ import {
   nameOf,
   pitchClassOf,
 } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
-import {
-  type Chord,
-  pitchClassesOf,
-} from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 export const behindArpeggiatedSeventh: BehindRule = {
   name: "arpeggiatedSeventh",
@@ -72,12 +69,6 @@ export const behindArpeggiatedSeventh: BehindRule = {
     return undefined;
   },
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
-  membersOf: (heard, companion, end) =>
-    soundingBetween(heard, companion.start, end)
-      .filter((note) =>
-        pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id),
 };
 
 /** The beat the seventh chord is heard from before the triad, if one qualifies: the one the meter accents most strongly, and of those, the earliest. */

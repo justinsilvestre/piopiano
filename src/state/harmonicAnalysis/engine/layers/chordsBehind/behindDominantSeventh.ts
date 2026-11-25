@@ -56,12 +56,6 @@ export const behindDominantSeventh: BehindRule = {
     return undefined;
   },
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
-  membersOf: (heard, companion, end) =>
-    soundingBetween(heard, companion.start, end)
-      .filter((note) =>
-        pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id),
 };
 
 /** For each list of notes sounding, the members of each triad among them, by the triad's name, once worked out. */

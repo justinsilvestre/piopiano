@@ -14,10 +14,7 @@
 
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
-import {
-  firstBeatOutside,
-  membersWithin,
-} from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
+import { firstBeatOutside } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import { delayingResolutionOf } from "#state/harmonicAnalysis/engine/layers/embellishments/accentedDissonance.ts";
 import {
   type Heard,
@@ -63,8 +60,6 @@ export const behindThroughLeap: BehindRule = {
   endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 /** The chord the best path takes before the stretch without a chord that ends where the leader begins, if there is such a stretch. */

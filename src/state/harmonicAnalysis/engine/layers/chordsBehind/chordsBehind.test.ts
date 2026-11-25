@@ -16,6 +16,7 @@ import type {
   TestEvent,
   TestNote,
 } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -77,6 +78,14 @@ function offeredAtEnd(
   return { ...offered, hypotheses, snapshot };
 }
 
+/** The ids of the notes struck at the passage's last event with the pitch names given. */
+const idsOf = (names: readonly string[]) =>
+  lastSnapshot()
+    .heard.notes.filter(
+      (note) => note.eventIndex === 1 && names.includes(nameOf(note.spelling)),
+    )
+    .map((note) => note.id);
+
 const companionOf = (chords: readonly ChordHypothesis[]) =>
   chords.find(
     (each) => each.behind?.leaderId === LEADER && each.behind.rule === "test",
@@ -96,6 +105,11 @@ describe("chordsBehind", () => {
   it("names the chord offered over the bass the leader is heard over", () => {
     const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
     expect(companionOf(chords)?.basses.map((each) => each.member)).toEqual([1]);
+  });
+
+  it("holds only the members of its own chord heard within its span", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("A", "Minor")));
+    expect(companionOf(chords)?.memberIds).toEqual(idsOf(["A"]));
   });
 
   it("ranks the chord offered one halving behind its leader", () => {
@@ -357,14 +371,17 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
     const offeredBehindAlternative = (
       shortfall: number,
       tiedBehind: ReadonlySet<string> = new Set(),
+      leader: (chord: ChordHypothesis) => ChordHypothesis = (each) => each,
     ) => {
       const snapshot = lastSnapshot();
       const ranking = snapshot.rankings.Chord;
       if (ranking === undefined) throw new Error("No chord ranking.");
       const best = ranking.best.filter((each) => each.id !== LEADER);
+      const hypotheses = new Revision(snapshot.hypotheses);
+      hypotheses.set(LEADER, leader(hypotheses.get(LEADER) as ChordHypothesis));
       return chordsBehind(
         snapshot.heard,
-        new Revision(snapshot.hypotheses),
+        hypotheses,
         {
           ...ranking,
           best,
@@ -391,6 +408,20 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
       expect(
         ranking.alternatives.find((each) => each.id === id)?.shortfall,
       ).toBe(2);
+    });
+
+    it("names the chord offered over the bass the best path holds, not its leader's", () => {
+      const overA = (each: ChordHypothesis) => ({
+        ...each,
+        basses: each.basses.map((stretch) => ({
+          ...stretch,
+          noteId: idsOf(["A"])[0],
+        })),
+      });
+      const { chords } = offeredBehindAlternative(1, new Set(), overA);
+      expect(companionOf(chords)?.basses.map((each) => each.member)).toEqual([
+        1,
+      ]);
     });
 
     it("offers nothing behind it where the chord offered would fall past the margin", () => {

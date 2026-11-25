@@ -9,30 +9,23 @@ import type {
   Reason,
   Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import {
-  type NextLeader,
-  withCopySpan,
-  withOwnSpan,
-} from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
+import { withCopySpan } from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
 import type { Heard } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import { TOLERANCE } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 
 /**
- * What a chord offered behind another stands on: its leader, if still known, the chords it goes on behind once its leader ends,
- * where it stops holding, and how far it falls behind the best path before the halving it is offered at.
+ * What a chord offered behind another stands on: its leader, if still known, its span as `withCopySpan` takes it,
+ * and how far its leader falls behind the best path before the halving it is offered at.
  */
-export type BehindStanding = Readonly<{
-  leader: ChordHypothesis | undefined;
-  next: readonly NextLeader[];
-  end: number | undefined;
-  /** The notes it holds, where its rule names them rather than taking its leader's. */
-  memberIds?: readonly number[];
-  shortfall: number | undefined;
-  /** Whether the same chord from the same start is now a live chord of its own that lasts as long. */
-  hasOwnReading: boolean;
-  margin: number;
-}>;
+export type BehindStanding = Parameters<typeof withCopySpan>[2] &
+  Readonly<{
+    leader: ChordHypothesis | undefined;
+    shortfall: number | undefined;
+    /** Whether the same chord from the same start is now a live chord of its own that lasts as long. */
+    hasOwnReading: boolean;
+    margin: number;
+  }>;
 
 export const behindFindings = {
   ended: "It no longer holds beside the chord it is offered behind.",
@@ -41,8 +34,8 @@ export const behindFindings = {
   named: "Another reading of these notes names the same harmony.",
 } as const;
 
-/** What a chord offered behind another stands on where it stands on its own: its span, as `withOwnSpan` takes it, and whether a reading of its own covers it. */
-export type OwnStanding = Parameters<typeof withOwnSpan>[2] &
+/** What a chord offered behind another stands on where it stands on its own: its span, as `withCopySpan` takes it, and whether a reading of its own covers it. */
+export type OwnStanding = Parameters<typeof withCopySpan>[2] &
   Readonly<{
     /** Whether the same chord from the same start is now a live chord of its own that lasts as long. */
     hasOwnReading: boolean;
@@ -62,7 +55,7 @@ export function withOwnStanding(
   if (hasOwnReading || (span.end !== undefined && span.end <= companion.start))
     return withStatus(companion, "Closed", behindFindings.named);
   return withStatus(
-    withOwnSpan(heard, companion, span),
+    withCopySpan(heard, companion, span),
     span.end === undefined ? "Open" : "Ended",
   );
 }
@@ -73,7 +66,7 @@ export function withBehindStanding(
   companion: ChordHypothesis,
   standing: BehindStanding,
 ): ChordHypothesis {
-  const { leader, next, end } = standing;
+  const { leader, end, basses } = standing;
   if (
     leader === undefined ||
     leader.status === "Closed" ||
@@ -81,12 +74,7 @@ export function withBehindStanding(
     (end !== undefined && end <= companion.start)
   )
     return withStatus(companion, "Closed", behindFindings.ended);
-  const followed = withCopySpan(heard, companion, {
-    leader,
-    next,
-    end,
-    memberIds: standing.memberIds,
-  });
+  const followed = withCopySpan(heard, companion, { end, basses });
   if (leader.status === "Unlikely")
     return withStatus(followed, "Unlikely", dependenceConditions.Unlikely);
   if (

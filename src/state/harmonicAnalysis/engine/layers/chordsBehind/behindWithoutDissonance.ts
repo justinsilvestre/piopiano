@@ -32,9 +32,6 @@ import {
   type Quality,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/** Times closer than this are the same time. */
-const TOLERANCE = 1 / 1024;
-
 /** The chords that hold a member the compatibility rule hears as ornamental or only just a chord tone. */
 const DISSONANT: readonly Quality[] = [
   "Augmented",
@@ -73,18 +70,6 @@ export const behindWithoutDissonance: BehindRule = {
     };
   },
   endOf: () => undefined,
-  membersOf: (heard, companion, end) => {
-    const onset = heard.events[companion.start]?.onset ?? heard.time;
-    return heard.notes
-      .filter(
-        (note) =>
-          (end === undefined || note.eventIndex < end) &&
-          (note.eventIndex >= companion.start ||
-            note.end > onset + TOLERANCE) &&
-          pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id);
-  },
 };
 
 /** The chord the leader's other notes make without one of its members heard as an ornamental dissonance, with those notes, if there is one. */

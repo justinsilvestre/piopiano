@@ -72,12 +72,6 @@ export const behindTriadBeforeSeventh: BehindRule = {
   },
   endOf: (heard, leader, chord, start) =>
     firstSeventhOf(heard, chord, start, leader.end)?.eventIndex,
-  membersOf: (heard, companion, end) => {
-    const members = pitchClassesOf(companion.chord);
-    return soundingBetween(heard, companion.start, end ?? heard.eventIndex + 1)
-      .filter((note) => members.includes(note.pitchClass))
-      .map((note) => note.id);
-  },
 };
 
 /** Whether the numeral reads as its key's tonic a triad this rule offers behind the seventh chord on its root: a tonic heard before its seventh. */
