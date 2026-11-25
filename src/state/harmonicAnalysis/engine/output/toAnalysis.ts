@@ -324,7 +324,7 @@ function claimOf(
  */
 const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:
-    "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
+    "From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it.",
   loneBeat:
     "It is a second hearing of the chord that follows, as if it began on this note, which is struck alone and already belongs to it.",
   oldChordThroughBeat:
@@ -348,9 +348,9 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   withoutDissonance:
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
   triadBeforeSeventh:
-    "The likelier chord's seventh only comes in later, so the notes can also be heard as this chord, with the seventh passing through it.",
+    "The likelier chord's seventh only comes in later, so the notes can also be heard as this chord, with the seventh passing through as a decoration.",
   embellishingChord:
-    "Its notes move on by step or stay from the likelier chord, so it can be heard as a brief chord in passing within that one.",
+    "Each of its notes either moves on by step or is held over from the likelier chord, so it can be heard as a brief chord passing by while the likelier chord sounds.",
   augmentedSixth:
     "The bass at the start of the measure and the note an augmented sixth above it make this chord, even after the bass has stopped sounding.",
   setAside:
