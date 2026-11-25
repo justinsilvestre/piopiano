@@ -77,6 +77,32 @@ describe("numeralOf", () => {
     expect(numeralOf(chord("F", "Minor"), key("C"), 0)?.kind).toBe("Borrowed");
   });
 
+  it("names the diminished seventh on B in C as vii°⁷ borrowed from C minor", () => {
+    expect(numeralOf(chord("B", "DiminishedSeventh"), key("C"), 0)?.kind).toBe(
+      "Borrowed",
+    );
+  });
+
+  it("names B♭ major in C as ♭VII borrowed from C minor", () => {
+    expect(numeralOf(chord("Bb"), key("C"), 0)?.text).toBe("♭VII");
+  });
+
+  it("gives no numeral in G major to the diminished triad on E, whose E is the raised sixth degree of G minor", () => {
+    expect(numeralOf(chord("E", "Diminished"), key("G"), 0)).toBeUndefined();
+  });
+
+  it("gives no numeral in G major to C⁷, whose E is the raised sixth degree of G minor", () => {
+    expect(
+      numeralOf(chord("C", "DominantSeventh"), key("G"), 0),
+    ).toBeUndefined();
+  });
+
+  it("names the diminished triad on E in C major as a leading-tone chord of IV", () => {
+    expect(numeralOf(chord("E", "Diminished"), key("C"), 0)?.text).toBe(
+      "vii°/IV",
+    );
+  });
+
   it("names G augmented in C as V⁺", () => {
     expect(numeralOf(chord("G", "Augmented"), key("C"), 0)?.text).toBe("V⁺");
   });

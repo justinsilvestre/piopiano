@@ -10,6 +10,7 @@ import {
   entryOf,
   type Family,
   familyOf,
+  pitchClassesOf,
   type Quality,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isDiatonic, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -112,6 +113,9 @@ export type Numeral = Readonly<{
 
 const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII"];
 
+/** Half steps from the tonic to the raised sixth degree of a minor key. */
+const RAISED_SIXTH = 9;
+
 /** The chord's Roman numeral in the key, with the inversion given by the member in the bass (0 for the root). */
 export function numeralOf(
   chord: Chord,
@@ -174,7 +178,12 @@ function chromaticNumeralOf(
   return undefined;
 }
 
-/** In a major key, a chord of the parallel minor's scale, written with ♭ where its root is lowered. */
+/**
+ * In a major key, a chord of the parallel minor's natural or harmonic form, written with ♭ where its root is lowered.
+ * Borrowed chords bring the minor's lowered third, sixth or seventh degree into major (Kostka, Payne & Almén, pp. 357–361; Burstein & Straus, pp. 392, 395),
+ * and the harmonies of a minor key follow its harmonic form (Kostka, Payne & Almén, p. 57). The minor's raised sixth degree is the major key's own sixth,
+ * so a chord that joins it to a lowered degree, as E–G–B♭ in G major, is not one of minor's chords and is not named as borrowed.
+ */
 function borrowedNumeralOf(
   chord: Chord,
   key: Key,
@@ -182,7 +191,12 @@ function borrowedNumeralOf(
 ): Numeral | undefined {
   if (key.mode !== "Major") return undefined;
   const parallel = { tonic: key.tonic, mode: "Minor" } as const;
-  if (!isDiatonic(chord, parallel)) return undefined;
+  const raisedSixth = modulo(pitchClassOf(key.tonic) + RAISED_SIXTH, 12);
+  if (
+    !isDiatonic(chord, parallel) ||
+    pitchClassesOf(chord).includes(raisedSixth)
+  )
+    return undefined;
   const flat = rootLoweringOf(chord, key) === 1 ? "♭" : "";
   return {
     kind: "Borrowed",
