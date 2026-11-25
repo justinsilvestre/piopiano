@@ -417,21 +417,21 @@ describe("placedInLane, in the numerals lane", () => {
 });
 
 describe("placedInLane, in the chords lane", () => {
-  const chord = (id: string): Hypothesis => ({
+  const chord = (id: string, label = id, leader?: string): Hypothesis => ({
     id,
     layer: "Harmony",
-    label: id,
+    label,
     claim: "",
+    ...(leader === undefined ? {} : { offeredBehind: leader }),
   });
-  const passage = analysisOf(chord("leader"), chord("first"), chord("later"));
   const shownOf = (
-    id: string,
+    hypothesis: Hypothesis,
     likelihood: number,
     emergedAt: number,
     more: Partial<Shown> = {},
   ): Shown => ({
     belief: {
-      hypothesis: chord(id),
+      hypothesis,
       span: { start: 0, end: 1 },
       standing: "Live",
       likelihood,
@@ -440,42 +440,101 @@ describe("placedInLane, in the chords lane", () => {
       emergedAt,
     },
     isDerived: false,
+    ...(hypothesis.offeredBehind === undefined
+      ? {}
+      : { beneath: hypothesis.offeredBehind }),
     ...more,
   });
+  /** A passage in which the notes C and E sound throughout. */
+  const passage: Analysis = {
+    ...analysisOf(),
+    notes: [
+      { midi: 60, letter: "C" },
+      { midi: 64, letter: "E" },
+    ].map(({ midi, letter }, id) => ({
+      id,
+      midi,
+      spelling: { letter, alter: 0 },
+      onset: 0,
+      end: 1,
+      eventIndex: 0,
+      lineId: id,
+    })),
+  };
   const rowOf = (shown: readonly Shown[], id: string) =>
     placedInLane(passage, 3, shown).find(
       (bar) => bar.belief.hypothesis.id === id,
     )?.row;
+  const leader = shownOf(chord("leader", "C"), 1, 0);
 
-  it("keeps a chord offered behind in its row when a likelier one offered behind the same chord emerges later", () => {
+  it("keeps a chord offered behind in its row when another offered behind the same chord emerges later", () => {
     const shown = [
-      shownOf("leader", 1, 0),
-      shownOf("later", 0.6, 2, { beneath: "leader" }),
-      shownOf("first", 0.5, 1, { beneath: "leader" }),
+      leader,
+      shownOf(chord("later", "Am", "leader"), 0.5, 2),
+      shownOf(chord("first", "Em", "leader"), 0.5, 1),
     ];
     expect(rowOf(shown, "first")).toBe(1);
   });
 
   it("puts a chord offered behind that begins earlier above one offered before it that begins later", () => {
+    const first = shownOf(chord("first", "Em", "leader"), 0.5, 2);
     const shown = [
-      shownOf("leader", 1, 0),
-      shownOf("later", 0.5, 1, { beneath: "leader" }),
-      {
-        ...shownOf("first", 0.5, 2, { beneath: "leader" }),
-        belief: {
-          ...shownOf("first", 0.5, 2).belief,
-          span: { start: -0.25, end: 1 },
-        },
-      },
+      leader,
+      shownOf(chord("later", "Am", "leader"), 0.5, 1),
+      { ...first, belief: { ...first.belief, span: { start: -0.25, end: 1 } } },
     ];
     expect(rowOf(shown, "first")).toBe(1);
   });
 
   it("puts the chord the way of hearing takes above an equally likely chord it does not", () => {
     const shown = [
-      shownOf("first", 1, 0, { isTaken: false }),
-      shownOf("leader", 1, 1, { isTaken: true }),
+      shownOf(chord("first"), 1, 0, { isTaken: false }),
+      shownOf(chord("leader"), 1, 1, { isTaken: true }),
     ];
     expect(rowOf(shown, "leader")).toBe(0);
+  });
+
+  it("puts a chord heard in the notes as struck above an equally likely chord offered behind a chord not drawn", () => {
+    const shown = [
+      shownOf(chord("copy", "Em", "absent"), 0.5, 1),
+      shownOf(chord("rival", "Am"), 0.5, 2),
+    ];
+    expect(rowOf(shown, "rival")).toBe(0);
+  });
+
+  it("keeps a chord offered behind in the row beneath its chord when a likelier chord heard in the notes as struck overlaps it", () => {
+    const shown = [
+      leader,
+      shownOf(chord("copy", "Em", "leader"), 0.5, 1),
+      shownOf(chord("rival", "Am"), 0.6, 2),
+    ];
+    expect(rowOf(shown, "copy")).toBe(1);
+  });
+
+  it("puts a chord offered behind whose root sounds above one whose root is only implied", () => {
+    const shown = [
+      leader,
+      shownOf(chord("implied", "A", "leader"), 0.5, 1),
+      shownOf(chord("sounding", "E", "leader"), 0.5, 2),
+    ];
+    expect(rowOf(shown, "sounding")).toBe(1);
+  });
+
+  it("puts a chord offered behind whose chord a row above already shows beneath one whose chord it does not", () => {
+    const shown = [
+      leader,
+      shownOf(chord("repeat", "C/G", "leader"), 0.5, 1),
+      shownOf(chord("other", "Em", "leader"), 0.5, 2),
+    ];
+    expect(rowOf(shown, "other")).toBe(1);
+  });
+
+  it("puts a tail of the chord offered behind directly beneath it", () => {
+    const shown = [
+      leader,
+      shownOf(chord("copy", "Em", "leader"), 0.5, 1),
+      shownOf(chord("tail", "C/G", "leader"), 0.5, 2, { isTail: true }),
+    ];
+    expect(rowOf(shown, "tail")).toBe(1);
   });
 });
