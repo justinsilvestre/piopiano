@@ -301,9 +301,11 @@ function boundariesPlaced(
 }
 
 /**
- * The dominant seventh chords heard where a major triad's seventh is struck without its root while the root is still heard as the bass,
- * each from where the triad began. The seventh of V⁷ is often reached by a passing, neighbouring or other figure (Kostka, Payne & Almén, p. 236),
+ * The dominant seventh chords heard where a major triad's seventh is struck without its root, each from where the triad began:
+ * while the root is still heard as the bass, or, over another member of the triad in the bass, where the root was struck within the triad.
+ * The seventh of V⁷, in root position or inversion, is often reached by a passing, neighbouring or other figure (Kostka, Payne & Almén, p. 236),
  * and the notes an accompaniment figure plays above its bass fill in the chord (p. 115).
+ * An incomplete seventh chord keeps at least its root and its seventh (p. 237), so the root must have been heard.
  * Where the root is struck again with the seventh, the seventh chord opens there by the other rules.
  */
 function seventhsAdded(heard: Heard, context: Context): readonly Judgement[] {
@@ -312,7 +314,10 @@ function seventhsAdded(heard: Heard, context: Context): readonly Judgement[] {
     .flatMap((triad) => withSeventhAdded(heard, context, triad));
 }
 
-/** Whether the major triad lasts from before the latest event to it, and the latest event strikes its seventh without its root, over its root in the bass. */
+/**
+ * Whether the major triad lasts from before the latest event to it, and the latest event strikes its seventh without its root,
+ * over its root in the bass, or over another of its members in the bass where its root was struck within it.
+ */
 function isTakingSeventh(
   heard: Heard,
   context: Context,
@@ -321,6 +326,9 @@ function isTakingSeventh(
   const latest = heard.eventIndex;
   const [root = -1] = pitchClassesOf(triad.chord);
   const struck = struckAt(heard, latest).map((note) => note.pitchClass);
+  const bassesAt = context
+    .basses(latest)
+    .flatMap(({ note }) => (note === undefined ? [] : [note.pitchClass]));
   return (
     triad.chord.quality === "Major" &&
     triad.start < latest &&
@@ -328,7 +336,20 @@ function isTakingSeventh(
       (triad.status === "Ended" && triad.end === latest)) &&
     struck.includes((root + 10) % 12) &&
     !struck.includes(root) &&
-    context.basses(latest).some(({ note }) => note?.pitchClass === root)
+    (bassesAt.includes(root) ||
+      (isRootStruckWithin(heard, triad) &&
+        bassesAt.some((bass) => pitchClassesOf(triad.chord).includes(bass))))
+  );
+}
+
+/** Whether the triad's root was struck from where the triad began up to the latest event. */
+function isRootStruckWithin(heard: Heard, triad: ChordHypothesis): boolean {
+  const [root = -1] = pitchClassesOf(triad.chord);
+  return heard.notes.some(
+    (note) =>
+      note.eventIndex >= triad.start &&
+      note.eventIndex < heard.eventIndex &&
+      note.pitchClass === root,
   );
 }
 
