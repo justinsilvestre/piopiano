@@ -1,0 +1,199 @@
+/**
+ * A chord the ranking sets aside over a held bass outside it, kept offered behind the chord it prefers there, a chord that holds that bass (see `chordsBehind.ts`).
+ * A pedal point begins as a chord tone and becomes a tone outside the harmonies as they change above it, and it may be struck again rather than held.
+ * The chords above it are analysed, even though the pedal may also be heard as standing for a harmony of its own (Kostka, Payne & Almén, p. 210).
+ * So where a chord heard on its own begins over a bass that goes on from the chord before, held or struck again in the bass with no other note between,
+ * where that bass is a member of the chord before and not of the chord set aside, and the chord the ranking prefers there holds it,
+ * the chord set aside is offered behind the chord preferred over the span the two share, where the notes heard over that span tell it from the other chords on its root (see `heardAsEither.ts`).
+ * Where the notes of V recur over the tonic in the bass at an authentic cadence, they are suspensions and retardations rather than chords above a pedal (p. 211),
+ * so no chord is offered that begins within the goal of an authentic cadence heard so far.
+ * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
+ * or where another rule offers it behind the same chord.
+ */
+
+import type {
+  ChordHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  chordsMeeting,
+  isOfferedOnItsOwn,
+  membersOf,
+  notesWithin,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAside.ts";
+import type {
+  BehindRule,
+  Offer,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { isQualityHeard } from "#state/harmonicAnalysis/engine/layers/chordsBehind/heardAsEither.ts";
+import {
+  bassAt,
+  type Heard,
+  lastEventHeard,
+} from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
+import {
+  type Chord,
+  chordId,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
+
+/** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
+export function behindHeldBass(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): BehindRule {
+  return {
+    name: "heldBass",
+    givesWay: true,
+    offerOf: (heard, leader, _key, _before, chordAt) =>
+      offersOverHeldBass(heard, leader, { hypotheses, chordAt }),
+    endOf: (_heard, _leader, chord, start) =>
+      endOfShortest(hypotheses, chord, start),
+    membersOf: (heard, companion, end) =>
+      membersOf(companion.chord, notesWithin(heard, companion.start, end)).map(
+        (note) => note.id,
+      ),
+  };
+}
+
+type Context = Readonly<{
+  hypotheses: ReadonlyMap<string, Hypothesis>;
+  chordAt: (event: number) => ChordHypothesis | undefined;
+}>;
+
+/**
+ * The set-aside chords that begin within the leader's span over a held bass the leader holds, one for each chord, the earliest first.
+ * Of the readings of one chord, only the earliest and shortest is weighed, so that the notes heard are its own rather than those of the chord after.
+ */
+function offersOverHeldBass(
+  heard: Heard,
+  leader: ChordHypothesis,
+  context: Context,
+): readonly Offer[] {
+  const last =
+    leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
+  const chords = chordsMeeting(context.hypotheses, leader.start, last);
+  const offers = new Map<string, Offer>();
+  const weighed = new Set<string>();
+  for (const each of shortestFirst(chords.filter(isOutranked))) {
+    const start = Math.max(each.start, leader.start);
+    const end = earlierEnd(each.end, leader.end);
+    const id = chordId(each.chord);
+    if ((end !== undefined && end <= start) || weighed.has(id)) continue;
+    weighed.add(id);
+    if (
+      pitchClassOf(each.chord.root) === pitchClassOf(leader.chord.root) ||
+      isOfferedOnItsOwn(chords, each.chord, start) ||
+      !isOverHeldBass(heard, { chord: each.chord, leader, start }, context) ||
+      isWithinAuthenticGoal(context.hypotheses, start)
+    )
+      continue;
+    const members = membersOf(each.chord, notesWithin(heard, start, end));
+    if (
+      !isQualityHeard(
+        each.chord,
+        new Set(members.map((note) => note.pitchClass)),
+      )
+    )
+      continue;
+    offers.set(id, {
+      chord: each.chord,
+      ...(start === leader.start ? {} : { start }),
+      reason: {
+        condition:
+          "This chord was heard above a bass held on from the chord before, a note outside this chord, and the chord preferred here holds that bass.",
+        isMet: true,
+        noteIds: members.map((note) => note.id),
+      },
+    });
+  }
+  return [...offers.values()];
+}
+
+/**
+ * Whether the bass where the chord begins goes on from the event before, held or struck again on the same pitch class,
+ * as a member of the chord the best path takes there, and is a member of the leader but not of the chord.
+ */
+function isOverHeldBass(
+  heard: Heard,
+  {
+    chord,
+    leader,
+    start,
+  }: Readonly<{ chord: Chord; leader: ChordHypothesis; start: number }>,
+  { chordAt }: Context,
+): boolean {
+  const bass = bassAt(heard, start);
+  const before = chordAt(start - 1);
+  return (
+    bass !== undefined &&
+    before !== undefined &&
+    bassAt(heard, start - 1)?.pitchClass === bass.pitchClass &&
+    pitchClassesOf(before.chord).includes(bass.pitchClass) &&
+    pitchClassesOf(leader.chord).includes(bass.pitchClass) &&
+    !pitchClassesOf(chord).includes(bass.pitchClass)
+  );
+}
+
+/** Whether a live authentic cadence heard so far has its goal sounding at the event. */
+function isWithinAuthenticGoal(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  event: number,
+): boolean {
+  for (const each of hypotheses.values())
+    if (
+      each.kind === "Cadence" &&
+      each.cadence === "Authentic" &&
+      isLive(each) &&
+      each.goalStart <= event &&
+      (each.goalEnd === undefined || event < each.goalEnd)
+    )
+      return true;
+  return false;
+}
+
+/** The chords from the earliest start, and of those from one start, the shortest first, where a span not yet ended is longest. */
+function shortestFirst(
+  chords: readonly ChordHypothesis[],
+): readonly ChordHypothesis[] {
+  return [...chords].sort(
+    (one, other) =>
+      one.start - other.start ||
+      (one.end ?? Number.POSITIVE_INFINITY) -
+        (other.end ?? Number.POSITIVE_INFINITY),
+  );
+}
+
+/**
+ * Where the chord offered stops holding: where the shortest set-aside chord sounding at its start ends, if it has;
+ * at once where that chord is offered again on its own, or is no longer set aside.
+ * The shortest is the one whose notes the rule heard, rather than a longer reading of the same chord that takes in the chord after.
+ */
+function endOfShortest(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  chord: Chord,
+  start: number,
+): number | undefined {
+  const chords = chordsMeeting(hypotheses, start, start);
+  const [setAside] = shortestFirst(
+    chords.filter(
+      (each) =>
+        isOutranked(each) &&
+        chordId(each.chord) === chordId(chord) &&
+        (each.end === undefined || start < each.end),
+    ),
+  );
+  return isOfferedOnItsOwn(chords, chord, start) || setAside === undefined
+    ? start
+    : setAside.end;
+}
+
+function earlierEnd(
+  first: number | undefined,
+  second: number | undefined,
+): number | undefined {
+  if (first === undefined) return second;
+  return second === undefined ? first : Math.min(first, second);
+}

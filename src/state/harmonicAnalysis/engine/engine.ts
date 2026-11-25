@@ -69,6 +69,7 @@ import { behindAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chor
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEmbellishingChord.ts";
+import { behindHeldBass } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindHeldBass.ts";
 import { behindLoneBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneBeat.ts";
 import { behindLoneLeadingTone } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneLeadingTone.ts";
 import { behindLoneLine } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneLine.ts";
@@ -779,7 +780,12 @@ function offerChordsBehind(
     found,
     ranking,
     key?.kind === "Key" ? key.key : undefined,
-    [...BEHIND_RULES, behindSetAside(found), behindSetAsideAsManyNotes(found)],
+    [
+      ...BEHIND_RULES,
+      behindSetAside(found),
+      behindSetAsideAsManyNotes(found),
+      behindHeldBass(found),
+    ],
     isSettled,
     tiedBehind,
   );

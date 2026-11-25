@@ -359,6 +359,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "The notes heard here fit this chord as well as the likelier one, so it stays a way of hearing them.",
   setAsideAsManyNotes:
     "As many of the notes heard here belong to this chord as to the likelier one, so it can be heard as a chord of its own within it.",
+  heldBass:
+    "The bass is held on from the chord before, and the notes above it make this chord, so it can be heard as a chord over a held bass note.",
 };
 const BEHIND_CLAIM =
   "It is another way of hearing the music where the likelier chord sounds.";
