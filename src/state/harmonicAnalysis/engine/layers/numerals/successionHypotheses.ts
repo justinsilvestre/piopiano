@@ -14,6 +14,7 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import {
   type KeyStanding,
   keysByStatus,
@@ -169,7 +170,9 @@ function numeralSuccessions(
       (each) => chordStartOf(each) === end,
     );
     return next.flatMap((second) => [
-      ...(isDeceptive(hypotheses, first, second) && isHeld(first, second)
+      ...(isDeceptive(hypotheses, first, second) &&
+      !isTonicBeforeItsSeventh(hypotheses, next, second) &&
+      isHeld(first, second)
         ? [deceptive(first, second)]
         : []),
       ...(isSubstitutedSixth(hypotheses, first, second)
@@ -205,6 +208,29 @@ function isDeceptive(
     !isTonic(second.numeral) &&
     second.harmonicFunction !== "Dominant"
   );
+}
+
+/**
+ * Whether the chord after a dominant was first heard as the key's tonic triad, its seventh entering only after the beat it arrived on,
+ * so that the tonic triad is offered behind it (see `behindTriadBeforeSeventh.ts`).
+ * A deceptive progression is a dominant followed by something other than the tonic triad (Kostka, Payne & Almén, p. 262).
+ * A tonic that takes a minor seventh replaces the tonic, as V⁷/IV, only where the seventh sounds at the tonic's arrival (Caplin, *Cadence*, pp. 153, 157);
+ * where the tonic triad arrives first, the arrival completes the authentic cadence and V⁷/IV begins a prolongation of the tonic after it (p. 533).
+ */
+function isTonicBeforeItsSeventh(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  alongside: readonly NumeralHypothesis[],
+  second: NumeralHypothesis,
+): boolean {
+  return alongside.some((each) => {
+    const chord = hypotheses.get(each.chordId);
+    return (
+      chord?.kind === "Chord" &&
+      chord.behind?.leaderId === second.chordId &&
+      chord.behind.rule === behindTriadBeforeSeventh.name &&
+      isTonic(each.numeral)
+    );
+  });
 }
 
 function isSubstitutedSixth(
