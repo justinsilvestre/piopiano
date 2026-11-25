@@ -109,8 +109,8 @@ export function placedInLane(
     ({ belief }) => laneOf(belief.hypothesis) === "Harmony",
   );
   const ordered = isChordsLane
-    ? inSteadyOrder(analysis, eventIndex, withBracketsBeneath(sorted))
-    : withEachBeneathItsBar(withBracketsBeneath(sorted));
+    ? inSteadyOrder(analysis, eventIndex, withBracketsBeneath(sorted, true))
+    : withEachBeneathItsBar(withBracketsBeneath(sorted, false));
   const taken = withBracketSpans(
     withNumeralTailsLast(ordered).flatMap((each) => {
       const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
@@ -205,17 +205,36 @@ export function placedLanes(
   );
 }
 
-/** The bars in the order given, with each bracket drawn beneath the last of the bars it takes in that is shown. */
-function withBracketsBeneath(bars: readonly Shown[]): readonly Shown[] {
+/**
+ * The bars in the order given, with each bracket drawn beneath the last of the bars it takes in that is shown.
+ * In the chords lane, where the order cannot tell that bar from others the bracket takes in, as with chords heard one after another, equally likely and fitting as well,
+ * the bracket is drawn beneath the one of them that begins first, so that it keeps its row while the analysis revises them.
+ */
+function withBracketsBeneath(
+  bars: readonly Shown[],
+  isChordsLane: boolean,
+): readonly Shown[] {
   const order = new Map(
     bars.map((each, index) => [each.belief.hypothesis.id, index]),
   );
+  const byId = new Map(bars.map((each) => [each.belief.hypothesis.id, each]));
+  const orderOf = (bar: Shown) => order.get(bar.belief.hypothesis.id) ?? 0;
   return bars.map((bar) => {
-    const last = (bar.takesIn ?? [])
-      .filter((id) => order.has(id))
-      .sort((one, other) => (order.get(one) ?? 0) - (order.get(other) ?? 0))
-      .at(-1);
-    return last === undefined ? bar : { ...bar, beneath: last };
+    const takenIn = sortBy(
+      orderOf,
+      (bar.takesIn ?? []).flatMap((id) => byId.get(id) ?? []),
+    );
+    const last = takenIn.at(-1);
+    if (last === undefined) return bar;
+    const [anchor = last] = isChordsLane
+      ? sortBy(
+          (each) => [each.belief.span.start, -orderOf(each)],
+          takenIn.filter(
+            (each) => compareByLikelihood(each.belief, last.belief) === 0,
+          ),
+        )
+      : [];
+    return { ...bar, beneath: anchor.belief.hypothesis.id };
   });
 }
 

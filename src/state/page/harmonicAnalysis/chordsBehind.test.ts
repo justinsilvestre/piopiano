@@ -383,3 +383,69 @@ describe("withChordsBehind, for two chords of one name offered behind one leader
     ).toEqual(["V⁷ second"]);
   });
 });
+
+/** A chord offered behind two chords heard one after another, both certain, as a chord a lone line implies may be. */
+describe("withChordsBehind, for a chord offered behind two leaders as likely", () => {
+  const leader = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+  });
+  const offered = (label: string, leaders: readonly string[]): Hypothesis => ({
+    id: `${label}:behind`,
+    layer: "Harmony",
+    label,
+    claim: "",
+    offeredBehind: leaders[0],
+    dependsOn: leaders,
+  });
+  const spans: Readonly<Record<string, readonly [number, number]>> = {
+    Am: [0.25, 0.5],
+    C: [0.5, 1],
+    "C:behind": [0, 1],
+    "Dm:behind": [0.5, 1],
+  };
+  const beneathOf = (hypothesis: Hypothesis) => {
+    const hypotheses = [leader("Am"), leader("C"), hypothesis];
+    const written = {
+      title: "",
+      composer: "",
+      excerpt: "",
+      musicXml: "",
+      firstMeasureNumber: 1,
+      measureLength: 1,
+      beatLength: 0.25,
+      length: 1,
+      events: [],
+      hypotheses,
+    } satisfies Analysis;
+    const shown = hypotheses.map(
+      (each): Shown => ({
+        belief: {
+          hypothesis: each,
+          span: { start: spans[each.id]?.[0] ?? 0, end: spans[each.id]?.[1] },
+          standing: "Live",
+          likelihood: each.offeredBehind === undefined ? 1 : 0.5,
+          shortfall: undefined,
+          fit: undefined,
+          emergedAt: 0,
+        },
+        isDerived: false,
+      }),
+    );
+    return withChordsBehind(written, 0, shown, 1).find(
+      ({ belief }) => belief.hypothesis.id === hypothesis.id,
+    )?.beneath;
+  };
+
+  it("draws it beneath the leader of its own chord, so that it leads into that chord", () => {
+    expect(beneathOf(offered("C", ["Am", "C"]))).toBe("C");
+  });
+
+  it("draws it beneath the same leader whichever order its leaders are listed in", () => {
+    expect(beneathOf(offered("Dm", ["C", "Am"]))).toBe(
+      beneathOf(offered("Dm", ["Am", "C"])),
+    );
+  });
+});
