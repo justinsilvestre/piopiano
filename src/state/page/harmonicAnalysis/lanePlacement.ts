@@ -72,7 +72,7 @@ const NO_LINE = 5;
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
- * In the chords lane, chords offered behind one chord come in the order they were offered, so that each keeps its row as the others come and go (see `inSteadyOrder`).
+ * In the chords lane, chords offered behind one chord come in the order they begin and were offered, so that each keeps its row as later ones come and go (see `inSteadyOrder`).
  * Where the row of each chord in the chords lane is given, a reading of one chord in the numerals lane lies in its chord's row or the first free row below it,
  * so that each numeral lies in line with its chord and keeps its row while its chord keeps its own.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
@@ -237,8 +237,9 @@ function withBracketSpans<Taken extends Shown & { span: DefiniteSpan }>(
 
 /**
  * The bars of the chords lane in the order they are placed: from the likeliest down, the chord the way of hearing followed takes before another as likely,
- * and of bars still alike, the one that begins first. Each bar drawn beneath another follows that one, and those beneath one bar come in the order they were offered,
- * so that a chord offered behind keeps its row as others offered behind the same chord come and go, however their likelihoods change.
+ * and of bars still alike, the one that begins first. Each bar drawn beneath another follows that one, and those beneath one bar come in the order they begin,
+ * and of those that begin together, in the order they were offered, so that a chord offered behind keeps its row as others offered after it come and go,
+ * however their likelihoods change.
  */
 function inSteadyOrder(bars: readonly Shown[]): readonly Shown[] {
   const ids = new Set(bars.map((each) => each.belief.hypothesis.id));
@@ -248,7 +249,11 @@ function inSteadyOrder(bars: readonly Shown[]): readonly Shown[] {
   const place = (bar: Shown) => {
     placed.push(bar);
     sortBy(
-      (other) => [other.belief.emergedAt, ...startKeyOf(other)],
+      (other) => [
+        other.belief.span.start,
+        other.belief.emergedAt,
+        other.belief.hypothesis.id,
+      ],
       bars.filter(
         (other) => isMoved(other) && other.beneath === bar.belief.hypothesis.id,
       ),
@@ -265,13 +270,14 @@ function inSteadyOrder(bars: readonly Shown[]): readonly Shown[] {
   return placed;
 }
 
-/** What orders bars of the chords lane as likely as each other by `compareShortfalls`, as `compareByLikelihood` does, but by where they begin rather than by how well they fit. */
+/** What orders bars of the chords lane that `compareShortfalls` finds alike, as `compareByLikelihood` does, but by where they begin rather than by how well they fit. */
 function likelihoodKeyOf({ belief, isTaken }: Shown): Comparable {
   return [
     -belief.likelihood,
     belief.shortfall === undefined ? 1 : 0,
     isTaken === false ? 1 : 0,
-    ...startKeyOf({ belief }),
+    belief.span.start,
+    belief.hypothesis.id,
   ];
 }
 
@@ -280,10 +286,6 @@ function compareShortfalls(one: Belief, other: Belief): number {
   return one.shortfall === undefined || other.shortfall === undefined
     ? 0
     : one.shortfall - other.shortfall;
-}
-
-function startKeyOf({ belief }: Pick<Shown, "belief">): Comparable[] {
-  return [belief.span.start, belief.hypothesis.id];
 }
 
 /** The bars in the order given, with each bar drawn beneath another moved to follow that one, after any moved there before it. */

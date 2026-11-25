@@ -456,6 +456,21 @@ describe("placedInLane, in the chords lane", () => {
     expect(rowOf(shown, "first")).toBe(1);
   });
 
+  it("puts a chord offered behind that begins earlier above one offered before it that begins later", () => {
+    const shown = [
+      shownOf("leader", 1, 0),
+      shownOf("later", 0.5, 1, { beneath: "leader" }),
+      {
+        ...shownOf("first", 0.5, 2, { beneath: "leader" }),
+        belief: {
+          ...shownOf("first", 0.5, 2).belief,
+          span: { start: -0.25, end: 1 },
+        },
+      },
+    ];
+    expect(rowOf(shown, "first")).toBe(1);
+  });
+
   it("puts the chord the way of hearing takes above an equally likely chord it does not", () => {
     const shown = [
       shownOf("first", 1, 0, { isTaken: false }),
