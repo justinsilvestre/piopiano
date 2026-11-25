@@ -5,7 +5,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { leaveQueue, takeQueuedLock } from "./full-run-queue.ts";
 
 /** What became of one step: its exit code, or why it did not run, and how long it took. */
 export type StepResult = Readonly<{
@@ -15,10 +15,6 @@ export type StepResult = Readonly<{
   log: string;
   note?: string;
 }>;
-
-/** How long to wait for the lock between tries, and how many tries to make, an hour in all. */
-const LOCK_WAIT_MS = 30_000;
-const LOCK_TRIES = 120;
 
 let running: ChildProcess | undefined;
 let heldLock: string | undefined;
@@ -67,22 +63,23 @@ export const skippedStep = (name: string, note: string): StepResult => ({
   note,
 });
 
-/** Takes the lock, trying again every 30 seconds for at most an hour; says whether it was taken. */
+/** Set for commands run under `run-with-full-run-lock.ts`, which already holds the lock for them. */
+export const LOCK_HELD_VARIABLE = "PIOPIANO_FULL_RUN_LOCK_HELD";
+
+/**
+ * Takes the lock in turn with the other runs that wait for it, for at most an hour; says whether it was taken.
+ * A run started under `run-with-full-run-lock.ts` already has it.
+ */
 export async function takeLock(lock: string): Promise<boolean> {
-  for (let tries = 0; tries < LOCK_TRIES; tries++) {
-    try {
-      fs.mkdirSync(lock);
-      heldLock = lock;
-      return true;
-    } catch {
-      if (tries === 0) console.log(`Waiting for ${lock}, held by another run.`);
-      await sleep(LOCK_WAIT_MS);
-    }
-  }
-  return false;
+  if (process.env[LOCK_HELD_VARIABLE]) return true;
+  console.log(`Waiting in line for ${lock} if another run holds it.`);
+  const isTaken = await takeQueuedLock(lock);
+  if (isTaken) heldLock = lock;
+  return isTaken;
 }
 
 export function releaseLock() {
+  leaveQueue();
   if (heldLock === undefined) return;
   try {
     fs.rmdirSync(heldLock);
