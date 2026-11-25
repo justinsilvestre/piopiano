@@ -1,5 +1,14 @@
 [
   {
+    "piece": "Mozart K330/2",
+    "layer": "Cadence",
+    "where": "m44 b2",
+    "reading": "HC",
+    "lostIn": "ec4088ef",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight) when the first pedal restrike read in a key kept (ec4088ef) opened vii° over the F tonic pedal at m37 b3.5, so DT's IAC in F minor at m38 is named: a phrase now ends there, the next phrase runs on to the following HC, and the HC at m44 b2 no longer ends the likeliest phrase. Its chords and keys are unchanged and both experts give it. Answerable: the phrase grouping, as for K280/3 m85."
+  },
+  {
     "piece": "Mozart K330/3",
     "layer": "Cadence",
     "where": "m168 b1",
