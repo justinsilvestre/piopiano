@@ -3463,5 +3463,41 @@
     "lostIn": "2441bd8d",
     "answerable": "Chord",
     "note": "Lost when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does: before, the heldBass copies E7 and Bm behind the A of m24 (event 239) were first offered at event 491, about 22 measures later, because the phrases over mm. 21-36 kept that A listed (settledAfter, engine.ts) and chordsBehind offers copies only behind listed leaders. With the phrase path regrouped, the A settles earlier and the copies are never offered. Keys, chords and numerals do not differ before event 491. Permitted under the offering of chords behind (chordsBehind.ts; cadence-on-copy-by-goal.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m24 b3",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in C minor) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m31 b4",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in E♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m35 b3",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in E♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/2",
+    "layer": "Cadence",
+    "where": "m39 b4",
+    "reading": "PAC",
+    "lostIn": "4186ddbc",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in A♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
   }
 ]

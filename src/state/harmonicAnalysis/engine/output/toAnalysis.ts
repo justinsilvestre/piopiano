@@ -355,6 +355,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "Each of its notes either moves on by step or is held over from the likelier chord, so it can be heard as a brief chord passing by while the likelier chord sounds.",
   augmentedSixth:
     "The bass at the start of the measure and the note an augmented sixth above it make this chord, even after the bass has stopped sounding.",
+  arpeggiatedAugmentedSixth:
+    "Its notes are played one after another in a single line from here, and once both notes of its augmented sixth have been heard, the whole line can be heard as this one chord.",
   setAside:
     "The notes heard here fit this chord as well as the likelier one, so it stays a way of hearing them.",
   setAsideAsManyNotes:

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
-import { barsWithGroupsAt } from "#state/page/harmonicAnalysis/chordGroupsShown.ts";
+import { barsShownAt } from "#state/page/harmonicAnalysis/barsShown.ts";
+import {
+  barsWithGroupsAt,
+  withChordGroups,
+} from "#state/page/harmonicAnalysis/chordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysis/interpretations.ts";
 
 const analysis = engineClementiSonatina();
@@ -32,6 +36,30 @@ describe("barsWithGroupsAt", () => {
     expect(
       shown.filter(({ belief }) => belief.hypothesis.label === "F♯°"),
     ).toHaveLength(0);
+  });
+
+  it("marks a group's bar as a reading the way of hearing followed does not take", () => {
+    const memberIds = interpretationFollowed(
+      analysis,
+      36,
+      undefined,
+    )?.memberIds;
+    const { shown, groups } = withChordGroups(
+      analysis,
+      36,
+      barsShownAt(analysis, 36, memberIds, undefined),
+      (id) => memberIds?.has(id) ?? false,
+    );
+    const firstReadings = new Set(
+      [...groups.values()].map(
+        (group) => group.readings[0]?.belief.hypothesis.id,
+      ),
+    );
+    expect(
+      shown
+        .filter(({ belief }) => firstReadings.has(belief.hypothesis.id))
+        .map(({ isTaken }) => isTaken),
+    ).toEqual([false]);
   });
 
   it("keeps a bar for the chosen reading", () => {

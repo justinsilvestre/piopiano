@@ -21,8 +21,8 @@ describe("labelRoomOf", () => {
     expect(labelRoomOf(40, 40)).toBeCloseTo(34.8, 0);
   });
 
-  it("lets a tight bar's label reach its edges", () => {
-    expect(labelRoomOf(20, 20)).toBeCloseTo(21.7, 0);
+  it("lets a tight bar's label reach past its edges into the gaps beside it", () => {
+    expect(labelRoomOf(20, 20)).toBeCloseTo(25, 0);
   });
 });
 
