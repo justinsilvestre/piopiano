@@ -39,6 +39,7 @@ import {
   previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type {
   ObservedEvent,
   ObservedNote,
@@ -310,20 +311,6 @@ function isSoundingThroughout(
     if (lastEnd < next - TOLERANCE) return false;
   }
   return true;
-}
-
-/** The notes sounding from the first event up to the second, not including the notes struck there. */
-export function soundingBetween(
-  heard: Heard,
-  from: number,
-  until: number,
-): readonly ObservedNote[] {
-  const onset = heard.events[from]?.onset ?? heard.time;
-  return heard.notes.filter(
-    (note) =>
-      note.eventIndex < until &&
-      (note.eventIndex >= from || note.end > onset + TOLERANCE),
-  );
 }
 
 export function membersAmong(

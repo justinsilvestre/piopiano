@@ -18,7 +18,6 @@ import {
   isLive,
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { soundingBetween } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type {
   BehindRule,
   Offer,
@@ -29,6 +28,7 @@ import {
   lastEventHeard,
   noteOf,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";

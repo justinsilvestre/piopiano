@@ -21,6 +21,7 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import { BEAT_WEIGHT } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
@@ -32,9 +33,6 @@ import {
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isDiatonic, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
-
-/** Times closer than this are the same time. */
-const TOLERANCE = 1 / 1024;
 
 /** The weight of a moment on the half beat: a pulse at the beat's two subdivisions. */
 const HALF_BEAT_WEIGHT = BEAT_WEIGHT - 1;
@@ -75,7 +73,7 @@ export const behindEmbellishingChord: BehindRule = {
   endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) => endOf(heard, chord, start),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
+    soundingBetween(heard, companion.start, end)
       .filter((note) =>
         pitchClassesOf(companion.chord).includes(note.pitchClass),
       )
@@ -162,18 +160,4 @@ function endOf(heard: Heard, chord: Chord, start: number): number | undefined {
     )
       return event;
   return undefined;
-}
-
-/** The notes sounding from the event given up to the end given, held into it or struck after it. */
-function soundingWithin(
-  heard: Heard,
-  start: number,
-  end: number | undefined,
-): readonly ObservedNote[] {
-  const onset = heard.events[start]?.onset ?? heard.time;
-  return heard.notes.filter(
-    (note) =>
-      (end === undefined || note.eventIndex < end) &&
-      (note.eventIndex >= start || note.end > onset + TOLERANCE),
-  );
 }

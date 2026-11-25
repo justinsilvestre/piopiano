@@ -21,13 +21,11 @@ import {
   endBesideLeader,
   notesOf,
   seventhChordsOver,
-  soundingWithin,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import {
   earlierBeatStarts,
   isHeardFromBeat,
   membersAmong,
-  soundingBetween,
   weightOf,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
@@ -35,6 +33,7 @@ import {
   bassAt,
   type Heard,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import {
   nameOf,
   pitchClassOf,
@@ -74,7 +73,7 @@ export const behindArpeggiatedSeventh: BehindRule = {
   },
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
+    soundingBetween(heard, companion.start, end)
       .filter((note) =>
         pitchClassesOf(companion.chord).includes(note.pitchClass),
       )

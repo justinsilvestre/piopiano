@@ -15,6 +15,7 @@ import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   nameOf,
@@ -27,9 +28,6 @@ import {
   pitchClassesOf,
   spelledMembers,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-
-/** Times closer than this are the same time. */
-const TOLERANCE = 1 / 1024;
 
 export const behindDominantSeventh: BehindRule = {
   name: "dominantSeventh",
@@ -59,7 +57,7 @@ export const behindDominantSeventh: BehindRule = {
   },
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
+    soundingBetween(heard, companion.start, end)
       .filter((note) =>
         pitchClassesOf(companion.chord).includes(note.pitchClass),
       )
@@ -73,22 +71,8 @@ export function notesOf(
 ): readonly ObservedNote[] {
   if (familyOf(leader.chord) !== "Triad") return [];
   const members = spelledMembers(leader.chord).map(nameOf);
-  return soundingWithin(heard, leader.start, leader.end).filter((note) =>
+  return soundingBetween(heard, leader.start, leader.end).filter((note) =>
     members.includes(nameOf(note.spelling)),
-  );
-}
-
-/** The notes sounding from the event given up to the end given, held into it or struck after it. */
-export function soundingWithin(
-  heard: Heard,
-  start: number,
-  end: number | undefined,
-): readonly ObservedNote[] {
-  const onset = heard.events[start]?.onset ?? heard.time;
-  return heard.notes.filter(
-    (note) =>
-      (end === undefined || note.eventIndex < end) &&
-      (note.eventIndex >= start || note.end > onset + TOLERANCE),
   );
 }
 
@@ -122,7 +106,7 @@ function rootNoteIds(
   chord: Chord,
 ): readonly number[] {
   const root = pitchClassOf(chord.root);
-  return soundingWithin(heard, leader.start, leader.end)
+  return soundingBetween(heard, leader.start, leader.end)
     .filter((note) => note.pitchClass === root)
     .map((note) => note.id);
 }

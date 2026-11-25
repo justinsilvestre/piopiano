@@ -3,6 +3,7 @@ import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts"
 import {
   firstEventFrom,
   notesStruckBetween,
+  soundingBetween,
 } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { stepsOf } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
@@ -51,6 +52,31 @@ describe("notesStruckBetween", () => {
 
   it("gives nothing for a range before the first event", () => {
     expect(notesStruckBetween(heardUpTo(passage, 3), 0, 0)).toEqual([]);
+  });
+});
+
+describe("soundingBetween", () => {
+  it("gives the notes held into the first event and those struck from it up to the second, in the order they begin", () => {
+    expect(idsOf(soundingBetween(heardUpTo(passage, 3), 2, 4))).toEqual([
+      1, 3, 4, 5,
+    ]);
+  });
+
+  it("leaves out a note that ends as the first event begins", () => {
+    expect(idsOf(soundingBetween(heardUpTo(passage, 3), 1, 2))).toEqual([1, 2]);
+  });
+
+  it("gives the notes up to the latest event heard when no end is given", () => {
+    expect(idsOf(soundingBetween(heardUpTo(passage, 2), 1))).toEqual([
+      1, 2, 3, 4,
+    ]);
+  });
+
+  it("gives the same notes as before for a range heard again later", () => {
+    soundingBetween(heardUpTo(passage, 2), 1, 3);
+    expect(idsOf(soundingBetween(heardUpTo(passage, 3), 1, 3))).toEqual([
+      1, 2, 3, 4,
+    ]);
   });
 });
 

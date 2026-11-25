@@ -22,7 +22,6 @@ import {
   endBesideLeader,
   notesOf,
   seventhChordsOver,
-  soundingWithin,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import { endThroughDecorations } from "#state/harmonicAnalysis/engine/layers/chordsBehind/endThroughDecorations.ts";
@@ -31,6 +30,7 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
@@ -74,7 +74,7 @@ export const behindSeventhFromTriad: BehindRule = {
       ? undefined
       : endThroughDecorations(heard, chord, leader.end)),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
+    soundingBetween(heard, companion.start, end)
       .filter((note) =>
         pitchClassesOf(companion.chord).includes(note.pitchClass),
       )
@@ -93,7 +93,9 @@ function rootNoteIds(
 ): readonly number[] {
   const root = nameOf(chord.root);
   const isRoot = (note: ObservedNote) => nameOf(note.spelling) === root;
-  const within = soundingWithin(heard, leader.start, leader.end).filter(isRoot);
+  const within = soundingBetween(heard, leader.start, leader.end).filter(
+    isRoot,
+  );
   const end = leader.end;
   if (within.length > 0 || end === undefined)
     return within.map((note) => note.id);
