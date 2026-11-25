@@ -203,6 +203,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       keyRanking: undefined,
       chordPath: [],
       reaches: noReaches(),
+      offersBehind: undefined,
     },
   );
   return hypotheses.get(chord.id);

@@ -25,6 +25,10 @@ import {
 import { bassesUnder } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import type { BassStretch } from "#state/harmonicAnalysis/engine/layers/chords/chordBassRanking.ts";
 import {
+  type AskedOffers,
+  offersAsker,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
+import {
   type NextLeader,
   withBehindStanding,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
@@ -80,6 +84,8 @@ export type BehindRule = Readonly<{
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
    */
   endsOnItsOwn?: boolean;
+  /** Whether the rule reads the other readings the analysis holds, besides the notes and the best path, so that it is asked at every event (see `askedOffers.ts`). */
+  readsOtherReadings?: boolean;
   /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start or an earlier one, for at least as long. */
   givesWay?: boolean;
 }>;
@@ -88,7 +94,8 @@ export type BehindRule = Readonly<{
 export const BEHIND = HALVING_SHORTFALLS.Chord;
 
 /**
- * The chords offered behind others after the latest event, new and brought up to date, and the chord ranking with each one that stands among its alternatives.
+ * The chords offered behind others after the latest event, new and brought up to date, the chord ranking with each one that stands among its alternatives,
+ * and what the rules offered, for the next event.
  * A rule offers a chord only behind a leader the ranking prefers, or one tied with a reading of its root that the ranking lists first (`tiedBehind`, see `sameRootTies.ts`),
  * and only where the same chord from the same start is not already a live chord of its own that lasts as long.
  */
@@ -100,10 +107,16 @@ export function chordsBehind(
   rules: readonly BehindRule[],
   isSettled: (id: string) => boolean,
   tiedBehind: ReadonlySet<string> = new Set(),
-): Readonly<{ chords: readonly ChordHypothesis[]; ranking: Ranking }> {
+  asked?: AskedOffers,
+): Readonly<{
+  chords: readonly ChordHypothesis[];
+  ranking: Ranking;
+  asked?: AskedOffers;
+}> {
   const listed = hypotheses.ofKind("Chord");
   if (rules.length === 0 && !listed.some(isOfferedBehind))
     return { chords: [], ranking };
+  const asker = offersAsker(heard, ranking.best, key, asked);
   const leaders = listed.filter((each) => !isOfferedBehind(each));
   const shortfallOf = shortfallFinder(ranking);
   const segmentsAt = segmentsByEvent(ranking.best);
@@ -139,10 +152,11 @@ export function chordsBehind(
     .flatMap((leader) => {
       const fromLeader: ChordHypothesis[] = [];
       const before = chordBefore(hypotheses, segmentsAt, leader);
+      const offers = asker.offersOf(leader, before, rules, (rule) =>
+        offersOf(rule.offerOf(heard, leader, key, before, chordAt)),
+      );
       for (const rule of rules)
-        for (const offer of offersOf(
-          rule.offerOf(heard, leader, key, before, chordAt),
-        )) {
+        for (const offer of offers.get(rule.name) ?? []) {
           const start = offer.start ?? leader.start;
           if (hypotheses.has(copyIdOf(leader, rule.name, offer.chord)))
             continue;
@@ -213,6 +227,7 @@ export function chordsBehind(
       shortfallOf,
       nextIdsOf: (id) => nextIds.get(id) ?? [],
     }),
+    asked: asker.asked(),
   };
 }
 

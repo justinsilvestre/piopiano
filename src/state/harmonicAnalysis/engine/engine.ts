@@ -65,6 +65,7 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
 import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
 import { resolvesSixFour } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import type { AskedOffers } from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
 import { behindArpeggiatedSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedSeventh.ts";
 import { behindAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindAugmentedSixth.ts";
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
@@ -209,6 +210,8 @@ export type Memory = Readonly<{
   chordPath: readonly Segment[];
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
+  /** What the rules offering chords behind others offered at the event, and what they read there (see `askedOffers.ts`). */
+  offersBehind: AskedOffers | undefined;
 }>;
 
 /** Where each ranked layer's paths are weighed from: the chords' and the basses' are one joint path (see `chordBassRanking.ts`). */
@@ -243,6 +246,7 @@ export function* snapshotsOf(
     keyRanking: undefined,
     chordPath: [],
     reaches: noReaches(),
+    offersBehind: undefined,
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   const expectations = new ExpectationBook(RAISERS);
@@ -633,9 +637,10 @@ export function revised(
     .filter(({ repeatedIds }) => !repeatedIds.some(isKept))
     .map((each) => each.judged);
   if (released.length > 0) followed.push(...openChords(released));
-  offerChordsBehind(heard, found, rankings, keyHeard, {
+  const offersBehind = offerChordsBehind(heard, found, rankings, keyHeard, {
     isSettled,
     tiedBehind: chordTiesBehind,
+    asked: memory.offersBehind,
   });
   const chords = [...opened, ...released];
   const openedChordsKept = chords
@@ -740,6 +745,7 @@ export function revised(
         heard,
         harmoniesOf(rankings.Chord?.best ?? [], found),
       ),
+      offersBehind,
     },
   };
 }
@@ -766,7 +772,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
 
 /**
  * Brings the chords offered behind others up to date with their leaders, once the chords are ranked,
- * and lists those that stand among the chord ranking's alternatives. The rules read the key heard likeliest after the event before, as the opener does,
+ * lists those that stand among the chord ranking's alternatives, and gives what the rules offered, for the next event. The rules read the key heard likeliest after the event before, as the opener does,
  * and a chord the ranking has set aside is read as the ranking leaves it at this event.
  */
 function offerChordsBehind(
@@ -777,13 +783,15 @@ function offerChordsBehind(
   {
     isSettled,
     tiedBehind,
+    asked,
   }: Readonly<{
     isSettled: (id: string) => boolean;
     tiedBehind: ReadonlySet<string>;
+    asked: AskedOffers | undefined;
   }>,
-): void {
+): AskedOffers | undefined {
   const ranking = rankings.Chord;
-  if (ranking === undefined) return;
+  if (ranking === undefined) return undefined;
   const key = found.get(keyHeard ?? "");
   const offered = chordsBehind(
     heard,
@@ -798,9 +806,11 @@ function offerChordsBehind(
     ],
     isSettled,
     tiedBehind,
+    asked,
   );
   for (const chord of offered.chords) found.set(chord.id, chord);
   rankings.Chord = offered.ranking;
+  return offered.asked;
 }
 
 /**

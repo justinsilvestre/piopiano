@@ -480,6 +480,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
             keyRanking: undefined,
             chordPath: before?.rankings.Chord?.best ?? [],
             reaches: noReaches(),
+            offersBehind: undefined,
           },
         );
         keyLayer = rebuilt.memory.keyLayer;
