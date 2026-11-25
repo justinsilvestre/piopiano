@@ -138,6 +138,8 @@ export function rankChordsAndBasses(
   chordsAfter: ReadonlyMap<string, ChordAfter>;
   /** Where the ranking starts from at the next event. */
   startAfter: JointStart | undefined;
+  /** The chords that stand behind a reading of their root they tie with (see `sameRootTies.ts`). */
+  tiedBehind: ReadonlySet<string>;
 }> {
   const first = start?.path.event ?? 0;
   const ranked = (kind: Side) =>
@@ -189,6 +191,7 @@ export function rankChordsAndBasses(
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
   const sides = { Chord: chords, Bass: basses } as const;
   const unlikely: Hypothesis[] = [];
+  let tiedBehind: ReadonlySet<string> = new Set();
   const throughChords = new Map<string, readonly Segment[]>();
   const bassSideOf = sideFinder(pairs, "Bass", hypotheses);
   const bassShortfallOf = ownShortfallFinder(
@@ -253,6 +256,7 @@ export function rankChordsAndBasses(
               (id) => shortfallOf(id) <= TOLERANCE,
             )
           : new Set<string>();
+      if (side === "Chord") tiedBehind = behindTies;
       const alternatives = sides[side]
         .filter(
           (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
@@ -299,6 +303,7 @@ export function rankChordsAndBasses(
     rankings,
     bassesUnderChords,
     chordsAfter,
+    tiedBehind,
     startAfter:
       horizon <= first
         ? start

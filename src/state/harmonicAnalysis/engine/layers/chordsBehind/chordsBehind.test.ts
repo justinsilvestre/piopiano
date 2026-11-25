@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
@@ -288,5 +289,40 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
       () => false,
     );
     expect(companionOf(chords)?.end).toBe(2);
+  });
+
+  describe("where the leader stands one halving behind a reading of its root it ties with", () => {
+    /** The chords offered at the end, with the leader moved off the best path to one halving behind it. */
+    const offeredBehindTie = (tiedBehind: ReadonlySet<string>) => {
+      const snapshot = lastSnapshot();
+      const ranking = snapshot.rankings.Chord;
+      if (ranking === undefined) throw new Error("No chord ranking.");
+      const best = ranking.best.filter((each) => each.id !== LEADER);
+      return chordsBehind(
+        snapshot.heard,
+        new Revision(snapshot.hypotheses),
+        {
+          ...ranking,
+          best,
+          alternatives: [
+            { id: LEADER, shortfall: 1, detour: detourOf(best, ranking.best) },
+          ],
+        },
+        C_MAJOR,
+        [ruleOffering(chord("D", "Minor"))],
+        () => false,
+        tiedBehind,
+      ).chords;
+    };
+
+    it("offers the rule's chord behind it", () => {
+      expect(companionOf(offeredBehindTie(new Set([LEADER])))?.chord).toEqual(
+        chord("D", "Minor"),
+      );
+    });
+
+    it("offers nothing behind it where it is not tied", () => {
+      expect(companionOf(offeredBehindTie(new Set()))).toBeUndefined();
+    });
   });
 });

@@ -84,7 +84,8 @@ export const BEHIND = HALVING_SHORTFALLS.Chord;
 
 /**
  * The chords offered behind others after the latest event, new and brought up to date, and the chord ranking with each one that stands among its alternatives.
- * A rule offers a chord only behind a leader the ranking prefers, and only where the same chord from the same start is not already a live chord of its own that lasts as long.
+ * A rule offers a chord only behind a leader the ranking prefers, or one tied with a reading of its root that the ranking lists first (`tiedBehind`, see `sameRootTies.ts`),
+ * and only where the same chord from the same start is not already a live chord of its own that lasts as long.
  */
 export function chordsBehind(
   heard: Heard,
@@ -93,6 +94,7 @@ export function chordsBehind(
   key: Key | undefined,
   rules: readonly BehindRule[],
   isSettled: (id: string) => boolean,
+  tiedBehind: ReadonlySet<string> = new Set(),
 ): Readonly<{ chords: readonly ChordHypothesis[]; ranking: Ranking }> {
   const listed = hypotheses.ofKind("Chord");
   if (rules.length === 0 && !listed.some(isOfferedBehind))
@@ -126,7 +128,11 @@ export function chordsBehind(
       );
     });
   const offered = leaders
-    .filter((leader) => isLive(leader) && shortfallOf(leader.id) === 0)
+    .filter(
+      (leader) =>
+        isLive(leader) &&
+        (shortfallOf(leader.id) === 0 || tiedBehind.has(leader.id)),
+    )
     .flatMap((leader) => {
       const fromLeader: ChordHypothesis[] = [];
       for (const rule of rules)
