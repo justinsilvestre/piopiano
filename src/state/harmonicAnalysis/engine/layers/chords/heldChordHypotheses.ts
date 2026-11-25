@@ -8,6 +8,8 @@
  * vi⁶ also prolongs the tonic between I and ii (p. 117). The cadential six-four is no tonic but the start of the dominant: it groups with the V
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
  * (Burstein & Straus, pp. 224, 235). A dominant over the tonic held in the bass is no root-position V, so it does not end the hold.
+ * A prolongation sustains one harmony through subordinate ones, while in a cadential progression a pre-dominant leads to the root-position dominant
+ * as harmonies of their own (Caplin, pp. 22–23). So where a pre-dominant comes after the tonic's last return and the dominant follows it, the hold ends where that pre-dominant begins.
  * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
@@ -104,14 +106,19 @@ export function heldChords(
       : [];
   });
   const keyAt = keyFinder(hypotheses, rankings.Key?.best ?? []);
-  const numeralsOf = numeralsFinder(hypotheses, keyAt);
+  const numerals = numeralsByChord(hypotheses);
+  const numeralsOf = numeralsFinder(numerals, keyAt);
   const spans = placed.flatMap((each, index) =>
     numeralsOf(each).flatMap((numeral) => {
-      const isInKey = (other: Placed) => {
+      const inKey = (other: Placed) => {
         const key = keyAt(other.from);
-        return key !== undefined && keyId(key) === keyId(numeral.key);
+        return key !== undefined && keyId(key) === keyId(numeral.key)
+          ? (numerals.get(other.chord.id) ?? []).filter(
+              (one) => keyId(one.key) === keyId(key),
+            )
+          : undefined;
       };
-      return spanFrom(heard, placed, index, isInKey).map((span) => ({
+      return spanFrom(heard, placed, index, inKey).map((span) => ({
         ...span,
         numeral,
       }));
@@ -180,13 +187,9 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
  * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, pp. 224, 235).
  */
 function numeralsFinder(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  numerals: ReadonlyMap<string, readonly NumeralHypothesis[]>,
   keyAt: (event: number) => Key | undefined,
 ): (placed: Placed) => readonly NumeralHypothesis[] {
-  const numerals = new Map<string, NumeralHypothesis[]>();
-  for (const each of ofKinds(hypotheses, ["Numeral"]))
-    if (each.kind === "Numeral" && isLive(each))
-      numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
   return ({ chord, from, bass }) => {
     const key = keyAt(from);
     const [, , fifth] = pitchClassesOf(chord.chord);
@@ -200,34 +203,76 @@ function numeralsFinder(
   };
 }
 
+/** The live numerals of each chord, by the chord's id. */
+function numeralsByChord(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): ReadonlyMap<string, readonly NumeralHypothesis[]> {
+  const numerals = new Map<string, NumeralHypothesis[]>();
+  for (const each of ofKinds(hypotheses, ["Numeral"]))
+    if (each.kind === "Numeral" && isLive(each))
+      numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
+  return numerals;
+}
+
 /**
  * The longest span held from the chord at the index: through the chords after it while each bass moves by step or stays, from chord to chord
  * and through any events between them that no chord on the path takes in, and while the key heard stays the tonic's,
  * to the last return of its harmony, or to the first arrival of the dominant, if a chord of another harmony comes between.
+ * Where a pre-dominant has come since the tonic's last return when the dominant arrives, the span ends where that pre-dominant begins instead,
+ * if a chord of another harmony comes between the tonic and it.
+ * The given function finds a chord's numerals in the tonic's key, or nothing where the key heard at the chord is another.
  */
 function spanFrom(
   heard: Heard,
   placed: readonly Placed[],
   index: number,
-  isInKey: (placed: Placed) => boolean,
+  inKey: (placed: Placed) => readonly NumeralHypothesis[] | undefined,
 ): readonly Span[] {
   const first = placed[index] as Placed;
   let end: Placed | undefined;
   let hasOther = false;
+  let predominant: Readonly<{ at: Placed; hasOther: boolean }> | undefined;
   for (let next = index + 1; next < placed.length; next++) {
     const before = placed[next - 1] as Placed;
     const after = placed[next] as Placed;
-    if (!isInKey(after) || !isStepwise(bassesBetween(heard, before, after)))
+    const numerals = inKey(after);
+    if (
+      numerals === undefined ||
+      !isStepwise(bassesBetween(heard, before, after))
+    )
       break;
     if (isDominantArriving(first, after, placed[next + 1])) {
-      if (hasOther) end = after;
+      if (predominant !== undefined)
+        end = predominant.hasOther ? predominant.at : undefined;
+      else if (hasOther) end = after;
       break;
     }
     if (isSameHarmony(first.chord.chord, after.chord.chord)) {
       if (hasOther) end = after;
-    } else hasOther = true;
+      predominant = undefined;
+    } else {
+      if (predominant === undefined && numerals.some(isPredominant))
+        predominant = { at: after, hasOther };
+      hasOther = true;
+    }
   }
   return end === undefined ? [] : [{ from: first, to: end }];
+}
+
+/**
+ * Whether the numeral names a pre-dominant: a chord whose main role is to lead to the dominant.
+ * Caplin counts II⁶ and IV, the applied dominants of V, the augmented sixths, and the Neapolitan (p. 23), the subdominant function's chords
+ * (Burstein & Straus, p. 116; Kostka, Payne & Almén, p. 99), and the augmented sixths among the strongest of them (Kostka, Payne & Almén, pp. 382–383).
+ */
+function isPredominant({
+  numeral,
+  harmonicFunction,
+}: NumeralHypothesis): boolean {
+  return (
+    harmonicFunction === "Subdominant" ||
+    numeral.kind === "AugmentedSixth" ||
+    (numeral.kind === "Applied" && numeral.degree === 5)
+  );
 }
 
 /**

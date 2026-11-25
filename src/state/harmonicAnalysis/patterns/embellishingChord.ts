@@ -4,6 +4,7 @@ import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
   burstein,
+  caplin,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -109,6 +110,10 @@ export const heldHarmony: Pattern = {
       text: "Kostka calls expanding the domain of a chord through subsidiary chords prolongation, as when a weak V⁶₅ prolongs the tonic up to the root-position V of a larger I–V progression.",
       citation: kostka(99),
     },
+    {
+      text: "Caplin sets a prolongation, which sustains one harmony through subordinate ones, apart from a cadential progression, whose pre-dominant and root-position dominant are harmonies of their own.",
+      citation: caplin(22),
+    },
   ],
   presupposes: ["passing-chord", "neighbor-chord"],
 };
@@ -137,7 +142,7 @@ export const embellishingChordConditions = {
     "The notes of the tonic triad sound over the fifth degree in the bass.",
   sixFourResolves:
     "V or V⁷ in root position follows over the same bass, taking the sixth and fourth down by step.",
-  held: "From it, the bass of each chord moves only by step or stays, up to its harmony again or to a dominant in root position a fifth above it.",
+  held: "From it, the bass of each chord moves only by step or stays, up to its harmony again or to a dominant in root position a fifth above it, or to a pre-dominant that leads on to that dominant.",
   sixFourAccented:
     "It is metrically accented, falling on a stronger beat than the V it resolves to.",
 } as const;
