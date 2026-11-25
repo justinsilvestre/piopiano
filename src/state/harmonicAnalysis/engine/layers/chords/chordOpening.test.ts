@@ -498,6 +498,25 @@ describe("openedChords", () => {
           hypothesisAt(snapshotsOf(overB("D5")), 2, "chord:0:G7"),
         ).toBeUndefined();
       });
+
+      it("opens none where a note outside the seventh chord was struck within the triad", () => {
+        const withNeighbour: readonly TestEvent[] = [
+          {
+            at: 0,
+            notes: [
+              { name: "B3", length: 0.75, hand: "LeftHand" },
+              { name: "D4", length: 0.75, hand: "LeftHand" },
+            ],
+          },
+          { at: 0.25, notes: [{ name: "G5", length: 1 / 8 }] },
+          { at: 0.375, notes: [{ name: "A5", length: 1 / 16 }] },
+          { at: 0.4375, notes: [{ name: "G5", length: 1 / 16 }] },
+          { at: 0.5, notes: [{ name: "F5", length: 0.25 }] },
+        ];
+        expect(
+          hypothesisAt(snapshotsOf(withNeighbour), 4, "chord:0:G7"),
+        ).toBeUndefined();
+      });
     });
   });
 

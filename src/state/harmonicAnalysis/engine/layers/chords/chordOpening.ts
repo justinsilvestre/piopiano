@@ -302,9 +302,10 @@ function boundariesPlaced(
 
 /**
  * The dominant seventh chords heard where a major triad's seventh is struck without its root, each from where the triad began:
- * while the root is still heard as the bass, or, over another member of the triad in the bass, where the root was struck within the triad.
+ * while the root is still heard as the bass, or, over another member of the triad in the bass, where the root was struck within the triad
+ * and every note struck within it belongs to the seventh chord.
  * The seventh of V⁷, in root position or inversion, is often reached by a passing, neighbouring or other figure (Kostka, Payne & Almén, p. 236),
- * and the notes an accompaniment figure plays above its bass fill in the chord (p. 115).
+ * and the notes an accompaniment figure plays above its bass fill in the chord (p. 115), so without the root in the bass, only notes of the seventh chord count as filling it in.
  * An incomplete seventh chord keeps at least its root and its seventh (p. 237), so the root must have been heard.
  * Where the root is struck again with the seventh, the seventh chord opens there by the other rules.
  */
@@ -316,7 +317,7 @@ function seventhsAdded(heard: Heard, context: Context): readonly Judgement[] {
 
 /**
  * Whether the major triad lasts from before the latest event to it, and the latest event strikes its seventh without its root,
- * over its root in the bass, or over another of its members in the bass where its root was struck within it.
+ * over its root in the bass, or over another of its members in the bass where its root was struck within it and every note struck within it belongs to the seventh chord.
  */
 function isTakingSeventh(
   heard: Heard,
@@ -337,19 +338,22 @@ function isTakingSeventh(
     struck.includes((root + 10) % 12) &&
     !struck.includes(root) &&
     (bassesAt.includes(root) ||
-      (isRootStruckWithin(heard, triad) &&
+      (isFilledInWithRoot(heard, triad) &&
         bassesAt.some((bass) => pitchClassesOf(triad.chord).includes(bass))))
   );
 }
 
-/** Whether the triad's root was struck from where the triad began up to the latest event. */
-function isRootStruckWithin(heard: Heard, triad: ChordHypothesis): boolean {
+/** Whether the notes struck from where the triad began up to the latest event include its root, and all belong to its dominant seventh chord. */
+function isFilledInWithRoot(heard: Heard, triad: ChordHypothesis): boolean {
   const [root = -1] = pitchClassesOf(triad.chord);
-  return heard.notes.some(
+  const members = [...pitchClassesOf(triad.chord), (root + 10) % 12];
+  const struck = heard.notes.filter(
     (note) =>
-      note.eventIndex >= triad.start &&
-      note.eventIndex < heard.eventIndex &&
-      note.pitchClass === root,
+      note.eventIndex >= triad.start && note.eventIndex < heard.eventIndex,
+  );
+  return (
+    struck.some((note) => note.pitchClass === root) &&
+    struck.every((note) => members.includes(note.pitchClass))
   );
 }
 
