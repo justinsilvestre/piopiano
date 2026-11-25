@@ -9,7 +9,10 @@ import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
-import { barsShownAt } from "#state/page/harmonicAnalysis/barsShown.ts";
+import {
+  barsShownAt,
+  type Shown,
+} from "#state/page/harmonicAnalysis/barsShown.ts";
 import {
   placedInLane,
   rankShownFinder,
@@ -410,5 +413,54 @@ describe("placedInLane, in the numerals lane", () => {
       "other progression": [0, 1, 0.8],
     });
     expect(rows["other progression"]).toBe(0);
+  });
+});
+
+describe("placedInLane, in the chords lane", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+  });
+  const passage = analysisOf(chord("leader"), chord("first"), chord("later"));
+  const shownOf = (
+    id: string,
+    likelihood: number,
+    emergedAt: number,
+    more: Partial<Shown> = {},
+  ): Shown => ({
+    belief: {
+      hypothesis: chord(id),
+      span: { start: 0, end: 1 },
+      standing: "Live",
+      likelihood,
+      shortfall: undefined,
+      fit: undefined,
+      emergedAt,
+    },
+    isDerived: false,
+    ...more,
+  });
+  const rowOf = (shown: readonly Shown[], id: string) =>
+    placedInLane(passage, 3, shown).find(
+      (bar) => bar.belief.hypothesis.id === id,
+    )?.row;
+
+  it("keeps a chord offered behind in its row when a likelier one offered behind the same chord emerges later", () => {
+    const shown = [
+      shownOf("leader", 1, 0),
+      shownOf("later", 0.6, 2, { beneath: "leader" }),
+      shownOf("first", 0.5, 1, { beneath: "leader" }),
+    ];
+    expect(rowOf(shown, "first")).toBe(1);
+  });
+
+  it("puts the chord the way of hearing takes above an equally likely chord it does not", () => {
+    const shown = [
+      shownOf("first", 1, 0, { isTaken: false }),
+      shownOf("leader", 1, 1, { isTaken: true }),
+    ];
+    expect(rowOf(shown, "leader")).toBe(0);
   });
 });
