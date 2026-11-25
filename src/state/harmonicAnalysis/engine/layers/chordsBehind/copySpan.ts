@@ -132,6 +132,65 @@ export function withCopySpan(
   );
 }
 
+/**
+ * Finds where a chord offered that stands on its own stops holding once its leader no longer stands: at its rule's end,
+ * or earlier where the best path takes a chord on its root, which names the harmony the chord offered names.
+ */
+export function ownEndFinder(
+  heard: Heard,
+  chordAt: (event: number) => ChordHypothesis | undefined,
+): (
+  leader: ChordHypothesis,
+  rule: BehindRule,
+  companion: ChordHypothesis,
+) => number | undefined {
+  return (leader, rule, { chord, start }) => {
+    const ruleEnd = rule.endOf(heard, leader, chord, start);
+    const last = Math.min(heard.eventIndex, (ruleEnd ?? Infinity) - 1);
+    for (let event = start; event <= last; event++) {
+      const preferred = chordAt(event);
+      if (
+        preferred !== undefined &&
+        pitchClassOf(preferred.chord.root) === pitchClassOf(chord.root)
+      )
+        return event;
+    }
+    return ruleEnd;
+  };
+}
+
+/** The chord offered that stands on its own with its own span set on it: its end, the notes it holds up to there, how well they fit it, and the bass the best path holds beneath it. */
+export function withOwnSpan(
+  heard: Heard,
+  companion: ChordHypothesis,
+  {
+    end,
+    memberIds,
+    basses,
+  }: Readonly<{
+    end: number | undefined;
+    memberIds: readonly number[];
+    basses: readonly Readonly<{ from: number; noteId: number | undefined }>[];
+  }>,
+): ChordHypothesis {
+  const held = memberIds.filter(
+    (id) => end === undefined || (noteOf(heard, id)?.eventIndex ?? 0) < end,
+  );
+  const heardPitchClasses = new Set(
+    held.flatMap((id) => noteOf(heard, id)?.pitchClass ?? []),
+  );
+  return withBassesUnder(
+    heard,
+    {
+      ...companion,
+      end,
+      memberIds: held,
+      fit: chordFit(companion.chord, heardPitchClasses),
+    },
+    basses.length === 0 ? [] : bassesUnder(heard, companion.chord, basses),
+  );
+}
+
 function earlierEnd(
   first: number | undefined,
   second: number | undefined,

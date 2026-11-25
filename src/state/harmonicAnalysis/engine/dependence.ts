@@ -5,6 +5,7 @@
  * A cadenced group needs at least one of the structural cadences at its goal and at least one of the phrases that end there.
  * A closing section needs one of the cadences it rests on, those at its goal and the perfect authentic cadence before it, which it is found from again whenever that cadence changes.
  * A key comes from the notes alone and rests on no other hypothesis.
+ * A chord offered behind another whose rule hears it in the notes alone, as the harmony a lone line implies, is suggested by its leader and needs none of what it rests on.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
  * A cadential six-four needs at least one reading of its six-four and at least one of the dominants that resolve it,
@@ -46,7 +47,8 @@ export type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";
   if (hypothesis.kind === "Embellishment") return "Any";
-  if (hypothesis.kind === "Chord") return "Any";
+  if (hypothesis.kind === "Chord")
+    return hypothesis.behind?.standsOnItsOwn === true ? "Suggested" : "Any";
   if (hypothesis.kind === "Phrase" && hypothesis.pattern === phrase)
     return "Any";
   if (
