@@ -11,8 +11,13 @@
  * A prolongation sustains one harmony through subordinate ones, while in a cadential progression a pre-dominant leads to the root-position dominant
  * as harmonies of their own (Caplin, pp. 22–23). So a tonic held up to a dominant that a pre-dominant leads to, with no return of the tonic between them,
  * gives way to the chords it spans: it is offered as a hearing behind them.
+ * Another harmony is held only from one hearing of it to its return, where the bass between them leaves the bass of the hearing before by step
+ * only for notes outside the harmony and arrives on a member of it: a neighbor or passing tone in the bass (Burstein & Straus, pp. 330–331),
+ * as under the passing IV⁶ between V and V⁶ (pp. 333–334) and the passing six-four in the middle of a three-note scalar figure in the bass
+ * (Kostka, Payne & Almén, pp. 137–139). Over a bass that holds, only six-fours come between: the pedal six-four, as in V–(I⁶₄)–V (pp. 139–140).
  * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
- * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
+ * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage,
+ * and another harmony is not held within a tonic's span, since the tonic is the harmony prolonged across it (Kostka, Payne & Almén, p. 99).
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
  * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant,
  * except where it gives way to a pre-dominant and dominant.
@@ -124,14 +129,14 @@ export function heldChords(
             )
           : undefined;
       };
-      return spanFrom(heard, placed, index, inKey).map((span) => ({
-        ...span,
-        numeral,
-      }));
+      const found = isTonic(numeral)
+        ? spanFrom(heard, placed, index, inKey)
+        : returnSpanFrom(heard, placed, index, inKey);
+      return found.map((span) => ({ ...span, numeral }));
     }),
   );
   const found = new Map(
-    outermost(spans)
+    outermostByTonic(spans)
       .map(opened)
       .map((each) => [each.id, each] as const),
   );
@@ -189,8 +194,9 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
 
 /**
  * Finds the numerals that hear a chord on the path as a harmony that may be held, in the key heard where the chord begins.
- * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
- * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, pp. 224, 235).
+ * A tonic is prolonged up to the dominant or to its own return (Kostka, Payne & Almén, pp. 99, 117, 230), and any underlying harmony through the passing
+ * and neighbor chords that embellish it (Burstein & Straus, pp. 330–331), so a diatonic harmony of the key is held, in root position or first inversion.
+ * A six-four is left out: over its fifth in the bass it is a passing or embellishing chord itself (Kostka, Payne & Almén, pp. 137–140; Burstein & Straus, pp. 224, 235).
  */
 function numeralsFinder(
   numerals: ReadonlyMap<string, readonly NumeralHypothesis[]>,
@@ -205,8 +211,72 @@ function numeralsFinder(
     const inKey = (numerals.get(chord.id) ?? []).filter(
       (each) => keyId(each.key) === keyId(key),
     );
-    return inKey.filter((each) => degreeOf(each) === 1).slice(0, 1);
+    return inKey.filter((each) => degreeOf(each) !== undefined).slice(0, 1);
   };
+}
+
+function isTonic({ numeral }: NumeralHypothesis): boolean {
+  return numeral.kind === "Diatonic" && numeral.degree === 1;
+}
+
+/**
+ * The longest span held from the chord at the index, a harmony other than the tonic: through each return of its harmony
+ * while the bass from one hearing to the next embellishes it, in the key heard at the chord, up to the last such return,
+ * if a chord of another harmony comes between.
+ * The given function finds a chord's numerals in the harmony's key, or nothing where the key heard at the chord is another.
+ */
+function returnSpanFrom(
+  heard: Heard,
+  placed: readonly Placed[],
+  index: number,
+  inKey: (placed: Placed) => readonly NumeralHypothesis[] | undefined,
+): readonly Span[] {
+  const first = placed[index] as Placed;
+  const members = new Set(pitchClassesOf(first.chord.chord));
+  let hearing = index;
+  for (let next = index + 1; next < placed.length; next++) {
+    const after = placed[next] as Placed;
+    if (inKey(after) === undefined) break;
+    if (!isSameHarmony(first.chord.chord, after.chord.chord)) continue;
+    const basses = placed
+      .slice(hearing + 1, next + 1)
+      .flatMap((each, offset) =>
+        bassesBetween(heard, placed[hearing + offset] as Placed, each),
+      );
+    const between = placed.slice(hearing + 1, next);
+    if (between.length > 0 && !isEmbellishingBass(basses, members, between))
+      break;
+    hearing = next;
+  }
+  const isEmbellished = placed
+    .slice(index + 1, hearing)
+    .some((each) => !isSameHarmony(first.chord.chord, each.chord.chord));
+  return isEmbellished
+    ? [{ from: first, to: placed[hearing] as Placed, givesWay: false }]
+    : [];
+}
+
+/**
+ * Whether the pitch classes of the bass, from one hearing of a harmony to the next, move by step or stay, and either hold the first one throughout
+ * beneath six-fours only, or leave it only for notes outside the harmony, as a neighbor or passing tone does, and arrive on a member of it.
+ */
+function isEmbellishingBass(
+  basses: readonly number[],
+  members: ReadonlySet<number>,
+  between: readonly Placed[],
+): boolean {
+  const [start] = basses;
+  const inner = basses.slice(1, -1);
+  const last = basses.at(-1);
+  if (!isStepwise(basses) || last === undefined || !members.has(last))
+    return false;
+  return (
+    (basses.every((each) => each === start) &&
+      between.every(
+        (each) => each.bass === pitchClassesOf(each.chord.chord)[2],
+      )) ||
+    (inner.length > 0 && inner.every((each) => !members.has(each)))
+  );
 }
 
 /**
@@ -367,13 +437,27 @@ function isDominantOf(tonic: Placed, chord: Placed): boolean {
   );
 }
 
-/** The spans not lying within another, which a harmony held over a longer passage takes in. */
-function outermost(spans: readonly HeldSpan[]): readonly HeldSpan[] {
-  const within = (span: HeldSpan, other: HeldSpan) =>
+/** The spans of tonics not lying within another, and the spans of other harmonies lying neither within another nor within a tonic's. */
+function outermostByTonic(spans: readonly HeldSpan[]): readonly HeldSpan[] {
+  const tonics = outermost(spans.filter((each) => isTonic(each.numeral)));
+  const others = outermost(spans.filter((each) => !isTonic(each.numeral)));
+  return [
+    ...tonics,
+    ...others.filter((span) => !tonics.some((tonic) => isWithin(span, tonic))),
+  ];
+}
+
+function isWithin(span: HeldSpan, other: HeldSpan): boolean {
+  return (
     span !== other &&
     other.from.from <= span.from.from &&
-    span.to.from <= other.to.from;
-  return spans.filter((span) => !spans.some((other) => within(span, other)));
+    span.to.from <= other.to.from
+  );
+}
+
+/** The spans not lying within another, which a harmony held over a longer passage takes in. */
+function outermost(spans: readonly HeldSpan[]): readonly HeldSpan[] {
+  return spans.filter((span) => !spans.some((other) => isWithin(span, other)));
 }
 
 function opened({

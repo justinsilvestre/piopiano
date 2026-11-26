@@ -221,6 +221,63 @@ describe("held chords heard by the engine", () => {
     ];
     expect(labelsOf(events, "HeldChord")).toEqual([]);
   });
+
+  describe("for a harmony other than the tonic", () => {
+    it("hears the dominant held across a passing IV⁶ between V and V⁶", () => {
+      const events = chords(
+        ["C3", "E4", "G4", "C5"],
+        ["G2", "D4", "G4", "B4"],
+        ["A2", "C4", "F4", "A4"],
+        ["B2", "D4", "G4", "G4"],
+        ["C3", "C4", "E4", "G4"],
+      );
+      expect(labelsOf(events, "HeldChord")).toEqual(["C: V held"]);
+    });
+
+    it("holds it from its first hearing to its return", () => {
+      const events = chords(
+        ["C3", "E4", "G4", "C5"],
+        ["G2", "D4", "G4", "B4"],
+        ["A2", "C4", "F4", "A4"],
+        ["B2", "D4", "G4", "G4"],
+        ["C3", "C4", "E4", "G4"],
+      );
+      expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
+        [1, 3],
+      ]);
+    });
+
+    it("hears the dominant held across a six-four over its held bass", () => {
+      const events = chords(
+        ["C3", "E4", "G4", "C5"],
+        ["G2", "D4", "G4", "B4"],
+        ["G2", "E4", "G4", "C5"],
+        ["G2", "D4", "G4", "B4"],
+        ["C3", "C4", "E4", "G4"],
+      );
+      expect(labelsOf(events, "HeldChord")).toEqual(["C: V held"]);
+    });
+
+    it("hears no harmony held where the bass between its hearings passes through a member of it", () => {
+      const events = chords(
+        ["C3", "E4", "G4", "C5"],
+        ["F3", "A4", "C5", "F5"],
+        ["G3", "B4", "D5", "G5"],
+        ["A3", "C5", "E5", "A5"],
+        ["G3", "B4", "D5", "G5"],
+        ["F3", "A4", "C5", "F5"],
+        ["E3", "G4", "C5", "G5"],
+        ["F3", "A4", "C5", "F5"],
+        ["G3", "B4", "D5", "G5"],
+        ["C3", "E4", "G4", "C5"],
+      );
+      expect(
+        labelsOf(events, "HeldChord").filter((each) =>
+          each.startsWith("C: IV"),
+        ),
+      ).toEqual([]);
+    });
+  });
 });
 
 /** A chord in a half note from the given measure, its bass struck again an eighth later on the given lower note, within the beat. */
