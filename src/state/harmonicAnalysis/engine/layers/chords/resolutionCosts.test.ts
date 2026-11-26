@@ -6,6 +6,7 @@ import {
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   resolutionCostAfter,
+  resolvesAugmentedSixthAsSixFour,
   resolvesSixFour,
 } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -75,6 +76,26 @@ describe("resolutionCostAfter", () => {
   it("leaves the cost as it is in a key that begins with the dominant", () => {
     expect(costOf(chord("G"), chord("C"), 2)).toBe(0);
   });
+
+  describe("after an augmented sixth chord", () => {
+    it("lowers the cost of passing to the major triad a half step below its bass", () => {
+      expect(costOf(chord("Ab", "GermanSixth"), chord("G"))).toBeLessThan(0);
+    });
+
+    it("lowers the cost of passing to the dominant seventh chord a half step below its bass", () => {
+      expect(
+        costOf(chord("Ab", "ItalianSixth"), chord("G", "DominantSeventh")),
+      ).toBeLessThan(0);
+    });
+
+    it("leaves the cost of passing to the chord a fifth below its bass as it is", () => {
+      expect(costOf(chord("Ab", "GermanSixth"), chord("Db"))).toBe(0);
+    });
+  });
+
+  it("leaves the cost of passing from a dominant seventh chord to the chord a half step below its root as it is", () => {
+    expect(costOf(chord("Ab", "DominantSeventh"), chord("G"))).toBe(0);
+  });
 });
 
 describe("resolvesSixFour", () => {
@@ -90,5 +111,25 @@ describe("resolvesSixFour", () => {
 
   it("does not hold for a chord on another root", () => {
     expect(resolvesSixFour(chord("G"), chord("C"))).toBe(false);
+  });
+});
+
+describe("resolvesAugmentedSixthAsSixFour", () => {
+  it("holds for the minor triad whose fifth lies a half step below the augmented sixth chord's bass", () => {
+    expect(
+      resolvesAugmentedSixthAsSixFour(
+        chord("Ab", "GermanSixth"),
+        chord("C", "Minor"),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not hold after a dominant seventh chord", () => {
+    expect(
+      resolvesAugmentedSixthAsSixFour(
+        chord("Ab", "DominantSeventh"),
+        chord("C", "Minor"),
+      ),
+    ).toBe(false);
   });
 });

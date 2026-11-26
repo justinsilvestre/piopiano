@@ -3,6 +3,8 @@
  * A dominant tends to resolve to its tonic (Burstein & Straus, p. 163), and an applied dominant to the triad it is applied to (Kostka, Payne & Almén, p. 256).
  * A leading-tone chord has a dominant function too and resolves to its tonic (Kostka, pp. 102, 242), and an applied one to the triad it is applied to (p. 276).
  * A six-four chord over a bass note resolves to the root-position dominant on that note, which falls on the weaker beat or part of the beat (Kostka, p. 135).
+ * An augmented sixth chord leads to V: its lowered sixth degree in the bass falls a half step to the fifth degree while the raised fourth rises to it (Burstein & Straus, p. 410; Kostka, p. 382),
+ * and the listener tells it from the dominant seventh chord of the same sound only by that resolution (Kostka, p. 388).
  * Which member each chord has in the bass is the joint path's to say, so that link is priced where chords and the bass are ranked together (`chordBassStages.ts`).
  */
 
@@ -15,7 +17,10 @@ import {
   keysCovering,
   keysCoveringFinder,
 } from "#state/harmonicAnalysis/engine/layers/keys/keysCovering.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import {
+  modulo,
+  pitchClassOf,
+} from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/ranking/hypothesisCosts.ts";
 import {
   type Chord,
@@ -113,9 +118,25 @@ function resolutionsAmong(
       ? []
       : (leadingToneGoalOf(previous.chord, each.key) ?? []),
   );
+  const fifthDegree = augmentedSixthGoalOf(previous.chord);
   return (next) =>
     expectations.some((expectation) => expectation.isMetBy(next) === true) ||
-    goals.includes(pitchClassOf(next.root));
+    goals.includes(pitchClassOf(next.root)) ||
+    (fifthDegree !== undefined && isDominantOn(next, fifthDegree));
+}
+
+/** The pitch class a half step below the bass of an augmented sixth chord, the fifth degree its augmented sixth resolves to. Undefined for any other chord. */
+function augmentedSixthGoalOf(chord: Chord): number | undefined {
+  if (familyOf(chord) !== "AugmentedSixth") return undefined;
+  return modulo(pitchClassOf(chord.root) - 1, 12);
+}
+
+/** Whether the chord is a major triad or a dominant seventh chord on the pitch class given, as V is on the fifth degree. */
+function isDominantOn(chord: Chord, root: number): boolean {
+  return (
+    ["Major", "DominantSeventh"].includes(chord.quality) &&
+    pitchClassOf(chord.root) === root
+  );
 }
 
 const LEADING_TONE_QUALITIES: readonly Quality[] = [
@@ -154,6 +175,22 @@ export function resolvesSixFour(sixFour: Chord, dominant: Chord): boolean {
 }
 
 const FIFTH = 2;
+
+/**
+ * Whether the second chord is a major or minor triad whose fifth lies a half step below the bass of the first, an augmented sixth chord:
+ * the tonic six-four the augmented sixth chord moves to before V, where the path holds that fifth in the bass (Kostka, Payne & Almén, p. 383; Burstein & Straus, p. 414).
+ */
+export function resolvesAugmentedSixthAsSixFour(
+  augmentedSixth: Chord,
+  sixFour: Chord,
+): boolean {
+  const goal = augmentedSixthGoalOf(augmentedSixth);
+  return (
+    goal !== undefined &&
+    ["Major", "Minor"].includes(sixFour.quality) &&
+    pitchClassesOf(sixFour)[FIFTH] === goal
+  );
+}
 
 /**
  * What the chord leads a listener to expect of the chord that follows it at the event, as a dominant in each likely key that covers the event.
