@@ -331,6 +331,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "It is a second hearing of the chord that follows, as if it began on this note, which is struck alone and already belongs to it.",
   oldChordThroughBeat:
     "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
+  cutAtEarlierBeat:
+    "The likelier chord can be heard from this stronger beat, but its own notes arrive only later, so the chord before may still be sounding until then.",
   oldChordThroughLeap:
     "The note leapt to here can be heard as a decoration that steps back into the chord before, so that chord may still be sounding.",
   oneFunction:

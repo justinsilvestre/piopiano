@@ -64,12 +64,33 @@ function likelihoodBehind(
   );
 }
 
+/** The likelihood of the likeliest live chord at the end of the passage from the event given, by chord, whether ranked or offered behind another. */
+function likelihoodFrom(
+  events: readonly TestEvent[],
+  event: number,
+  name: string,
+): number {
+  const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+  return Math.max(
+    0,
+    ...[...snapshot.hypotheses.values()]
+      .filter(
+        (each): each is ChordHypothesis =>
+          each.kind === "Chord" &&
+          isLive(each) &&
+          each.start === event &&
+          chordId(each.chord) === name,
+      )
+      .map((each) => snapshot.likelihoods.get(each.id) ?? 0),
+  );
+}
+
 describe("behindOneMember", () => {
   describe("over a G in the bass under an A that falls to G", () => {
     const passage = overG("A4", "G4");
 
-    it("offers V from the downbeat, half as likely as the chord preferred", () => {
-      expect(likelihoodBehind(passage, 1, "G")).toBe(0.5);
+    it("hears V from the downbeat at least half as likely as the chord preferred, as a chord of its own heard from the earlier beat", () => {
+      expect(likelihoodFrom(passage, 1, "G")).toBeGreaterThanOrEqual(0.5);
     });
   });
 

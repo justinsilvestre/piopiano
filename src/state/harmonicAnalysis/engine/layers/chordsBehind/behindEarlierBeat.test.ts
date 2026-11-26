@@ -31,6 +31,22 @@ function offeredBehind(events: readonly TestEvent[]) {
   return { snapshot, chords };
 }
 
+/** The live chords at the end of the passage, ranked or offered behind others, by name and start. */
+function heardFrom(events: readonly TestEvent[]) {
+  const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+  return [...snapshot.hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" && isLive(each)
+      ? [[chordId(each.chord), each.start]]
+      : [],
+  );
+}
+
+/** The ids of the chords the best path takes at the end of the passage. */
+function preferred(events: readonly TestEvent[]) {
+  const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+  return snapshot.rankings.Chord?.best.map((each) => each.id);
+}
+
 /** B and G♯ on the downbeat, then E, G♯ and D on the second beat, with the first beat's notes held for the given length. */
 const seventhAfterNotesHeld = (length: number): readonly TestEvent[] => [
   { at: 0, notes: [left("B3", length), right("G#4", length)] },
@@ -261,12 +277,8 @@ describe("behindEarlierBeat", () => {
       expect(snapshot.likelihoods.get(chords[0]?.id ?? "")).toBe(0.5);
     });
 
-    it("leaves the chords preferred as they were", () => {
-      expect(
-        offeredBehind(held).snapshot.rankings.Chord?.best.map(
-          (each) => each.id,
-        ),
-      ).toEqual(["chord:0:G♯m", "chord:1:E7"]);
+    it("leaves the chords preferred as they were, where the best path changes chord at the earlier beat", () => {
+      expect(preferred(held)).toEqual(["chord:0:G♯m", "chord:1:E7"]);
     });
 
     it("names it over the bass heard from the earlier beat", () => {
@@ -319,26 +331,12 @@ describe("behindEarlierBeat", () => {
   describe("where a suspension on the downbeat over the chord's bass delays its third", () => {
     const suspension = heldOverTheDownbeat("G2", "B4");
 
-    it("offers the chord from the downbeat behind the chord opened at the resolution", () => {
-      expect(
-        offeredBehind(suspension).chords.map((each) => [
-          chordId(each.chord),
-          each.start,
-        ]),
-      ).toEqual([["G", 1]]);
-    });
-
-    it("offers it half as likely as the chord it is offered behind", () => {
-      const { snapshot, chords } = offeredBehind(suspension);
-      expect(snapshot.likelihoods.get(chords[0]?.id ?? "")).toBe(0.5);
-    });
-
-    it("leaves the chords preferred as they were", () => {
-      expect(
-        offeredBehind(suspension).snapshot.rankings.Chord?.best.map(
-          (each) => each.id,
-        ),
-      ).toEqual(["chord:0-2:C", "chord:2:G", "chord:3:C"]);
+    it("prefers the chord heard from the downbeat", () => {
+      expect(preferred(suspension)).toEqual([
+        "chord:0-1:C",
+        "chord:1:G",
+        "chord:3:C",
+      ]);
     });
   });
 
@@ -377,31 +375,16 @@ describe("behindEarlierBeat", () => {
     ).toEqual([["G", 1]]);
   });
 
-  it("offers the chord from the downbeat where a retardation delays its third", () => {
-    expect(
-      offeredBehind(retardation).chords.map((each) => [
-        chordId(each.chord),
-        each.start,
-      ]),
-    ).toEqual([["G", 1]]);
+  it("hears the chord from the downbeat where a retardation delays its third", () => {
+    expect(heardFrom(retardation)).toContainEqual(["G", 1]);
   });
 
-  it("offers the chord from the downbeat over a weaker passing note that steps on just after the chord opened", () => {
-    expect(
-      offeredBehind(passingAfterTheChange).chords.map((each) => [
-        chordId(each.chord),
-        each.start,
-      ]),
-    ).toContainEqual(["E7", 0]);
+  it("hears the chord from the downbeat over a weaker passing note that steps on just after the chord opened", () => {
+    expect(heardFrom(passingAfterTheChange)).toContainEqual(["E7", 0]);
   });
 
-  it("offers the chord from the downbeat over an escape tone struck after it", () => {
-    expect(
-      offeredBehind(escapeToneBeforeTheChange).chords.map((each) => [
-        chordId(each.chord),
-        each.start,
-      ]),
-    ).toContainEqual(["G7", 1]);
+  it("hears the chord from the downbeat over an escape tone struck after it", () => {
+    expect(heardFrom(escapeToneBeforeTheChange)).toContainEqual(["G7", 1]);
   });
 
   describe("where the bass on the stronger beat is a pedal point beneath the chord", () => {

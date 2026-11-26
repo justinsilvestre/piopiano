@@ -95,7 +95,7 @@ function conditionOf(isAllMembers: boolean, isOverPedal: boolean): string {
 }
 
 /** The pitch class of the pedal point beneath the chord at a beat, where the bass there is one and is not a member of the chord. */
-function pedalFinder(
+export function pedalFinder(
   heard: Heard,
   chord: Chord,
   key: Key | undefined,

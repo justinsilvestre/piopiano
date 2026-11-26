@@ -61,6 +61,7 @@ import {
 import {
   boundedRivals,
   openedChords,
+  openedFromEarlierBeats,
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
 import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
@@ -69,6 +70,7 @@ import type { AskedOffers } from "#state/harmonicAnalysis/engine/layers/chordsBe
 import { behindArpeggiatedAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedAugmentedSixth.ts";
 import { behindArpeggiatedSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedSeventh.ts";
 import { behindAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindAugmentedSixth.ts";
+import { behindCutAtEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindCutAtEarlierBeat.ts";
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEmbellishingChord.ts";
@@ -178,6 +180,7 @@ import {
   Revision,
   type Unseen,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /**
  * What the engine holds after an event: every hypothesis so far, by id, and what the event changed.
@@ -644,7 +647,24 @@ export function revised(
     tiedBehind: chordTiesBehind,
     asked: memory.offersBehind,
   });
-  const chords = [...opened, ...released];
+  // A chord the best path takes, just offered from an earlier beat, opens there as a chord of its own as well; the ranking weighs it from the next event.
+  const fromEarlierBeats = openedFromEarlierBeats(
+    heard,
+    found,
+    isBassLikelyAt,
+    {
+      keyHeard,
+      chordPath: rankings.Chord?.best ?? [],
+      beginnings: newlyOfferedFromEarlierBeats(
+        found,
+        before,
+        rankings.Chord?.best ?? [],
+      ),
+    },
+  );
+  if (fromEarlierBeats.length > 0)
+    followed.push(...openChords(fromEarlierBeats));
+  const chords = [...opened, ...released, ...fromEarlierBeats];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
@@ -807,6 +827,7 @@ function offerChordsBehind(
       behindSetAside(found, rivalsOf),
       behindSetAsideAsManyNotes(found, rivalsOf),
       behindHeldBass(found, rivalsOf),
+      behindCutAtEarlierBeat(found),
     ],
     isSettled,
     tiedBehind,
@@ -815,6 +836,32 @@ function offerChordsBehind(
   for (const chord of offered.chords) found.set(chord.id, chord);
   rankings.Chord = offered.ranking;
   return offered.asked;
+}
+
+/** The chords and starts that the rule of the earlier beginning offers at this event behind a chord on the best path given, and did not offer behind it at the event before, with where that chord opened. */
+function newlyOfferedFromEarlierBeats(
+  found: Revision,
+  before: ReadonlyMap<string, Hypothesis>,
+  path: readonly Segment[],
+): readonly Readonly<{ chord: Chord; start: number; opening: number }>[] {
+  const onPath = new Set(path.map((each) => each.id));
+  const leadersOf = (hypothesis: Hypothesis | undefined) =>
+    hypothesis?.kind === "Chord"
+      ? (hypothesis.behind?.reasons ?? []).flatMap((each) =>
+          each.rule === behindEarlierBeat.name ? [each.leaderId] : [],
+        )
+      : [];
+  return found.ofKind("Chord").flatMap((each) => {
+    if (each.kind !== "Chord" || !isLive(each)) return [];
+    const known = new Set(leadersOf(before.get(each.id)));
+    const leader = leadersOf(each)
+      .filter((id) => onPath.has(id) && !known.has(id))
+      .map((id) => found.get(id))
+      .find((hypothesis) => hypothesis?.kind === "Chord");
+    return leader === undefined
+      ? []
+      : [{ chord: each.chord, start: each.start, opening: leader.start }];
+  });
 }
 
 /**
