@@ -34,6 +34,8 @@
  * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
  * Where the notes sounding over a new bass after its dominant resolve by step into the chord on that bass within the measure, that chord opens from where the bass arrived,
  * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
+ * Where notes are heard that no chord of the analysis's own holds, and a chord offered behind others holds them, that chord opens over them,
+ * since every stretch of the music has a chord (Temperley, *Cognition*, p. 147).
  */
 
 import { equals } from "#core/equals.ts";
@@ -45,6 +47,7 @@ import {
   type Hypothesis,
   isLive,
   isOfferedBehind,
+  type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   firstMemberInBass,
@@ -64,6 +67,16 @@ import {
   struckAt,
   suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/layers/chords/chordJudge.ts";
+import {
+  type CopyOverGap,
+  copiesOverGaps,
+  gapReadingIdOf,
+} from "#state/harmonicAnalysis/engine/layers/chords/copiesOverGaps.ts";
+import {
+  type DecoratedGap,
+  decoratedGaps,
+  isDecorated,
+} from "#state/harmonicAnalysis/engine/layers/chords/decoratedGaps.ts";
 import { isHeardFromBeatOverItsBass } from "#state/harmonicAnalysis/engine/layers/chords/earlierBeatBass.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/harmonicVariance.ts";
 import {
@@ -100,6 +113,7 @@ import {
   previousInPart,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   modulo,
@@ -107,6 +121,7 @@ import {
   pitchClassOf,
   transposed,
 } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import { hindsightStart } from "#state/harmonicAnalysis/engine/ranking/hindsight.ts";
 import {
   changeCostAt,
   doubtCostOf,
@@ -158,6 +173,8 @@ export function openedChords(
   const { chords } = context;
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const found = new Map<string, Judgement>();
+  const gaps = copiesOverGaps(heard, hypotheses, hindsightStart(heard));
+  const decorated = decoratedGaps(heard, hypotheses, gaps, chordPath);
   const resolutions = resolvedSixFours(heard, context, before);
   const suspended = resolvedSuspensions(heard, context);
   const opened = [
@@ -172,11 +189,14 @@ export function openedChords(
     ...seventhsProven(heard, context, before),
     ...dominantsUnderLeadingTone(heard, context),
     ...impliedByLoneLine(heard, context),
+    ...openedOverGaps(heard, context, hypotheses, gaps, decorated),
     ...resolutions,
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
       found.set(judged.hypothesis.id, judged);
+  for (const judged of extendedOverGaps(heard, hypotheses, gaps, decorated))
+    found.set(judged.hypothesis.id, judged);
   const others = [
     ...chords,
     ...[...found.values()].map((each) => each.hypothesis),
@@ -1164,6 +1184,197 @@ function impliedByLoneLine(
   return found.length === 0
     ? []
     : withinChangeOfCheapest(heard, found, sounding, context);
+}
+
+/**
+ * The chords offered behind others over a stretch where no chord of its own is heard, each opened as a chord of its own over that stretch,
+ * where the chord the analysis hears straight after the stretch is another chord.
+ * The analysis gives every stretch of the music a chord (Temperley, *Cognition*, p. 147), and the rule that offers the copy already hears its chord over those notes,
+ * so the ranking weighs it there against the stretch left without a chord.
+ * The chord holds the stretch alone, so that it does not stand against the chords heard on either side, which other readings rest on.
+ * It opens once the copy's span has ended, so that it holds the notes the copy's rule heard, with the doubts they raise, as any chord does.
+ * Only copies within the hindsight are opened, since the ranking no longer weighs what came before.
+ * No copy opens over notes that decorate the chord heard after them (see `decoratedGaps.ts`), since they are not a chord of their own.
+ */
+function openedOverGaps(
+  heard: Heard,
+  context: Context,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  gaps: readonly CopyOverGap[],
+  decorated: readonly DecoratedGap[],
+): readonly Judgement[] {
+  return gaps.flatMap((gap) => {
+    const { copy, gapStart, gapEnd } = gap;
+    if (chordsAfterGap(hypotheses, gap).length > 0) return [];
+    if (isDecorated(decorated, gap)) return [];
+    const notes = notesOverGap(heard, gap);
+    const doubts = doubtsOf(copy.chord, notes, {
+      keys: context.keys,
+      likeliestKey: context.likeliestKey,
+      sounding: soundingAt(heard, gapStart),
+    });
+    const { behind: _, ...chord } = copy;
+    const hypothesis: ChordHypothesis = {
+      ...chord,
+      id: gapReadingIdOf(copy.chord, gapStart),
+      start: gapStart,
+      end: gapEnd,
+      status: "Ended",
+      basses: bassesFrom(copy, gapStart).filter((each) => each.from < gapEnd),
+      memberIds: notes.map((note) => note.id),
+      restsOn: [],
+      reasons: [gapReason(notes)],
+      pending: [],
+      doubts,
+    };
+    return [{ hypothesis, tolerated: [], resolved: [] }];
+  });
+}
+
+/**
+ * The chords heard straight after a stretch where no chord of its own is heard, each heard from the start of the stretch instead,
+ * where a chord offered behind others over the stretch is the same chord.
+ * The rule that offers the copy hears the chord begin earlier than the analysis did, as the strong beat rule allows (Temperley, *Cognition*, p. 150),
+ * so the chord is heard from there, and keeps what is built on it.
+ * So is a chord whose notes the gap decorates, where `decoratedGaps.ts` hears it from the gap's start.
+ */
+function extendedOverGaps(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  gaps: readonly CopyOverGap[],
+  decorated: readonly DecoratedGap[],
+): readonly Judgement[] {
+  const asCopied = gaps.flatMap((gap) =>
+    chordsAfterGap(hypotheses, gap).map((after) =>
+      extendedOverCopy(heard, after, gap),
+    ),
+  );
+  const asDecorated = decorated.flatMap((gap) => {
+    if (!gap.isHeardFromGap) return [];
+    return [
+      gap.copy === undefined
+        ? extendedOverDecorations(heard, gap)
+        : extendedOverCopy(heard, gap.after, { ...gap, copy: gap.copy }),
+    ];
+  });
+  return [...asCopied, ...asDecorated];
+}
+
+/** The chord heard from the gap's start, with the copy's bass and members there. */
+function extendedOverCopy(
+  heard: Heard,
+  after: ChordHypothesis,
+  gap: CopyOverGap,
+): Judgement {
+  const notes = notesOverGap(heard, gap);
+  return extendedFrom(
+    after,
+    gap.gapStart,
+    bassesFrom(gap.copy, gap.gapStart).filter((each) => each.from < gap.gapEnd),
+    { notes, reason: gapReason(notes) },
+  );
+}
+
+/** The chord heard from the gap's start, with the bass there and the members of the chord sounding in the gap. */
+function extendedOverDecorations(heard: Heard, gap: DecoratedGap): Judgement {
+  const { after, gapStart, gapEnd } = gap;
+  const notes = soundingBetween(heard, gapStart, gapEnd).filter(
+    (note) => memberIndexOf(after.chord, note.pitchClass) !== undefined,
+  );
+  const basses = openingBassUnder(heard, after.chord, gapStart, [
+    bassAt(heard, gapStart),
+  ]);
+  return extendedFrom(after, gapStart, basses, {
+    notes,
+    reason: { ...gapReason(notes), condition: GAP_DECORATES },
+  });
+}
+
+function extendedFrom(
+  after: ChordHypothesis,
+  start: number,
+  basses: ChordHypothesis["basses"],
+  {
+    notes,
+    reason,
+  }: Readonly<{ notes: readonly ObservedNote[]; reason: Reason }>,
+): Judgement {
+  return {
+    hypothesis: {
+      ...after,
+      start,
+      openedAt: after.openedAt ?? after.start,
+      basses: [...basses, ...after.basses],
+      memberIds: [
+        ...notes.map((note) => note.id),
+        ...after.memberIds.filter(
+          (id) => !notes.some((note) => note.id === id),
+        ),
+      ],
+      reasons: [...after.reasons, reason],
+    },
+    tolerated: [],
+    resolved: [],
+  };
+}
+
+/** The live chords of the analysis's own that begin where the gap ends, with the copy's chord. */
+function chordsAfterGap(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  { copy, gapEnd }: CopyOverGap,
+): readonly ChordHypothesis[] {
+  return [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" &&
+    !isOfferedBehind(each) &&
+    isLive(each) &&
+    each.start === gapEnd &&
+    chordId(each.chord) === chordId(copy.chord)
+      ? [each]
+      : [],
+  );
+}
+
+/** The copy's members that sound within the gap. */
+function notesOverGap(
+  heard: Heard,
+  { copy, gapStart, gapEnd }: CopyOverGap,
+): readonly ObservedNote[] {
+  const onset = heard.events[gapStart]?.onset ?? 0;
+  return copy.memberIds.flatMap((id) => {
+    const note = noteOf(heard, id);
+    return note !== undefined &&
+      note.end > onset + TOLERANCE &&
+      note.eventIndex < gapEnd
+      ? [note]
+      : [];
+  });
+}
+
+function gapReason(notes: readonly ObservedNote[]): Reason {
+  return {
+    condition: GAP_HEARD,
+    isMet: true,
+    isFinding: true,
+    noteIds: notes.map((note) => note.id),
+  };
+}
+
+/** Why a chord offered behind others opens as a chord of its own. */
+const GAP_HEARD =
+  "No other chord is heard over some of these notes, and another reading already hears this chord over them.";
+
+/** Why a chord is heard from where the notes that lead into it begin. */
+const GAP_DECORATES =
+  "The notes just before this chord lead into it, so it is heard from where they begin.";
+
+/** The bass under the chord from the event given on. */
+function bassesFrom(
+  chord: ChordHypothesis,
+  from: number,
+): ChordHypothesis["basses"] {
+  const before = chord.basses.filter((each) => each.from <= from).at(-1);
+  const after = chord.basses.filter((each) => each.from > from);
+  return before === undefined ? after : [{ ...before, from }, ...after];
 }
 
 /**

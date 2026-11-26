@@ -5,6 +5,7 @@
  * A rule that reads the other readings the analysis holds is asked again while notes still arrive within the leader's span,
  * and wherever the leader's record, the chord before it, the key heard, the best path up to the leader's end, or the readings it reads have changed since the event before.
  * Listening for a measure past the stretch is a choice of the analysis: each rule reads the notes no further than that past the chord it is asked about.
+ * A leader heard from an earlier event than it was opened at is asked about from both, each as its own stretch (see `leaderAsOpened.ts`).
  */
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import type {
@@ -15,6 +16,7 @@ import type {
   BehindRule,
   Offer,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { leaderAsOpened } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderAsOpened.ts";
 import type { Heard } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { TOLERANCE } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -25,6 +27,13 @@ export type AskedOffers = Readonly<{
   key: string | undefined;
   path: readonly Segment[];
   byLeader: ReadonlyMap<string, AskedStretch>;
+  /** Each leader heard from an earlier event than it was opened at, by id, with the leader as it was heard from where it was opened. */
+  asOpened: ReadonlyMap<string, AsOpened>;
+}>;
+
+type AsOpened = Readonly<{
+  leader: ChordHypothesis;
+  opened: ChordHypothesis | undefined;
 }>;
 
 /** The leader, the chord the best path takes just before it, each rule's offers about it, and the other readings each rule read there, by rule. */
@@ -48,6 +57,8 @@ export function offersAsker(
     rules: readonly BehindRule[],
     ask: (rule: BehindRule) => readonly Offer[],
   ) => ReadonlyMap<string, readonly Offer[]>;
+  /** The leader as it was heard from the event it was opened at, where it is now heard from an earlier event, the same record while the leader is unchanged. */
+  asOpenedOf: (leader: ChordHypothesis) => ChordHypothesis | undefined;
   asked: () => AskedOffers;
 }> {
   const keyHeard = key === undefined ? undefined : keyId(key);
@@ -59,9 +70,10 @@ export function offersAsker(
       ? firstChange(asked.path, path)
       : Number.NEGATIVE_INFINITY;
   const byLeader = new Map<string, AskedStretch>();
+  const asOpened = new Map<string, AsOpened>();
   return {
     offersOf: (leader, before, rules, ask) => {
-      const last = asked?.byLeader.get(leader.id);
+      const last = asked?.byLeader.get(stretchIdOf(leader));
       const isSameStretch =
         last !== undefined && last.leader === leader && last.before === before;
       const isAsBefore =
@@ -84,11 +96,32 @@ export function offersAsker(
           ] as const;
         }),
       );
-      byLeader.set(leader.id, { leader, before, offers, read });
+      byLeader.set(stretchIdOf(leader), { leader, before, offers, read });
       return offers;
     },
-    asked: () => ({ event: heard.eventIndex, key: keyHeard, path, byLeader }),
+    asOpenedOf: (leader) => {
+      if (leader.openedAt === undefined) return undefined;
+      const last = asked?.asOpened.get(leader.id);
+      const found =
+        last?.leader === leader
+          ? last
+          : { leader, opened: leaderAsOpened(heard, leader) };
+      asOpened.set(leader.id, found);
+      return found.opened;
+    },
+    asked: () => ({
+      event: heard.eventIndex,
+      key: keyHeard,
+      path,
+      byLeader,
+      asOpened,
+    }),
   };
+}
+
+/** The leader's id with the event it is asked about from. */
+function stretchIdOf(leader: ChordHypothesis): string {
+  return `${leader.id}@${leader.start}`;
 }
 
 /**

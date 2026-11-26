@@ -193,6 +193,22 @@ describe("chordsBehind", () => {
     });
   });
 
+  it("offers what the rule offers behind a leader from where it was opened, where it is now heard from an earlier event", () => {
+    const fromOpening: BehindRule = {
+      ...ruleOffering(chord("D", "Minor")),
+      offerOf: (heard, leader, ...rest) =>
+        leader.start === 1
+          ? ruleOffering(chord("D", "Minor")).offerOf(heard, leader, ...rest)
+          : undefined,
+    };
+    const { chords } = offeredAtEnd(fromOpening, (each) => ({
+      ...each,
+      start: 0,
+      openedAt: 1,
+    }));
+    expect(companionOf(chords)?.start).toBe(1);
+  });
+
   it("offers a chord whose own reading from the same start the ranking has set aside", () => {
     const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
     const offered = companionOf(chords) as ChordHypothesis;

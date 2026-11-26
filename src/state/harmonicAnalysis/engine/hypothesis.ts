@@ -76,6 +76,8 @@ export type ChordHypothesis = Base &
      * Each costs the chord in the ranking until that member is heard (see `openingDoubts.ts`).
      */
     doubts: readonly number[];
+    /** For a chord heard from an earlier event than it was opened at, over a stretch where no other chord was heard, the event it was opened at. */
+    openedAt?: number;
     /** For a chord offered behind another (see `chordsBehind.ts`), the chords it is offered behind and the rules that offer it. */
     behind?: Behind;
   }>;
