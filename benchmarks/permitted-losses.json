@@ -3499,5 +3499,59 @@
     "lostIn": "4186ddbc",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight; DCML's PAC in A♭ major) when a leading-tone triad out of the context KPA pp. 102–103 give it came to be priced as standing for V: the rival A° at m16 b4 is set aside, the deceptive cadences resting on it go, and the phrase path over mm. 14–42 regroups. The chords under the cadence are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (dominant-against-leading-tone.tmp.md)."
+  },
+  {
+    "piece": "Mozart K309/3",
+    "layer": "Cadence",
+    "where": "m206 b1",
+    "reading": "IAC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's IAC in C major) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the cadenced group from m. 199 that ended with it (likelihood 1.00) gave way to a phrase over the same span at 0.71. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
+  },
+  {
+    "piece": "Mozart K457/3",
+    "layer": "Cadence",
+    "where": "m82 b1",
+    "reading": "PAC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in E♭ major) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the earlier-beat rule dated the B♭ of the half cadence at m. 75 back from b. 1.5 to b. 1, the phrase before now ends there, and no phrase from mm. 74–79 to the PAC is weighed any more, so none ends with it. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
+  },
+  {
+    "piece": "Mozart K457/3",
+    "layer": "Cadence",
+    "where": "m111 b2",
+    "reading": "HC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's HC in C minor) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the phrase from m. 104 ending with it fell from 1.00 to 0.87. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
+  },
+  {
+    "piece": "Mozart K457/3",
+    "layer": "Cadence",
+    "where": "m119 b1",
+    "reading": "PAC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in C minor) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the phrase from m. 112 ending with it fell from 1.00 to 0.87. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/3",
+    "layer": "Cadence",
+    "where": "m8 b3",
+    "reading": "PAC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in B♭ major) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the phrase from the upbeat that ended with it (1.00) is gone; the likeliest one ending with it now begins at m. 5, at 0.57. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
+  },
+  {
+    "piece": "Mozart K570/3",
+    "layer": "Cadence",
+    "where": "m22 b3",
+    "reading": "PAC",
+    "lostIn": "a384e3fe",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC in B♭ major) at merge 4 (the earlier-beat, gaps-filled, lone-line and E3 changes on 1bdaf330): the cadenced group from m. 19 that ended with it (1.00) gave way to a phrase over the same span at 0.44. Its chords and numerals are unchanged; a cadence's likelihood follows the likeliest phrase or cadenced group ending with it, so the phrase level set it back. Permitted under the phrase costs (ranking-merge-4.tmp.md)."
   }
 ]
