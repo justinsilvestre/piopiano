@@ -7,7 +7,7 @@
  * the chord set aside is offered behind the chord preferred over the span the two share, where the notes heard over that span tell it from the other chords on its root (see `heardAsEither.ts`).
  * Where the notes of V recur over the tonic in the bass at an authentic cadence, they are suspensions and retardations rather than chords above a pedal (p. 211),
  * so no chord is offered that begins within the goal of an authentic cadence heard so far.
- * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
+ * The chord offered stops holding where the set-aside chord's own span ends, or where the notes above the bass stop being its own, and gives way where the set-aside chord is offered again on its own,
  * and is one chord offered with any other rule that offers it from the same start (see `chordsBehind.ts`).
  */
 
@@ -34,8 +34,10 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/setAsideRivals.ts";
 import {
   bassAt,
+  eventOf,
   type Heard,
   lastEventHeard,
+  noteOf,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
@@ -68,8 +70,8 @@ export function behindHeldBass(
         cadences: authenticCadences(),
         chordAt,
       }),
-    endOf: (_heard, _leader, chord, start) =>
-      endOfShortest(hypotheses, chord, start),
+    endOf: (heard, _leader, chord, start) =>
+      endOfShortest(hypotheses, heard, chord, start),
   };
 }
 
@@ -204,14 +206,17 @@ function shortestFirst(
  * Where the chord offered stops holding: where the shortest set-aside chord sounding at its start ends, if it has;
  * at once where that chord is offered again on its own, or is no longer set aside.
  * The shortest is the one whose notes the rule heard, rather than a longer reading of the same chord that takes in the chord after.
+ * A longer reading from the same start is taken instead where it holds only the chord above the same bass,
+ * since the chords above a pedal go on as long as their own notes do, struck again or held (Kostka, Payne & Almén, p. 210).
  */
 function endOfShortest(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  heard: Heard,
   chord: Chord,
   start: number,
 ): number | undefined {
   const chords = chordsMeeting(hypotheses, start, start);
-  const [setAside] = shortestFirst(
+  const setAsides = shortestFirst(
     chords.filter(
       (each) =>
         isOutranked(each) &&
@@ -219,9 +224,42 @@ function endOfShortest(
         (each.end === undefined || start < each.end),
     ),
   );
-  return isOfferedOnItsOwn(chords, chord, start) || setAside === undefined
-    ? start
-    : setAside.end;
+  const [setAside] = setAsides;
+  if (isOfferedOnItsOwn(chords, chord, start) || setAside === undefined)
+    return start;
+  const ends = setAsides.flatMap((each) =>
+    each.start === setAside.start &&
+    each.end !== undefined &&
+    isAboveHeldBass(heard, chord, start, each.end)
+      ? [each.end]
+      : [],
+  );
+  return ends.length === 0 ? setAside.end : Math.max(...ends);
+}
+
+/** Whether every event from the start to the end keeps the bass of the start, and strikes only members of the chord above it, or that bass again in the bass. */
+function isAboveHeldBass(
+  heard: Heard,
+  chord: Chord,
+  start: number,
+  end: number,
+): boolean {
+  const bass = bassAt(heard, start)?.pitchClass;
+  const members = pitchClassesOf(chord);
+  for (let event = start; event < end; event++) {
+    const inBass = bassAt(heard, event);
+    if (bass === undefined || inBass?.pitchClass !== bass) return false;
+    for (const id of eventOf(heard, event)?.struckIds ?? []) {
+      const note = noteOf(heard, id);
+      if (
+        note !== undefined &&
+        !members.includes(note.pitchClass) &&
+        note.id !== inBass.id
+      )
+        return false;
+    }
+  }
+  return true;
 }
 
 function earlierEnd(
