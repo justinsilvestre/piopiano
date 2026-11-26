@@ -1157,6 +1157,7 @@ function extendedOverGaps(
         hypothesis: {
           ...after,
           start: gap.gapStart,
+          openedAt: after.openedAt ?? after.start,
           basses: [
             ...bassesFrom(gap.copy, gap.gapStart).filter(
               (each) => each.from < gap.gapEnd,

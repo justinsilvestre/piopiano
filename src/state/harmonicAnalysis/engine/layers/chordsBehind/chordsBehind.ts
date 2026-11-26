@@ -14,6 +14,7 @@
  * Its notes are the members of its chord heard within its own span, and its bass is the one the best path holds there.
  * A reason ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end.
  * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading is live and lasts as long.
+ * A leader heard from an earlier event than it was opened at is asked about from both events, so that nothing offered behind it from where it was opened is lost.
  */
 import type {
   Alternative,
@@ -171,7 +172,16 @@ export function chordsBehind(
       (tiedBehind.has(each.id) ||
         isWithinMarginBehind(shortfallOf(each.id), ranking.margin)),
   );
-  for (const leader of asking) {
+  const askedFrom = asking.flatMap((each) => {
+    const opened = asker.asOpenedOf(each);
+    return opened === undefined
+      ? [{ leader: each, chordAt }]
+      : [
+          { leader: each, chordAt },
+          { leader: opened, chordAt: chordAtAsOpened(chordAt, each, opened) },
+        ];
+  });
+  for (const { leader, chordAt } of askedFrom) {
     const before = chordBefore(hypotheses, segmentsAt, leader);
     const offers = asker.offersOf(leader, before, rules, (rule) =>
       offersOf(rule.offerOf(heard, leader, key, before, chordAt)),
@@ -458,6 +468,21 @@ function offersOf(
   return "chord" in offered ? [offered] : offered;
 }
 
+/**
+ * The chord the best path takes at each event, as it was before the leader was heard from an earlier event than it was opened at:
+ * no chord where the path takes the leader before the event it was opened at.
+ */
+function chordAtAsOpened(
+  chordAt: (event: number) => ChordHypothesis | undefined,
+  leader: ChordHypothesis,
+  opened: ChordHypothesis,
+): (event: number) => ChordHypothesis | undefined {
+  return (event) => {
+    const chord = chordAt(event);
+    return event < opened.start && chord?.id === leader.id ? undefined : chord;
+  };
+}
+
 /** The chord the best path takes at the event before the leader begins, where the path changes chord at the leader's start. */
 function chordBefore(
   hypotheses: Revision,
@@ -474,7 +499,7 @@ function chordBefore(
 /**
  * A chord offered behind the leader as the rule first offers it, before its standing is worked out,
  * with the bass the best path holds from its start up to the leader's, where it begins before the leader.
- * It rests on its leader, but does not need it.
+ * It rests on its leader, but does not need it, and is heard from where it begins.
  */
 function newCompanion(
   heard: Heard,
@@ -493,8 +518,9 @@ function newCompanion(
     before: readonly BassStretch[];
   }>,
 ): ChordHypothesis {
+  const { openedAt: _, ...heardAs } = leader;
   return {
-    ...leader,
+    ...heardAs,
     id,
     start,
     basses:
