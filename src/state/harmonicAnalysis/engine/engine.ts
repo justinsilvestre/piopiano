@@ -70,6 +70,7 @@ import type { AskedOffers } from "#state/harmonicAnalysis/engine/layers/chordsBe
 import { behindArpeggiatedAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedAugmentedSixth.ts";
 import { behindArpeggiatedSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindArpeggiatedSeventh.ts";
 import { behindAugmentedSixth } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindAugmentedSixth.ts";
+import { behindCutAtEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindCutAtEarlierBeat.ts";
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEmbellishingChord.ts";
@@ -826,6 +827,7 @@ function offerChordsBehind(
       behindSetAside(found, rivalsOf),
       behindSetAsideAsManyNotes(found, rivalsOf),
       behindHeldBass(found, rivalsOf),
+      behindCutAtEarlierBeat(found),
     ],
     isSettled,
     tiedBehind,
