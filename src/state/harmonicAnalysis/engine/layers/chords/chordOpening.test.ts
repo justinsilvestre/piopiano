@@ -626,6 +626,18 @@ describe("openedChords", () => {
       ).toBeDefined();
     });
 
+    it("opens none where no two of the triad's notes sound together", () => {
+      const apart: readonly TestEvent[] = [
+        { at: 0, notes: [{ name: "D4", length: 1 / 16, hand: "LeftHand" }] },
+        { at: 1 / 16, notes: [{ name: "B4", length: 1 / 16 }] },
+        ...["F5", "G5"].map((name, index) => ({
+          at: (index + 1) / 8,
+          notes: [{ name, length: 1 / 8 }],
+        })),
+      ];
+      expect(hypothesisAt(snapshotsOf(apart), 3, "chord:0:G7")).toBeUndefined();
+    });
+
     it("opens none where a note outside the seventh chord sounds with the triad", () => {
       expect(
         hypothesisAt(snapshotsOf(thenRoot("A4")), 2, "chord:0:G7"),

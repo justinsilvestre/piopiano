@@ -507,6 +507,8 @@ function isSeventhBorne(
  * V and vii° share the dominant function, so that moving from one to the other is no progression (Kostka, Payne & Almén, p. 102),
  * and V⁴₃ does the work of vii°⁶ where the texture has room for a fourth note (p. 231).
  * So once the dominant's root sounds with the triad's notes, they are heard as that seventh chord as well as the triad, and the ranking weighs the two.
+ * Where the notes come only as a line of single notes, the harmony is one the melody implies, not a texture with room for a V⁴₃ (p. 231; Temperley, 2001, pp. 159–160),
+ * so two of the seventh chord's members must sound together within the triad's span.
  */
 function dominantsUnderLeadingTone(
   heard: Heard,
@@ -526,7 +528,10 @@ function dominantsUnderLeadingTone(
       root: transposed(triad.chord.root, -2, -4),
       quality: "DominantSeventh",
     };
-    if (!struck.some((note) => nameOf(note.spelling) === nameOf(chord.root)))
+    if (
+      !struck.some((note) => nameOf(note.spelling) === nameOf(chord.root)) ||
+      !hasMembersTogether(heard, chord, triad.start)
+    )
       return [];
     const notes = membersAmong(chord, [
       ...triad.memberIds.flatMap((id) => noteOf(heard, id) ?? []),
@@ -534,6 +539,18 @@ function dominantsUnderLeadingTone(
     ]);
     return openedFrom(heard, { chord, notes }, triad.start, context, undefined);
   });
+}
+
+/** Whether two of the chord's members have sounded together at some event from the one given to the latest. */
+function hasMembersTogether(heard: Heard, chord: Chord, from: number): boolean {
+  const members = pitchClassesOf(chord);
+  for (let event = from; event <= heard.eventIndex; event++) {
+    const sounding = soundingAt(heard, event).flatMap((note) =>
+      members.includes(note.pitchClass) ? [note.pitchClass] : [],
+    );
+    if (new Set(sounding).size >= 2) return true;
+  }
+  return false;
 }
 
 /** The chords a six-four's sixth and fourth may resolve into over its bass. */
