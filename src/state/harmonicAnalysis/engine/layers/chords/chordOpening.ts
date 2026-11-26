@@ -149,32 +149,12 @@ export function openedChords(
     repeatedIds: readonly string[];
   }>[];
 }> {
-  const likeliest = hypotheses.get(keyHeard ?? "");
-  const chords = ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
-    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
-  );
-  const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
-  const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
-  const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
-  const keys = keysHeard(heard, hypotheses);
-  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
-    likeliest: likeliestKey,
-    kept: keys,
-  });
-  const isPedalBass = (note: ObservedNote, start: number) =>
-    isRestrike(note) || isFirstRestrike(note, start);
-  const context: Context = {
-    chords,
-    basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys,
-    likeliestKey,
+  const context = contextOf(heard, hypotheses, isBassLikelyAt, {
+    keyHeard,
     chordPath,
-    beatStart: firstEventOfBeat(heard),
-    linkCostOf: linkCostFinder(heard, hypotheses, chords),
-    isPedalBass,
-    isPedalUnder: (chord, note, start) =>
-      isPedalBass(note, start) && isSoundingAbove(heard, chord, note),
-  };
+  });
+  const { chords } = context;
+  const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const found = new Map<string, Judgement>();
   const resolutions = resolvedSixFours(heard, context, before);
   const suspended = resolvedSuspensions(heard, context);
@@ -234,6 +214,88 @@ export function openedChords(
       const repeatedIds = repeatedBy(judged.hypothesis);
       return repeatedIds.length === 0 ? [] : [{ judged, repeatedIds }];
     }),
+  };
+}
+
+/**
+ * The chords heard from a stronger beat before where they opened, each opened from that beat as a chord of its own and judged through every event since,
+ * where it is still open there, no chord of the analysis already has its id, and the best path changes no chord at that beat.
+ * Chord spans are preferred to begin on strong beats (Temperley, *Cognition*, p. 151), and a change of chord costs less the stronger the beat it falls on (p. 157),
+ * so the chord heard from the earlier beat is a rival of the same chord heard from where it opened, and the ranking weighs the two starts by the cost of each change and of the notes between.
+ * The rule places a change on the meter: where the chord before goes on through the beat, hearing the chord from there moves the change to it.
+ * Where the path already changes chord at that beat, the change is on the beat already, and the two readings differ only in which chord the notes there belong to,
+ * a choice the compatibility rule does not settle for notes two chords share (p. 150), so that reading stays offered behind the chord the path takes.
+ * Which beat a chord may be heard from is the rule of the earlier beginning (see `behindEarlierBeat.ts`), which offers it behind the chord opened later until the ranking weighs it.
+ */
+export function openedFromEarlierBeats(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
+  {
+    keyHeard,
+    chordPath,
+    beginnings,
+  }: Readonly<{
+    keyHeard: string | undefined;
+    chordPath: readonly Segment[];
+    beginnings: readonly Readonly<{ chord: Chord; start: number }>[];
+  }>,
+): readonly Judgement[] {
+  if (beginnings.length === 0) return [];
+  const context = contextOf(heard, hypotheses, isBassLikelyAt, {
+    keyHeard,
+    chordPath,
+  });
+  return beginnings.flatMap(({ chord, start }) => {
+    if (
+      hypotheses.has(`chord:${start}:${chordId(chord)}`) ||
+      chordPath.some((segment) => segment.from === start)
+    )
+      return [];
+    const notes = membersAmong(chord, soundingAt(heard, start));
+    const doubts = doubtsOf(chord, notes, {
+      keys: context.keys,
+      likeliestKey: context.likeliestKey,
+      sounding: soundingAt(heard, heard.eventIndex),
+    });
+    return judgedOver(heard, { chord, notes, doubts }, start, context);
+  });
+}
+
+/** What chords open among at the latest event, read from the hypotheses so far. */
+function contextOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
+  {
+    keyHeard,
+    chordPath,
+  }: Readonly<{ keyHeard: string | undefined; chordPath: readonly Segment[] }>,
+): Context {
+  const likeliest = hypotheses.get(keyHeard ?? "");
+  const chords = ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
+    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
+  );
+  const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
+  const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
+  const keys = keysHeard(heard, hypotheses);
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
+    likeliest: likeliestKey,
+    kept: keys,
+  });
+  const isPedalBass = (note: ObservedNote, start: number) =>
+    isRestrike(note) || isFirstRestrike(note, start);
+  return {
+    chords,
+    basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
+    keys,
+    likeliestKey,
+    chordPath,
+    beatStart: firstEventOfBeat(heard),
+    linkCostOf: linkCostFinder(heard, hypotheses, chords),
+    isPedalBass,
+    isPedalUnder: (chord, note, start) =>
+      isPedalBass(note, start) && isSoundingAbove(heard, chord, note),
   };
 }
 

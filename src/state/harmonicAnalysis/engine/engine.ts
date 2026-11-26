@@ -61,6 +61,7 @@ import {
 import {
   boundedRivals,
   openedChords,
+  openedFromEarlierBeats,
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
 import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
@@ -178,6 +179,7 @@ import {
   Revision,
   type Unseen,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /**
  * What the engine holds after an event: every hypothesis so far, by id, and what the event changed.
@@ -644,7 +646,24 @@ export function revised(
     tiedBehind: chordTiesBehind,
     asked: memory.offersBehind,
   });
-  const chords = [...opened, ...released];
+  // A chord the best path takes, just offered from an earlier beat, opens there as a chord of its own as well; the ranking weighs it from the next event.
+  const fromEarlierBeats = openedFromEarlierBeats(
+    heard,
+    found,
+    isBassLikelyAt,
+    {
+      keyHeard,
+      chordPath: rankings.Chord?.best ?? [],
+      beginnings: newlyOfferedFromEarlierBeats(
+        found,
+        before,
+        rankings.Chord?.best ?? [],
+      ),
+    },
+  );
+  if (fromEarlierBeats.length > 0)
+    followed.push(...openChords(fromEarlierBeats));
+  const chords = [...opened, ...released, ...fromEarlierBeats];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
@@ -815,6 +834,29 @@ function offerChordsBehind(
   for (const chord of offered.chords) found.set(chord.id, chord);
   rankings.Chord = offered.ranking;
   return offered.asked;
+}
+
+/** The chords and starts that the rule of the earlier beginning offers at this event behind a chord on the best path given, and did not offer behind it at the event before. */
+function newlyOfferedFromEarlierBeats(
+  found: Revision,
+  before: ReadonlyMap<string, Hypothesis>,
+  path: readonly Segment[],
+): readonly Readonly<{ chord: Chord; start: number }>[] {
+  const onPath = new Set(path.map((each) => each.id));
+  const leadersOf = (hypothesis: Hypothesis | undefined) =>
+    hypothesis?.kind === "Chord"
+      ? (hypothesis.behind?.reasons ?? []).flatMap((each) =>
+          each.rule === behindEarlierBeat.name ? [each.leaderId] : [],
+        )
+      : [];
+  return found.ofKind("Chord").flatMap((each) => {
+    const known = new Set(leadersOf(before.get(each.id)));
+    return each.kind === "Chord" &&
+      isLive(each) &&
+      leadersOf(each).some((id) => onPath.has(id) && !known.has(id))
+      ? [{ chord: each.chord, start: each.start }]
+      : [];
+  });
 }
 
 /**
