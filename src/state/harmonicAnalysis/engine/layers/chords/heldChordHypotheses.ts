@@ -11,10 +11,10 @@
  * A prolongation sustains one harmony through subordinate ones, while in a cadential progression a pre-dominant leads to the root-position dominant
  * as harmonies of their own (Caplin, pp. 22–23). So a tonic held up to a dominant that a pre-dominant leads to, with no return of the tonic between them,
  * gives way to the chords it spans: it is offered as a hearing behind them.
- * Another harmony is held only from one hearing of it to its return, where the bass between them holds the bass of the hearing before,
- * or leaves it by step only for notes outside the harmony and arrives on a member of it: a neighbor or passing tone in the bass (Burstein & Straus, pp. 330–331),
- * as under the passing IV⁶ between V and V⁶ (pp. 333–334), the passing six-four in the middle of a three-note scalar figure in the bass,
- * and the pedal six-four over the held bass of V (Kostka, Payne & Almén, pp. 137–140).
+ * Another harmony is held only from one hearing of it to its return, where the bass between them leaves the bass of the hearing before by step
+ * only for notes outside the harmony and arrives on a member of it: a neighbor or passing tone in the bass (Burstein & Straus, pp. 330–331),
+ * as under the passing IV⁶ between V and V⁶ (pp. 333–334) and the passing six-four in the middle of a three-note scalar figure in the bass
+ * (Kostka, Payne & Almén, pp. 137–139). Over a bass that holds, only six-fours come between: the pedal six-four, as in V–(I⁶₄)–V (pp. 139–140).
  * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage,
  * and another harmony is not held within a tonic's span, since the tonic is the harmony prolonged across it (Kostka, Payne & Almén, p. 99).
@@ -243,7 +243,9 @@ function returnSpanFrom(
       .flatMap((each, offset) =>
         bassesBetween(heard, placed[hearing + offset] as Placed, each),
       );
-    if (next > hearing + 1 && !isEmbellishingBass(basses, members)) break;
+    const between = placed.slice(hearing + 1, next);
+    if (between.length > 0 && !isEmbellishingBass(basses, members, between))
+      break;
     hearing = next;
   }
   const isEmbellished = placed
@@ -255,12 +257,13 @@ function returnSpanFrom(
 }
 
 /**
- * Whether the pitch classes of the bass, from one hearing of a harmony to the next, move by step or stay, and either hold the first one throughout,
- * or leave it only for notes outside the harmony, as a neighbor or passing tone does, and arrive on a member of it.
+ * Whether the pitch classes of the bass, from one hearing of a harmony to the next, move by step or stay, and either hold the first one throughout
+ * beneath six-fours only, or leave it only for notes outside the harmony, as a neighbor or passing tone does, and arrive on a member of it.
  */
 function isEmbellishingBass(
   basses: readonly number[],
   members: ReadonlySet<number>,
+  between: readonly Placed[],
 ): boolean {
   const [start] = basses;
   const inner = basses.slice(1, -1);
@@ -268,7 +271,10 @@ function isEmbellishingBass(
   if (!isStepwise(basses) || last === undefined || !members.has(last))
     return false;
   return (
-    basses.every((each) => each === start) ||
+    (basses.every((each) => each === start) &&
+      between.every(
+        (each) => each.bass === pitchClassesOf(each.chord.chord)[2],
+      )) ||
     (inner.length > 0 && inner.every((each) => !members.has(each)))
   );
 }
