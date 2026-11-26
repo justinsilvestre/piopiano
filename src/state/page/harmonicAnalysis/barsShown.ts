@@ -131,6 +131,7 @@ const TOLERANCE = 1e-9;
  * Whether a reading is worth a bar of its own: the chosen one, and any other reading unless it is far less likely than its rivals and is a phrase,
  * a group of phrases, or a pair of chords. The engine weighs many ways of dividing a long passage into phrases and grouping them,
  * and the far less likely ones would bury those worth comparing. A pair of chords far less likely says nothing its chords do not, which keep their bars.
+ * A chord of its own notes is not a pair, though it may rest on several chords, as one offered behind several readings of its leader does.
  */
 function worthABarFilter(
   analysis: Analysis,
@@ -140,6 +141,7 @@ function worthABarFilter(
   const rankOf = rankFinder(analysis, eventIndex);
   const isPairOfChords = ({ hypothesis }: Belief) =>
     hypothesis.layer === "Harmony" &&
+    hypothesis.noteIds === undefined &&
     !isHeldHarmony(hypothesis) &&
     groundIdsAt(analysis, eventIndex, hypothesis.id).filter(
       (id) => hypothesisOf(analysis, id)?.layer === "Harmony",

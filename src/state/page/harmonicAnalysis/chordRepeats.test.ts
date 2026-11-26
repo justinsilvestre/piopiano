@@ -111,3 +111,60 @@ describe("withoutFarChordRepeats with two far less likely chords of one name", (
     ).toEqual(["B", "G♯ long"]);
   });
 });
+
+/** A♭ from beat 2 to beat 3, and A♭ from beat 2 held to the next measure, less likely but not far less, as at K457/3 m. 93 in hindsight. */
+describe("withoutFarChordRepeats with a less likely chord of one name from the same beat", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: "A♭",
+    claim: "",
+    noteIds: [],
+  });
+  const passage: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    hypotheses: [chord("A♭ short"), chord("A♭ long")],
+    events: [
+      heard(
+        0,
+        "",
+        emerged(
+          "A♭ short",
+          { start: 0.25, end: 0.5 },
+          because("Continuity", 1, ""),
+        ),
+        emerged(
+          "A♭ long",
+          { start: 0.25, end: 1 },
+          because("Continuity", 0.71, ""),
+        ),
+      ),
+    ],
+  };
+  const idsDrawn = (taken: ReadonlySet<string>) =>
+    withoutFarChordRepeats(
+      passage,
+      0,
+      beliefsAt(passage, 0).map((belief) => ({
+        belief,
+        isDerived: false,
+        isTaken: taken.has(belief.hypothesis.id),
+      })),
+      undefined,
+    ).map(({ belief }) => belief.hypothesis.id);
+
+  it("draws only the likelier", () => {
+    expect(idsDrawn(new Set())).toEqual(["A♭ short"]);
+  });
+
+  it("keeps the less likely one where the way of hearing followed takes it", () => {
+    expect(idsDrawn(new Set(["A♭ long"]))).toContain("A♭ long");
+  });
+});

@@ -449,3 +449,72 @@ describe("withChordsBehind, for a chord offered behind two leaders as likely", (
     );
   });
 });
+
+/**
+ * C heard on beat 2 and the German sixth on C on beat 3, each also offered from beat 1, as at K283/3 m. 134.
+ * The two chords offered from beat 1 share a root but lead into different chords.
+ */
+describe("withChordsBehind, for chords on one root offered from one beat before two chords heard one after another", () => {
+  const chord = (
+    id: string,
+    label: string,
+    offeredBehind?: string,
+  ): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label,
+    claim: "",
+    ...(offeredBehind === undefined
+      ? {}
+      : { offeredBehind, dependsOn: [offeredBehind] }),
+  });
+  const hypotheses = [
+    chord("C", "C"),
+    chord("CGer", "CGer⁺⁶"),
+    chord("C earlier", "C", "C"),
+    chord("CGer earlier", "CGer⁺⁶", "CGer"),
+  ];
+  const written = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    events: [],
+    hypotheses,
+  } satisfies Analysis;
+  const spans: Readonly<Record<string, readonly [number, number]>> = {
+    C: [0.25, 0.5],
+    CGer: [0.5, 1],
+    "C earlier": [0, 0.5],
+    "CGer earlier": [0, 1],
+  };
+  const shown = hypotheses.map(
+    (hypothesis): Shown => ({
+      belief: {
+        hypothesis,
+        span: {
+          start: spans[hypothesis.id]?.[0] ?? 0,
+          end: spans[hypothesis.id]?.[1],
+        },
+        standing: "Live",
+        likelihood: hypothesis.offeredBehind === undefined ? 1 : 0.5,
+        shortfall: undefined,
+        fit: undefined,
+        emergedAt: 0,
+      },
+      isDerived: false,
+    }),
+  );
+
+  it("draws the tail of each", () => {
+    expect(
+      withChordsBehind(written, 0, shown, 1)
+        .filter((bar) => bar.isTail)
+        .map(({ belief }) => belief.hypothesis.id),
+    ).toEqual(["C earlier", "CGer earlier"]);
+  });
+});

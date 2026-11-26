@@ -2,6 +2,8 @@
  * A chord far less likely than a chord of the same name over part of the same music is that chord heard beginning or ending elsewhere,
  * as G heard anew on the second beat of a measure whose G began on the first. A second bar with its name would read as another chord, so it has none.
  * Where every chord of that name over the music is far less likely, one bar is drawn for them: the one that stands best, then the likeliest, then the longest.
+ * Of chords heard in the notes with one name from the same beat, which differ only in where they end, one bar is drawn in the same way, however likely the others,
+ * unless the way of hearing followed takes another of them.
  */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -14,7 +16,7 @@ import type { Shown } from "#state/page/harmonicAnalysis/barsShown.ts";
 
 /**
  * The bars without those of chords far less likely than a chord of the same name over part of the same music that is not,
- * and with one of the far less likely chords of one name over the same music, unless chosen.
+ * with one of the far less likely chords of one name over the same music, and with one of the chords heard in the notes with one name from the same beat, unless chosen.
  */
 export function withoutFarChordRepeats(
   analysis: Analysis,
@@ -32,12 +34,24 @@ export function withoutFarChordRepeats(
     other.belief.hypothesis.label === bar.belief.hypothesis.label &&
     isOverlapping(bar.belief, other.belief) &&
     (!isFar(other) || isAhead(other, bar, bars, until));
+  const isStruck = ({ belief: { hypothesis } }: Shown) =>
+    hypothesis.noteIds !== undefined && hypothesis.offeredBehind === undefined;
+  const isTwinOf = (bar: Shown, other: Shown) =>
+    other !== bar &&
+    isStruck(other) &&
+    other.belief.hypothesis.label === bar.belief.hypothesis.label &&
+    Math.abs(other.belief.span.start - bar.belief.span.start) < TOLERANCE &&
+    isAhead(other, bar, bars, until);
+  const isLessLikelyTwin = (bar: Shown) =>
+    isStruck(bar) &&
+    bar.isTaken !== true &&
+    bars.some((other) => isTwinOf(bar, other));
   return bars.filter(
     (bar) =>
       bar.belief.hypothesis.id === chosenId ||
       !isChord(bar) ||
-      !isFar(bar) ||
-      !bars.some((other) => isRepeatOf(bar, other)),
+      (!isLessLikelyTwin(bar) &&
+        (!isFar(bar) || !bars.some((other) => isRepeatOf(bar, other)))),
   );
 }
 

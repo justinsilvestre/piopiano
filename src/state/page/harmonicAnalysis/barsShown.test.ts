@@ -11,7 +11,10 @@ import {
   cadentialSixFour,
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
-import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
+import {
+  diatonicChord,
+  secondaryLeadingToneChord,
+} from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   alongsideFilter,
@@ -512,6 +515,16 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
       chord("Bm"),
       pair("G–D"),
       pair("G–Bm", ["G–D"]),
+      {
+        id: "D7 behind",
+        layer: "Harmony",
+        label: "D7",
+        claim: "",
+        noteIds: [],
+        dependsOn: ["G", "D"],
+        offeredBehind: "G",
+        rivals: ["G"],
+      },
     ],
     events: [
       heard(
@@ -524,6 +537,7 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
             ["Bm", 0.5, 1, 0.05],
             ["G–D", 0, 1, 0.6],
             ["G–Bm", 0, 1, 0.05],
+            ["D7 behind", 0, 0.5, 0.05],
           ] as const
         ).map(([id, start, end, likelihood]) =>
           emerged(id, { start, end }, because("Continuity", likelihood, "")),
@@ -546,6 +560,10 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
 
   it("shows a far less likely chord", () => {
     expect(idsShown()).toContain("Bm");
+  });
+
+  it("shows a far less likely chord that rests on more than one chord, as one offered behind several readings of its leader", () => {
+    expect(idsShown()).toContain("D7 behind");
   });
 });
 
@@ -708,6 +726,114 @@ describe("alongsideFilter with a chord offered behind that has no numeral in its
 
   it("leaves out its numeral in a key not taken there", () => {
     expect(isAlongside("B♭: v")).toBe(false);
+  });
+});
+
+/**
+ * E°/G heard where the way of hearing takes no numeral of it, with C♯°7/G offered behind it, as at K283/2 m. 15 beat 4 in hindsight.
+ * C♯°7 is a diatonic vii°⁷ in D minor in its two inversions there, vii°⁷/V in G major, and borrowed in D major; G major and D minor are both heard over it.
+ */
+describe("alongsideFilter with a chord offered behind a chord whose numeral the way of hearing does not take", () => {
+  const numeral = (
+    id: string,
+    dependsOn: readonly string[],
+    pattern: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    dependsOn,
+    pattern,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      { id: "G major", layer: "Key", label: "G major", claim: "" },
+      { id: "D minor", layer: "Key", label: "D minor", claim: "" },
+      { id: "D major", layer: "Key", label: "D major", claim: "" },
+      { id: "E°/G", layer: "Harmony", label: "E°/G", claim: "" },
+      {
+        id: "C♯°7/G",
+        layer: "Harmony",
+        label: "C♯°7/G",
+        claim: "",
+        dependsOn: ["E°/G"],
+        offeredBehind: "E°/G",
+      },
+      numeral("Dm: ii°⁶", ["E°/G", "D minor"], diatonicChord),
+      numeral("Dm: vii°⁴₃", ["C♯°7/G", "D minor"], diatonicChord),
+      numeral("Dm: vii°⁷", ["C♯°7/G", "D minor"], diatonicChord),
+      numeral("G: vii°⁴₃/V", ["C♯°7/G", "G major"], secondaryLeadingToneChord),
+      numeral("D: vii°⁴₃", ["C♯°7/G", "D major"], borrowedChord),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...(
+          [
+            ["G major", 0, 1],
+            ["D minor", 0, 1],
+            ["D major", 0, 1],
+            ["E°/G", 0, 0.5],
+            ["C♯°7/G", 0, 0.75],
+            ["Dm: ii°⁶", 0, 0.5],
+            ["Dm: vii°⁴₃", 0, 0.5],
+            ["Dm: vii°⁷", 0.5, 0.75],
+            ["G: vii°⁴₃/V", 0, 0.5],
+            ["D: vii°⁴₃", 0, 0.5],
+          ] as const
+        ).map(([id, start, end]) =>
+          emerged(id, { start, end }, because("Continuity", 0.5, "")),
+        ),
+      ),
+    ],
+  };
+  const isAlongside = (id: string) =>
+    alongsideFilter(
+      passage,
+      0,
+      new Set(["G major", "D minor", "E°/G"]),
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows its diatonic numeral in a key the way of hearing takes over it", () => {
+    expect(isAlongside("Dm: vii°⁴₃")).toBe(true);
+  });
+
+  it("shows its diatonic numeral in that key over another inversion", () => {
+    expect(isAlongside("Dm: vii°⁷")).toBe(true);
+  });
+
+  it("leaves out its numerals of other kinds in keys taken there", () => {
+    expect(isAlongside("G: vii°⁴₃/V")).toBe(false);
+  });
+
+  it("leaves out its numeral in a key not taken there", () => {
+    expect(isAlongside("D: vii°⁴₃")).toBe(false);
+  });
+
+  it("shows its numeral of another kind in a key taken there where it has no diatonic one in such a key", () => {
+    expect(
+      alongsideFilter(
+        passage,
+        0,
+        new Set(["G major", "E°/G"]),
+        undefined,
+      )(beliefIn(passage, "G: vii°⁴₃/V", 0) as Belief),
+    ).toBe(true);
+  });
+
+  it("leaves out its diatonic numeral where the way of hearing takes another numeral of it", () => {
+    expect(
+      alongsideFilter(
+        passage,
+        0,
+        new Set(["G major", "D minor", "E°/G", "C♯°7/G", "G: vii°⁴₃/V"]),
+        undefined,
+      )(beliefIn(passage, "Dm: vii°⁴₃", 0) as Belief),
+    ).toBe(false);
   });
 });
 
