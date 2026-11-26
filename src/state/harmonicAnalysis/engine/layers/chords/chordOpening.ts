@@ -64,6 +64,7 @@ import {
   struckAt,
   suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/layers/chords/chordJudge.ts";
+import { isHeardFromBeatOverItsBass } from "#state/harmonicAnalysis/engine/layers/chords/earlierBeatBass.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/harmonicVariance.ts";
 import {
   firstEventOfBeat,
@@ -77,6 +78,7 @@ import {
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/layers/chords/openingDoubts.ts";
 import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import { pedalFinder } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import { isBeatStart } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import { delayingResolutionOf } from "#state/harmonicAnalysis/engine/layers/embellishments/accentedDissonance.ts";
 import {
@@ -226,6 +228,7 @@ export function openedChords(
  * Where the path already changes chord at that beat, the change is on the beat already, and the two readings differ only in which chord the notes there belong to,
  * a choice the compatibility rule does not settle for notes two chords share (p. 150), so that reading stays offered behind the chord the path takes.
  * Which beat a chord may be heard from is the rule of the earlier beginning (see `behindEarlierBeat.ts`), which offers it behind the chord opened later until the ranking weighs it.
+ * It opens from that beat only where its bass is already there, or no bass sounds there (see `earlierBeatBass.ts`); elsewhere it stays offered behind.
  */
 export function openedFromEarlierBeats(
   heard: Heard,
@@ -238,7 +241,11 @@ export function openedFromEarlierBeats(
   }: Readonly<{
     keyHeard: string | undefined;
     chordPath: readonly Segment[];
-    beginnings: readonly Readonly<{ chord: Chord; start: number }>[];
+    beginnings: readonly Readonly<{
+      chord: Chord;
+      start: number;
+      opening: number;
+    }>[];
   }>,
 ): readonly Judgement[] {
   if (beginnings.length === 0) return [];
@@ -246,10 +253,22 @@ export function openedFromEarlierBeats(
     keyHeard,
     chordPath,
   });
-  return beginnings.flatMap(({ chord, start }) => {
+  const chordAt = (event: number) => {
+    const found = hypotheses.get(
+      chordPath.find((segment) => segment.from <= event && event < segment.to)
+        ?.id ?? "",
+    );
+    return found?.kind === "Chord" ? found : undefined;
+  };
+  return beginnings.flatMap(({ chord, start, opening }) => {
     if (
       hypotheses.has(`chord:${start}:${chordId(chord)}`) ||
-      chordPath.some((segment) => segment.from === start)
+      chordPath.some((segment) => segment.from === start) ||
+      !isHeardFromBeatOverItsBass(heard, chord, {
+        beat: start,
+        start: opening,
+        pedal: pedalFinder(heard, chord, context.likeliestKey, chordAt)(start),
+      })
     )
       return [];
     const notes = membersAmong(chord, soundingAt(heard, start));

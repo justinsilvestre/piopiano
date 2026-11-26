@@ -836,12 +836,12 @@ function offerChordsBehind(
   return offered.asked;
 }
 
-/** The chords and starts that the rule of the earlier beginning offers at this event behind a chord on the best path given, and did not offer behind it at the event before. */
+/** The chords and starts that the rule of the earlier beginning offers at this event behind a chord on the best path given, and did not offer behind it at the event before, with where that chord opened. */
 function newlyOfferedFromEarlierBeats(
   found: Revision,
   before: ReadonlyMap<string, Hypothesis>,
   path: readonly Segment[],
-): readonly Readonly<{ chord: Chord; start: number }>[] {
+): readonly Readonly<{ chord: Chord; start: number; opening: number }>[] {
   const onPath = new Set(path.map((each) => each.id));
   const leadersOf = (hypothesis: Hypothesis | undefined) =>
     hypothesis?.kind === "Chord"
@@ -850,12 +850,15 @@ function newlyOfferedFromEarlierBeats(
         )
       : [];
   return found.ofKind("Chord").flatMap((each) => {
+    if (each.kind !== "Chord" || !isLive(each)) return [];
     const known = new Set(leadersOf(before.get(each.id)));
-    return each.kind === "Chord" &&
-      isLive(each) &&
-      leadersOf(each).some((id) => onPath.has(id) && !known.has(id))
-      ? [{ chord: each.chord, start: each.start }]
-      : [];
+    const leader = leadersOf(each)
+      .filter((id) => onPath.has(id) && !known.has(id))
+      .map((id) => found.get(id))
+      .find((hypothesis) => hypothesis?.kind === "Chord");
+    return leader === undefined
+      ? []
+      : [{ chord: each.chord, start: each.start, opening: leader.start }];
   });
 }
 
