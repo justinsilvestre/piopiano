@@ -95,7 +95,7 @@ export type BehindRule = Readonly<{
    */
   endsOnItsOwn?: boolean;
   /**
-   * Whether any chord on the root of the chord offered names the harmony it names, so that it stops holding on its own where the best path takes one.
+   * Whether any chord on the root of the chord offered that holds its triad names the harmony it names, so that it stops holding on its own where the best path takes one.
    * Otherwise it stops where the best path takes the same chord.
    */
   namedByItsRoot?: boolean;

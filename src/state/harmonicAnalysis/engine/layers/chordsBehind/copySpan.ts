@@ -26,6 +26,7 @@ import {
   type Chord,
   chordFit,
   chordId,
+  pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** A chord the ranking prefers after the leader ends, which the chord offered goes on behind from the event given. */
@@ -44,8 +45,7 @@ export type CopyEnd = Readonly<{
  * Finds where a chord offered from the start given stops holding, and the chords the ranking prefers after its leader that it goes on behind.
  * It ends at the earlier of its leader's end and its rule's, unless its rule hears its end on its own:
  * then it goes on past its leader's end behind each chord the best path takes next, up to its rule's end,
- * or until the best path takes no chord, or takes a chord on the root of the chord offered.
- * Such a chord names the harmony the chord offered names, as each of these rules holds where it offers none behind a leader on its own root.
+ * or until the best path takes no chord, or takes a chord that names the harmony the chord offered names (see `namesHarmonyOf`).
  */
 export function endFinder(
   heard: Heard,
@@ -77,7 +77,7 @@ export function endFinder(
         segment === undefined ||
         hypothesis?.kind !== "Chord" ||
         !isLive(hypothesis) ||
-        pitchClassOf(hypothesis.chord.root) === pitchClassOf(chord.root)
+        namesHarmonyOf(hypothesis.chord, chord)
       )
         return { end: event, next };
       next.push({ hypothesis, from: event });
@@ -139,15 +139,30 @@ function leaderEndOf(
   );
 }
 
-/** Whether the chord the best path takes names the harmony the chord offered names: the same chord, or for a rule that says so, any chord on its root. */
+/** Whether the chord the best path takes names the harmony the chord offered names: the same chord, or for a rule that says so, a chord that names its harmony (see `namesHarmonyOf`). */
 function namesSameHarmony(
   rule: BehindRule,
   preferred: Chord,
   chord: Chord,
 ): boolean {
   return rule.namedByItsRoot === true
-    ? pitchClassOf(preferred.root) === pitchClassOf(chord.root)
+    ? namesHarmonyOf(preferred, chord)
     : chordId(preferred) === chordId(chord);
+}
+
+/**
+ * Whether one chord names the harmony of another: it stands on the same root and holds that chord's triad, its root, third and fifth.
+ * A seventh chord is a triad with a third added above its fifth, and the type of triad is part of what a Roman numeral names, as V and v differ
+ * (Kostka, Payne & Almén, pp. 53–54), so V⁷ names the harmony of V, and v does not.
+ */
+function namesHarmonyOf(preferred: Chord, chord: Chord): boolean {
+  const held = pitchClassesOf(preferred);
+  return (
+    pitchClassOf(preferred.root) === pitchClassOf(chord.root) &&
+    pitchClassesOf(chord)
+      .slice(0, 3)
+      .every((each) => held.includes(each))
+  );
 }
 
 /** The chord offered with its span set on it: its end, the members of its chord heard within the span, how well they fit it, and the bass the best path holds beneath it. */
