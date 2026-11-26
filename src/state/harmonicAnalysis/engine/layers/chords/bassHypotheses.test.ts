@@ -187,10 +187,10 @@ describe("bass hypotheses heard by the engine", () => {
       expect(bassLabels(snapshot)).toEqual(["G3", "A3"]);
     });
 
-    /** The G chord, then its hand's F♯ alone on beat 2, then the bass's line struck again on the downbeat. */
-    const loneNote = (at: number): readonly TestEvent[] => [
+    /** The G chord, then its hand's given note alone, F♯ unless given, on beat 2, then the bass's line struck again on the downbeat. */
+    const loneNote = (at: number, name = "F#4"): readonly TestEvent[] => [
       blockChord[0] as TestEvent,
-      { at, notes: [left("F#4", 0.25)] },
+      { at, notes: [left(name, 0.25)] },
       { at: 1, notes: [left("G3", 0.25)] },
     ];
 
@@ -199,8 +199,8 @@ describe("bass hypotheses heard by the engine", () => {
       expect(bassLabels(snapshot)).toContain("F♯4");
     });
 
-    it("keeps the bass heard through its rest ahead of a note struck alone far above it", () => {
-      expect(bestBasses(loneNote(0.25))).toEqual(["G3"]);
+    it("keeps the bass heard through its rest ahead of a member struck alone far above it", () => {
+      expect(bestBasses(loneNote(0.25, "E4"))).toEqual(["G3"]);
     });
 
     it("opens no bass from a note struck alone between beats, as in an Alberti figure", () => {

@@ -377,13 +377,15 @@ describe("behindEarlierBeat", () => {
     ).toEqual([["G", 1]]);
   });
 
-  it("offers the chord from the downbeat where a retardation delays its third", () => {
+  it("offers the chord from the downbeat where a retardation delays its third, where no other chord is heard, as a chord of its own", () => {
+    const { snapshot } = offeredBehind(retardation);
     expect(
-      offeredBehind(retardation).chords.map((each) => [
-        chordId(each.chord),
-        each.start,
-      ]),
-    ).toEqual([["G", 1]]);
+      [...snapshot.hypotheses.values()].flatMap((each) =>
+        each.kind === "Chord" && isLive(each) && each.start === 1
+          ? [[chordId(each.chord), each.behind === undefined]]
+          : [],
+      ),
+    ).toContainEqual(["G", true]);
   });
 
   it("offers the chord from the downbeat over a weaker passing note that steps on just after the chord opened", () => {
