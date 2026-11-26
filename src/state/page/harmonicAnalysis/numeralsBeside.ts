@@ -3,6 +3,7 @@ import {
   type Analysis,
   dependentIdsAt,
   groundIdsAt,
+  type Hypothesis,
   hypothesisOf,
   type Layer,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -25,8 +26,12 @@ import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * where it is diatonic in another key the interpretation takes there, as C major around a tonicization of G, its numeral in that key is shown instead,
  * the likeliest where there are several.
  * A chord with no numeral at all in the key taken, as F minor beside I of a tonicized G major, shows its diatonic numeral in another key
- * the interpretation takes there in the same way. Failing that, an augmented sixth chord, which is named in the key whose sixth degree is its bass
- * whatever key it is heard in, shows its likeliest numeral as an augmented sixth chord.
+ * the interpretation takes there in the same way, and so does a chord offered behind a chord the interpretation takes without any numeral of it,
+ * as where the key changes, unless the interpretation takes a numeral of the chord itself. Such a chord with no diatonic numeral in a key taken there
+ * shows its likeliest numeral of another kind in such a key, as a secondary leading-tone chord, other than a borrowed one.
+ * Where such a numeral is shown, the chord's numerals of the same kind in the same key, as over its other inversions, are shown with it.
+ * Failing that, an augmented sixth chord, which is named in the key whose sixth degree is its bass whatever key it is heard in,
+ * shows its likeliest numeral as an augmented sixth chord.
  */
 export function behindNumeralTakenFilter(
   analysis: Analysis,
@@ -63,21 +68,45 @@ export function behindNumeralTakenFilter(
       chordSpan.start < (keySpan.end ?? Number.POSITIVE_INFINITY)
     );
   };
-  const diatonicInstead = diatonicFinder(
+  const isInKeyTakenOver = (numeral: string, chord: string) =>
+    inLayer(groundsOf(numeral), "Key").some((key) =>
+      isKeyTakenOver(key, chord),
+    );
+  const diatonicInstead = likeliestFinder(
     analysis,
     eventIndex,
-    (numeral, chord) =>
-      inLayer(groundsOf(numeral), "Key").some((key) =>
-        isKeyTakenOver(key, chord),
-      ),
+    isInKeyTakenOver,
+    (pattern) => pattern === diatonicChord.id,
   );
+  const unborrowedInstead = likeliestFinder(
+    analysis,
+    eventIndex,
+    isInKeyTakenOver,
+    (pattern) => pattern !== borrowedChord.id,
+  );
+  const isBehindChordTaken = (chord: string) =>
+    inLayer(groundsOf(chord), "Harmony").some(
+      (leader) => memberIds.has(leader) && isHeardTogether(chord, leader),
+    );
+  const keyOf = (numeral: string) => inLayer(groundsOf(numeral), "Key")[0];
+  const isAsInstead = (chord: string, numeral: Hypothesis) => {
+    const instead = numeralInstead(chord);
+    if (instead === undefined) return false;
+    return (
+      instead === numeral.id ||
+      (hypothesisOf(analysis, instead)?.pattern?.id === numeral.pattern?.id &&
+        keyOf(instead) === keyOf(numeral.id) &&
+        beliefIn(analysis, numeral.id, eventIndex)?.standing === "Live")
+    );
+  };
   const numeralInstead = (chord: string) => {
     const keys = takenKeysBehind(chord);
     const numerals = numeralsOf(analysis, eventIndex, chord).filter(
       (numeral) => numeral.standing === "Live",
     );
     if (
-      keys.length === 0 ||
+      (keys.length === 0 && !isBehindChordTaken(chord)) ||
+      numerals.some((numeral) => memberIds.has(numeral.hypothesis.id)) ||
       numerals.some((numeral) =>
         inLayer(groundsOf(numeral.hypothesis.id), "Key").some((key) =>
           keys.includes(key),
@@ -87,6 +116,7 @@ export function behindNumeralTakenFilter(
       return undefined;
     return (
       diatonicInstead(chord) ??
+      (keys.length === 0 ? unborrowedInstead(chord) : undefined) ??
       numerals
         .filter(
           (numeral) =>
@@ -109,7 +139,7 @@ export function behindNumeralTakenFilter(
     return chords.some(
       (chord) =>
         isInTakenKey(chord) ||
-        numeralInstead(chord) === hypothesis.id ||
+        isAsInstead(chord, hypothesis) ||
         (diatonicInstead(chord) === hypothesis.id &&
           numeralsOf(analysis, eventIndex, chord).some(
             (numeral) =>
@@ -154,18 +184,19 @@ export function augmentedSixthUntakenFilter(
     );
 }
 
-/** Finds the likeliest diatonic numeral the notes leave standing of a chord, by id, among those in a key the interpretation takes over it. */
-function diatonicFinder(
+/** Finds the likeliest numeral of a kind the notes leave standing of a chord, by id, among those in a key the interpretation takes over it. */
+function likeliestFinder(
   analysis: Analysis,
   eventIndex: number,
   isInKeyTaken: (numeral: string, chord: string) => boolean,
+  isOfKind: (pattern: string | undefined) => boolean,
 ): (chord: string) => string | undefined {
   return (chord) =>
     numeralsOf(analysis, eventIndex, chord)
       .filter(
         (numeral) =>
           numeral.standing === "Live" &&
-          numeral.hypothesis.pattern?.id === diatonicChord.id &&
+          isOfKind(numeral.hypothesis.pattern?.id) &&
           isInKeyTaken(numeral.hypothesis.id, chord),
       )
       .sort(compareByLikelihood)[0]?.hypothesis.id;
