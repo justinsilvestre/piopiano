@@ -33,7 +33,14 @@ export type OwnStanding = Readonly<{
 export const behindFindings = {
   ended: "It no longer holds beside the chord it is offered behind.",
   named: "Another reading of these notes names the same harmony.",
+  decorating:
+    "The note that makes it dissonant is only a passing or neighbour tone over the chord on the same root.",
 } as const;
+
+/** How a reason has the chord stand once its dissonant member is heard only as passing or neighbour tones (see `builtOnDecorations.ts`). */
+export function decoratingStanding(start: number): ReasonStanding {
+  return { status: "Closed", finding: behindFindings.decorating, end: start };
+}
 
 /**
  * How a reason has the chord stand once its leader no longer stands: it holds over its own span.
