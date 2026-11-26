@@ -6,6 +6,7 @@
  * (Temperley, *Cognition*, pp. 159–160). The opener hears a beat of one pitch class as these chords of its own, and the ranking chooses among them (see `chordOpening.ts`).
  * Naming the harmony of a lone line is a matter of interpretation, and other readings are possible (Kostka, Payne & Almén, p. 213),
  * so those the ranking does not keep, and those the opener does not hear, are still offered here.
+ * Once such a chord's span has ended, the opener also hears it as a chord of its own where the chord the best path takes at the beat does not hold the note (see `openedFromLoneLines` in `chordOpening.ts`).
  * The tonic, subdominant and dominant triads, I, IV and V (i, iv and V in minor), represent the three functions that make up the harmonic patterns of most tonal music,
  * and a harmonization chooses chords that hold the melody's notes (Burstein & Straus, *Concise Introduction to Tonal Harmony*, pp. 114–118).
  * Their roots are also the three nearest the tonic on the line of fifths, as the variance rule prefers within a key. Offering only these three is a choice of the analysis.

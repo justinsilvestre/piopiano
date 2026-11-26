@@ -1149,3 +1149,57 @@ describe("openedChords after a dominant seventh chord over its root", () => {
     expect(isGermanSixthHeard("B1", ["D4", "G4", "B4"])).toBe(false);
   });
 });
+
+/** C major, then a line of sixteenths over a measure, each eighth beginning with its note in three octaves, then I⁶. */
+const lineInOctaves = (names: readonly string[]): readonly TestEvent[] => [
+  {
+    at: 0,
+    notes: [
+      { name: "C3", length: 1, hand: "LeftHand" },
+      { name: "E4", length: 1 },
+      { name: "G4", length: 1 },
+      { name: "C5", length: 1 },
+    ],
+  },
+  ...names.map(
+    (name, index): TestEvent => ({
+      at: 1 + index / 16,
+      notes:
+        index % 2 === 0
+          ? [
+              { name: `${name}4`, length: 1 / 16 },
+              { name: `${name}3`, length: 1 / 8, hand: "LeftHand" },
+              { name: `${name}2`, length: 1 / 8, hand: "LeftHand" },
+            ]
+          : [
+              {
+                name: `${name}${"CDEF".includes(name) ? 5 : 4}`,
+                length: 1 / 16,
+              },
+            ],
+    }),
+  ),
+  {
+    at: 2,
+    notes: [
+      { name: "E3", length: 1, hand: "LeftHand" },
+      { name: "E4", length: 1 },
+      { name: "G4", length: 1 },
+      { name: "C5", length: 1 },
+    ],
+  },
+];
+
+describe("openedFromLoneLines", () => {
+  describe("where a beat begins with C alone in octaves after vii°, which does not hold it", () => {
+    const passage = lineInOctaves([
+      ...["A", "C", "B", "D", "C", "D", "B", "C"],
+      ...["A", "C", "B", "D", "C", "E", "D", "F"],
+    ]);
+
+    it("hears I from that beat as a chord of its own", () => {
+      const snapshot = snapshotsOf(passage).at(-1);
+      expect(snapshot?.hypotheses.get("chord:5:C")?.status).toBe("Ended");
+    });
+  });
+});

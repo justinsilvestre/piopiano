@@ -149,32 +149,12 @@ export function openedChords(
     repeatedIds: readonly string[];
   }>[];
 }> {
-  const likeliest = hypotheses.get(keyHeard ?? "");
-  const chords = ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
-    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
-  );
-  const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
-  const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
-  const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
-  const keys = keysHeard(heard, hypotheses);
-  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
-    likeliest: likeliestKey,
-    kept: keys,
-  });
-  const isPedalBass = (note: ObservedNote, start: number) =>
-    isRestrike(note) || isFirstRestrike(note, start);
-  const context: Context = {
-    chords,
-    basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys,
-    likeliestKey,
+  const context = contextOf(heard, hypotheses, isBassLikelyAt, {
+    keyHeard,
     chordPath,
-    beatStart: firstEventOfBeat(heard),
-    linkCostOf: linkCostFinder(heard, hypotheses, chords),
-    isPedalBass,
-    isPedalUnder: (chord, note, start) =>
-      isPedalBass(note, start) && isSoundingAbove(heard, chord, note),
-  };
+  });
+  const { chords } = context;
+  const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const found = new Map<string, Judgement>();
   const resolutions = resolvedSixFours(heard, context, before);
   const suspended = resolvedSuspensions(heard, context);
@@ -234,6 +214,106 @@ export function openedChords(
       const repeatedIds = repeatedBy(judged.hypothesis);
       return repeatedIds.length === 0 ? [] : [{ judged, repeatedIds }];
     }),
+  };
+}
+
+/**
+ * The harmonies a lone line implies that were offered behind another chord, each opened from its beat as a chord of its own and judged through every event since,
+ * once the rule's own span has ended, and over that span at most, where no chord of the analysis already has its id from that beat.
+ * The listener chooses the harmony a lone note implies among the chords that hold it by the harmonic variance rule and the strong beat rule (Temperley, *Cognition*, pp. 159–160),
+ * which the ranking weighs, so the chord is a rival of the others there rather than only a second reading of them.
+ * Two conditions keep to that source and to the opener's own reading of a lone line (see `impliedByLoneLine` and `isCarriedThrough`):
+ * the chord the best path takes at the beat does not hold the note, since a lone note that the chord heard there holds is heard within that harmony rather than as a chord of its own (p. 159),
+ * and the beat is no weaker than the beat the chord before it began on, since without the strong beat rule a lone note would be heard as a chord span of its own.
+ * Where either fails, the harmony stays offered behind (see `behindLoneLine.ts`), as naming the harmony of a lone line is a matter of interpretation (Kostka, Payne & Almén, p. 213).
+ */
+export function openedFromLoneLines(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
+  {
+    keyHeard,
+    chordPath,
+    implied,
+  }: Readonly<{
+    keyHeard: string | undefined;
+    chordPath: readonly Segment[];
+    implied: readonly Readonly<{ chord: Chord; start: number; end: number }>[];
+  }>,
+): readonly Judgement[] {
+  if (implied.length === 0) return [];
+  const context = contextOf(heard, hypotheses, isBassLikelyAt, {
+    keyHeard,
+    chordPath,
+  });
+  return implied
+    .flatMap(({ chord, start, end }) => {
+      const sounding = soundingAt(heard, start);
+      const only = lonePitchClassOf(sounding);
+      const atBeat = chordOnPathAt(context, start);
+      const before = chordOnPathAt(context, start - 1);
+      if (
+        only === undefined ||
+        hypotheses.has(`chord:${start}:${chordId(chord)}`) ||
+        (atBeat !== undefined && pitchClassesOf(atBeat.chord).includes(only)) ||
+        (before !== undefined && !isNoWeakerThan(heard, start, before.start))
+      )
+        return [];
+      const notes = membersAmong(chord, sounding);
+      const doubts = doubtsOf(chord, notes, {
+        keys: context.keys,
+        likeliestKey: context.likeliestKey,
+        sounding,
+      });
+      return judgedOver(
+        heard,
+        { chord, notes, doubts },
+        start,
+        context,
+        true,
+      ).map((judged) =>
+        judged.hypothesis.end !== undefined && judged.hypothesis.end <= end
+          ? judged
+          : { ...judged, hypothesis: boundedAt(heard, judged.hypothesis, end) },
+      );
+    })
+    .filter(({ hypothesis }) => !hypotheses.has(hypothesis.id));
+}
+
+/** What chords open among at the latest event, read from the hypotheses so far. */
+function contextOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
+  {
+    keyHeard,
+    chordPath,
+  }: Readonly<{ keyHeard: string | undefined; chordPath: readonly Segment[] }>,
+): Context {
+  const likeliest = hypotheses.get(keyHeard ?? "");
+  const chords = ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
+    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
+  );
+  const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
+  const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
+  const keys = keysHeard(heard, hypotheses);
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
+    likeliest: likeliestKey,
+    kept: keys,
+  });
+  const isPedalBass = (note: ObservedNote, start: number) =>
+    isRestrike(note) || isFirstRestrike(note, start);
+  return {
+    chords,
+    basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
+    keys,
+    likeliestKey,
+    chordPath,
+    beatStart: firstEventOfBeat(heard),
+    linkCostOf: linkCostFinder(heard, hypotheses, chords),
+    isPedalBass,
+    isPedalUnder: (chord, note, start) =>
+      isPedalBass(note, start) && isSoundingAbove(heard, chord, note),
   };
 }
 
