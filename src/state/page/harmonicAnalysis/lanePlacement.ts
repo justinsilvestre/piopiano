@@ -80,6 +80,7 @@ const NO_LINE = 5;
  * so that a folded row hides the least usual first and each keeps its row as later ones come and go (see `inSteadyOrder`).
  * Where the row of each chord in the chords lane is given, a reading of one chord in the numerals lane lies in its chord's row or the first free row below it,
  * so that each numeral lies in line with its chord and keeps its row while its chord keeps its own.
+ * These readings are placed before those with no chord's row, such as a cadential six-four, which lie in the rows left free (see `withChordRowsFirst`).
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
  * In the groups and phrases rows, each line lies in a row of its own, in order, and every bar with no line lies beneath them (see `lines.ts`).
@@ -111,12 +112,16 @@ export function placedInLane(
   const ordered = isChordsLane
     ? inSteadyOrder(analysis, eventIndex, withBracketsBeneath(sorted, true))
     : withEachBeneathItsBar(withBracketsBeneath(sorted, false));
-  const taken = withBracketSpans(
+  const inOrder = withBracketSpans(
     withNumeralTailsLast(ordered).flatMap((each) => {
       const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
       return span === undefined ? [] : [{ ...each, span }];
     }),
   );
+  const taken =
+    chordRowOf === undefined
+      ? inOrder
+      : withChordRowsFirst(analysis, eventIndex, inOrder, chordRowOf);
   const ranked = taken.map((each) => each.belief);
   const spans = taken.map((each) => each.span);
   const indexOf = new Map(
@@ -352,6 +357,34 @@ function withNumeralTailsLast(bars: readonly Shown[]): readonly Shown[] {
     ...bars.filter((bar) => !isNumeralTail(bar)),
     ...bars.filter(isNumeralTail),
   ];
+}
+
+/**
+ * The bars of the numerals lane in the order given, with every reading that has a chord's row to lie in placed before those that have none,
+ * so that a reading beside a numeral, such as a cadential six-four, never takes the row of a numeral's chord and pushes that numeral out of line.
+ * A reading likelier than a numeral it reads keeps its place among them, so that it still lies above that numeral.
+ */
+function withChordRowsFirst<Taken extends Shown>(
+  analysis: Analysis,
+  eventIndex: number,
+  bars: readonly Taken[],
+  chordRowOf: (belief: Belief) => number | undefined,
+): readonly Taken[] {
+  const inLine = bars.filter(
+    (bar) => !bar.isTail && chordRowOf(bar.belief) !== undefined,
+  );
+  const byId = new Map(inLine.map((bar) => [bar.belief.hypothesis.id, bar]));
+  const isLikelierThanItsNumeral = (bar: Taken) =>
+    groundIdsAt(analysis, eventIndex, bar.belief.hypothesis.id).some((id) => {
+      const numeral = byId.get(id);
+      return (
+        numeral !== undefined &&
+        compareByLikelihood(bar.belief, numeral.belief) < 0
+      );
+    });
+  const isFirst = (bar: Taken) =>
+    byId.has(bar.belief.hypothesis.id) || isLikelierThanItsNumeral(bar);
+  return [...bars.filter(isFirst), ...bars.filter((bar) => !isFirst(bar))];
 }
 
 /** The traces of dropped keys, in rows of their own beneath the given one, so that none lies above a key still held. */
