@@ -10,6 +10,7 @@ import type {
 import {
   decoratedGaps,
   isDecorated,
+  isDecoratingChordAfter,
 } from "#state/harmonicAnalysis/engine/layers/chords/decoratedGaps.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
@@ -127,5 +128,21 @@ describe("isDecorated", () => {
         gapEnd: 2,
       }),
     ).toBe(true);
+  });
+});
+
+describe("isDecoratingChordAfter", () => {
+  const isDecorating = (note: string) =>
+    isDecoratingChordAfter(passageWithGap(note), new Map([[after.id, after]]), {
+      gapStart: 1,
+      gapEnd: 2,
+    });
+
+  it("holds for a lone note that steps into the chord heard after it", () => {
+    expect(isDecorating("B3")).toBe(true);
+  });
+
+  it("fails for a lone note that leaps into the chord heard after it", () => {
+    expect(isDecorating("A3")).toBe(false);
   });
 });

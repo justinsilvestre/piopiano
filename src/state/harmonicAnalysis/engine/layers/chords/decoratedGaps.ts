@@ -96,6 +96,26 @@ export function isDecorated(
 }
 
 /**
+ * Whether the notes struck from the first event given up to the second decorate a live chord of the analysis's own beginning at the second,
+ * by the same test as a gap's notes, so that they are not a chord of their own.
+ */
+export function isDecoratingChordAfter(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  stretch: Stretch,
+): boolean {
+  return [...hypotheses.values()].some(
+    (each) =>
+      each.kind === "Chord" &&
+      isOwnLive(each) &&
+      each.start === stretch.gapEnd &&
+      isDecorationOf(heard, stretch, each),
+  );
+}
+
+type Stretch = Readonly<{ gapStart: number; gapEnd: number }>;
+
+/**
  * The live chords of the analysis's own heard after the gap: the chords a copy over it copies from a later beat (see `behindEarlierBeat.ts`),
  * or else those beginning where the gap ends.
  */
@@ -126,7 +146,7 @@ function chordsAfter(
  */
 function isDecorationOf(
   heard: Heard,
-  { gapStart, gapEnd }: CopyOverGap,
+  { gapStart, gapEnd }: Stretch,
   after: ChordHypothesis,
 ): boolean {
   const members = pitchClassesOf(after.chord);

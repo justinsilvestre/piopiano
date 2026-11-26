@@ -76,6 +76,7 @@ import {
   type DecoratedGap,
   decoratedGaps,
   isDecorated,
+  isDecoratingChordAfter,
 } from "#state/harmonicAnalysis/engine/layers/chords/decoratedGaps.ts";
 import { isHeardFromBeatOverItsBass } from "#state/harmonicAnalysis/engine/layers/chords/earlierBeatBass.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/harmonicVariance.ts";
@@ -309,7 +310,9 @@ export function openedFromEarlierBeats(
  * Two conditions keep to that source and to the opener's own reading of a lone line (see `impliedByLoneLine` and `isCarriedThrough`):
  * the chord the best path takes at the beat does not hold the note, since a lone note that the chord heard there holds is heard within that harmony rather than as a chord of its own (p. 159),
  * and the beat is no weaker than the beat the chord before it began on, since without the strong beat rule a lone note would be heard as a chord span of its own.
- * Where either fails, the harmony stays offered behind (see `behindLoneLine.ts`), as naming the harmony of a lone line is a matter of interpretation (Kostka, Payne & Almén, p. 213).
+ * A third keeps to the reading of gaps (see `decoratedGaps.ts`): the notes over the span do not decorate a chord of the analysis's own heard where the span ends,
+ * since a lone note that steps into a member of the following chord is a nonchord tone of that chord (Kostka, Payne & Almén, pp. 185–186; Burstein & Straus, pp. 128, 285).
+ * Where any fails, the harmony stays offered behind (see `behindLoneLine.ts`), as naming the harmony of a lone line is a matter of interpretation (Kostka, Payne & Almén, p. 213).
  */
 export function openedFromLoneLines(
   heard: Heard,
@@ -340,7 +343,11 @@ export function openedFromLoneLines(
         only === undefined ||
         hypotheses.has(`chord:${start}:${chordId(chord)}`) ||
         (atBeat !== undefined && pitchClassesOf(atBeat.chord).includes(only)) ||
-        (before !== undefined && !isNoWeakerThan(heard, start, before.start))
+        (before !== undefined && !isNoWeakerThan(heard, start, before.start)) ||
+        isDecoratingChordAfter(heard, hypotheses, {
+          gapStart: start,
+          gapEnd: end,
+        })
       )
         return [];
       const notes = membersAmong(chord, sounding);
