@@ -328,13 +328,21 @@ describe("chordsBehind, once its leader no longer stands", () => {
     expect(offered && isLive(offered)).toBe(true);
   });
 
-  it("closes the chord offered where the best path takes a chord on its root, for a rule named by its root", () => {
+  it("closes the chord offered where the best path takes a chord on its root that holds its triad, for a rule named by its root", () => {
     expect(
       offeredAfterLeader("Unlikely", {
-        as: chord("F", "Minor"),
+        as: chord("F", "DominantSeventh"),
         namedByItsRoot: true,
       }).chord?.status,
     ).toBe("Closed");
+  });
+
+  it("keeps the chord offered where the best path takes a triad of another kind on its root, for a rule named by its root", () => {
+    const offered = offeredAfterLeader("Unlikely", {
+      as: chord("F", "Minor"),
+      namedByItsRoot: true,
+    }).chord;
+    expect(offered && isLive(offered)).toBe(true);
   });
 
   it("ends the chord offered no later than its leader, where the rule's end is the leader's", () => {
@@ -404,14 +412,12 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
     expect(offeredPastLeader(true, 3)).toBeUndefined();
   });
 
-  it("ends the chord offered where the chord preferred next stands on its root", () => {
+  /** The end of the chord given, offered behind IV up to the fourth event by a rule that hears its end on its own. */
+  const endPastLeaderOf = (offered: Chord) => {
     const snapshot = snapshotsOf(progression).at(-1) as Snapshot;
     const ranking = snapshot.rankings.Chord;
     if (ranking === undefined) throw new Error("No chord ranking.");
-    const rule = {
-      ...ruleOffering(chord("G", "Minor"), 3),
-      endsOnItsOwn: true,
-    };
+    const rule = { ...ruleOffering(offered, 3), endsOnItsOwn: true };
     const { chords } = chordsBehind(
       snapshot.heard,
       new Revision(snapshot.hypotheses),
@@ -420,7 +426,15 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
       [rule],
       () => false,
     );
-    expect(companionOf(chords)?.end).toBe(2);
+    return companionOf(chords)?.end;
+  };
+
+  it("ends the chord offered where the chord preferred next stands on its root and holds its triad", () => {
+    expect(endPastLeaderOf(chord("G", "DominantSeventh"))).toBe(2);
+  });
+
+  it("holds the chord offered behind a triad of another kind on its root, preferred next", () => {
+    expect(endPastLeaderOf(chord("G", "Minor"))).toBe(3);
   });
 
   describe("where the ranking keeps the leader behind the best path", () => {
