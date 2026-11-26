@@ -46,12 +46,16 @@ function analysisOf(...hypotheses: readonly Hypothesis[]): Analysis {
   };
 }
 
-/** The rows of bars for the hypotheses given, each over the stretch given and as likely as given (or certain), by id. */
+/**
+ * The rows of bars for the hypotheses given, each over the stretch given and as likely as given (or certain), by id,
+ * with the readings `chordRows` names lying in line with their chords' rows.
+ */
 function rowsOf(
   analysis: Analysis,
   spans: Readonly<
     Record<string, readonly [start: number, end: number, likelihood?: number]>
   >,
+  chordRows?: Readonly<Record<string, number>>,
 ): Readonly<Record<string, number>> {
   const shown = hypothesesOf(analysis).flatMap((hypothesis) => {
     const [start, end, likelihood = 1] = spans[hypothesis.id] ?? [];
@@ -73,10 +77,14 @@ function rowsOf(
     ];
   });
   return Object.fromEntries(
-    placedInLane(analysis, 3, shown).map((bar) => [
-      bar.belief.hypothesis.id,
-      bar.row,
-    ]),
+    placedInLane(
+      analysis,
+      3,
+      shown,
+      chordRows === undefined
+        ? undefined
+        : (belief) => chordRows[belief.hypothesis.id],
+    ).map((bar) => [bar.belief.hypothesis.id, bar.row]),
   );
 }
 
@@ -413,6 +421,35 @@ describe("placedInLane, in the numerals lane", () => {
       "other progression": [0, 1, 0.8],
     });
     expect(rows["other progression"]).toBe(0);
+  });
+
+  describe("with the rows of the chords given", () => {
+    const withCopy = analysisOf(
+      reading("chord", "Harmony"),
+      reading("copy", "Harmony"),
+      reading("numeral", "Function", ["chord"]),
+      reading("copy's numeral", "Function", ["copy"]),
+      reading("cad", "Function", ["numeral"], cadentialSixFour),
+    );
+    const chordRows = { numeral: 0, "copy's numeral": 1 };
+
+    it("keeps a less likely numeral in its chord's row, beneath which a cadential six-four lies", () => {
+      const rows = rowsOf(
+        withCopy,
+        { numeral: [0, 1], cad: [0, 1], "copy's numeral": [0.5, 1, 0.5] },
+        chordRows,
+      );
+      expect(rows["copy's numeral"]).toBe(1);
+    });
+
+    it("puts a cadential six-four likelier than its numeral above it", () => {
+      const rows = rowsOf(
+        withCopy,
+        { numeral: [0, 1, 0.4], cad: [0, 1], "copy's numeral": [0.5, 1, 0.5] },
+        chordRows,
+      );
+      expect(rows.cad).toBe(0);
+    });
   });
 });
 
