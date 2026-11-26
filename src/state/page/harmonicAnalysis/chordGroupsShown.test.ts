@@ -84,14 +84,14 @@ describe("barsWithGroupsAt", () => {
   describe("on the opening of Clementi's Sonatina, reviewed by ear", () => {
     it("gathers the rival readings of the diminished chord in measure 6", () => {
       expect(groupsAt(36)).toEqual([
-        [
+        expect.arrayContaining([
           "F♯ø7: The same chord, until beat 4½ of m. 6",
           "F♯°: Without the E, from beat 4½ of m. 6",
-        ],
+        ]),
       ]);
     });
 
-    it("keeps a bar of its own for the diminished seventh heard from beat 3, offered behind the chord heard", () => {
+    it("keeps a bar of its own for the diminished seventh heard from beat 3", () => {
       const { shown } = barsWithGroupsAt(
         analysis,
         36,

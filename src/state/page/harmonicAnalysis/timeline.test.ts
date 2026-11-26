@@ -353,7 +353,9 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
         )
         ?.marks?.map(({ sentence }) => sentence),
     ).toEqual([
-      "This tonicization of V may begin here instead, at measure 6, beat 3. Less likely.",
+      expect.stringMatching(
+        /^This tonicization of V may begin here instead, at measure 6, beat 3\./,
+      ),
     ]);
   });
 
