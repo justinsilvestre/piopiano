@@ -515,6 +515,16 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
       chord("Bm"),
       pair("G–D"),
       pair("G–Bm", ["G–D"]),
+      {
+        id: "D7 behind",
+        layer: "Harmony",
+        label: "D7",
+        claim: "",
+        noteIds: [],
+        dependsOn: ["G", "D"],
+        offeredBehind: "G",
+        rivals: ["G"],
+      },
     ],
     events: [
       heard(
@@ -527,6 +537,7 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
             ["Bm", 0.5, 1, 0.05],
             ["G–D", 0, 1, 0.6],
             ["G–Bm", 0, 1, 0.05],
+            ["D7 behind", 0, 0.5, 0.05],
           ] as const
         ).map(([id, start, end, likelihood]) =>
           emerged(id, { start, end }, because("Continuity", likelihood, "")),
@@ -549,6 +560,10 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
 
   it("shows a far less likely chord", () => {
     expect(idsShown()).toContain("Bm");
+  });
+
+  it("shows a far less likely chord that rests on more than one chord, as one offered behind several readings of its leader", () => {
+    expect(idsShown()).toContain("D7 behind");
   });
 });
 
