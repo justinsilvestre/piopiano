@@ -62,6 +62,7 @@ import {
   boundedRivals,
   openedChords,
   openedFromEarlierBeats,
+  openedFromLoneLines,
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
 import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
@@ -664,7 +665,19 @@ export function revised(
   );
   if (fromEarlierBeats.length > 0)
     followed.push(...openChords(fromEarlierBeats));
-  const chords = [...opened, ...released, ...fromEarlierBeats];
+  // A harmony a lone line implies, offered behind another chord, opens as a chord of its own as well once its span has ended; the ranking weighs it from the next event.
+  const fromLoneLines = openedFromLoneLines(heard, found, isBassLikelyAt, {
+    keyHeard,
+    chordPath: rankings.Chord?.best ?? [],
+    implied: endedFromLoneLines(found, before),
+  });
+  if (fromLoneLines.length > 0) followed.push(...openChords(fromLoneLines));
+  const chords = [
+    ...opened,
+    ...released,
+    ...fromEarlierBeats,
+    ...fromLoneLines,
+  ];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
@@ -798,6 +811,27 @@ const BEHIND_RULES: readonly BehindRule[] = [
  * lists those that stand among the chord ranking's alternatives, and gives what the rules offered, for the next event. The rules read the key heard likeliest after the event before, as the opener does,
  * and a chord the ranking has set aside is read as the ranking leaves it at this event.
  */
+/**
+ * The chords and starts that the lone-line rule offers, whose span ended at this event: by then the notes that follow the lone beat have been heard,
+ * so the chord the best path takes at the beat is the one those notes place there.
+ */
+function endedFromLoneLines(
+  found: Revision,
+  before: ReadonlyMap<string, Hypothesis>,
+): readonly Readonly<{ chord: Chord; start: number; end: number }>[] {
+  return found.ofKind("Chord").flatMap((each) => {
+    const earlier = before.get(each.id);
+    return each.kind === "Chord" &&
+      each.end !== undefined &&
+      (earlier === undefined || earlier.end === undefined) &&
+      (each.behind?.reasons ?? []).some(
+        (reason) => reason.rule === behindLoneLine.name,
+      )
+      ? [{ chord: each.chord, start: each.start, end: each.end }]
+      : [];
+  });
+}
+
 function offerChordsBehind(
   heard: Heard,
   found: Revision,
