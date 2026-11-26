@@ -13,6 +13,7 @@
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
  * A seventh chord needs three members, its seventh among them and sounding within its span, except that the dominant seventh chord of the key heard as likeliest is enough from its root and seventh;
  * and a major triad that took its seventh for a decoration, which then falls by step as a seventh resolves, is followed by its dominant seventh chord from that note;
+ * a diminished triad of a dominant seventh chord's upper members is heard as that chord too, from where the triad began, once its root is struck within the triad;
  * a ninth chord needs four members, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
@@ -97,7 +98,10 @@ import {
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
-import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import {
+  nameOf,
+  transposed,
+} from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   changeCostAt,
   doubtCostOf,
@@ -180,6 +184,7 @@ export function openedChords(
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
     ...seventhsAdded(heard, context),
     ...seventhsProven(heard, context, before),
+    ...dominantsUnderLeadingTone(heard, context),
     ...impliedByLoneLine(heard, context),
     ...resolutions,
   ];
@@ -494,6 +499,41 @@ function isSeventhBorne(
         basses.some((bass) => triadMembers.includes(bass)) &&
         struckWithin.every((note) => members.includes(nameOf(note.spelling)))))
   );
+}
+
+/**
+ * The dominant seventh chords heard where the root of one is struck within the span of a diminished triad of its upper members, each from where the triad began.
+ * V⁴₃ and vii°⁶ share their bass and the members 2̂, 4̂ and 7̂, and both are dominant chords leading to the tonic (Burstein & Straus, p. 198);
+ * V and vii° share the dominant function, so that moving from one to the other is no progression (Kostka, Payne & Almén, p. 102),
+ * and V⁴₃ does the work of vii°⁶ where the texture has room for a fourth note (p. 231).
+ * So once the dominant's root sounds with the triad's notes, they are heard as that seventh chord as well as the triad, and the ranking weighs the two.
+ */
+function dominantsUnderLeadingTone(
+  heard: Heard,
+  context: Context,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
+  const struck = struckAt(heard, latest);
+  return context.chords.flatMap((triad) => {
+    if (
+      triad.chord.quality !== "Diminished" ||
+      !isLive(triad) ||
+      triad.start >= latest ||
+      (triad.end ?? Number.POSITIVE_INFINITY) <= latest
+    )
+      return [];
+    const chord: Chord = {
+      root: transposed(triad.chord.root, -2, -4),
+      quality: "DominantSeventh",
+    };
+    if (!struck.some((note) => nameOf(note.spelling) === nameOf(chord.root)))
+      return [];
+    const notes = membersAmong(chord, [
+      ...triad.memberIds.flatMap((id) => noteOf(heard, id) ?? []),
+      ...heard.notes.filter((note) => note.eventIndex >= triad.start),
+    ]);
+    return openedFrom(heard, { chord, notes }, triad.start, context, undefined);
+  });
 }
 
 /** The chords a six-four's sixth and fourth may resolve into over its bass. */
