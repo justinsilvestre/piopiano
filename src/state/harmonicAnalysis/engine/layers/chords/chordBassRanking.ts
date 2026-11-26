@@ -40,6 +40,7 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chords/openingDoubts.ts";
 import {
   resolutionCostsAmong,
+  resolvesAugmentedSixthAsSixFour,
   resolvesSixFour,
 } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
 import { sameRootTiesBehind } from "#state/harmonicAnalysis/engine/layers/chords/sameRootTies.ts";
@@ -490,6 +491,13 @@ function chordParts(
       resolvesSixFour: (sixFour) => {
         const before = chordsById.get(sixFour.stage.id);
         return before !== undefined && resolvesSixFour(before, chord.chord);
+      },
+      resolvesAugmentedSixth: (augmentedSixth) => {
+        const before = chordsById.get(augmentedSixth.stage.id);
+        return (
+          before !== undefined &&
+          resolvesAugmentedSixthAsSixFour(before, chord.chord)
+        );
       },
     };
   });

@@ -1083,3 +1083,69 @@ describe("openedChords after a rest of more than a second", () => {
     expect(holdsAFromBeforeRest(upperBeforeRest)).toBe(false);
   });
 });
+
+describe("openedChords after a dominant seventh chord over its root", () => {
+  /** E minor for a measure, then C, E, G and B♭ over C2 for a measure, then the given upper notes, B, D♯ and F♯ unless given, over the given bass. */
+  const passage = (
+    bassAfter: string,
+    upperAfter: readonly string[] = ["B4", "D#4", "F#4"],
+  ): readonly TestEvent[] => [
+    {
+      at: 0,
+      notes: [
+        { name: "E4", length: 1 },
+        { name: "G4", length: 1 },
+        { name: "B4", length: 1 },
+        { name: "E2", length: 1, hand: "LeftHand" },
+      ],
+    },
+    {
+      at: 1,
+      notes: [
+        { name: "E4", length: 1 },
+        { name: "G4", length: 1 },
+        { name: "Bb4", length: 1 },
+        { name: "C2", length: 1, hand: "LeftHand" },
+      ],
+    },
+    {
+      at: 2,
+      notes: [
+        ...upperAfter.map((name) => ({ name, length: 1 })),
+        { name: bassAfter, length: 1, hand: "LeftHand" },
+      ],
+    },
+  ];
+
+  /** Whether a German augmented sixth chord is heard from the seventh chord's start once the last chord is struck. */
+  const isGermanSixthHeard = (
+    bassAfter: string,
+    upperAfter?: readonly string[],
+  ) =>
+    [
+      ...(snapshotsOf(passage(bassAfter, upperAfter))
+        .at(-1)
+        ?.hypotheses.values() ?? []),
+    ].some(
+      (each) =>
+        each.kind === "Chord" &&
+        each.start === 1 &&
+        each.chord.quality === "GermanSixth",
+    );
+
+  it("opens the German augmented sixth chord of its notes where its bass falls a half step", () => {
+    expect(isGermanSixthHeard("B1")).toBe(true);
+  });
+
+  it("opens the German augmented sixth chord where it moves to the tonic six-four", () => {
+    expect(isGermanSixthHeard("B1", ["E4", "G4", "B4"])).toBe(true);
+  });
+
+  it("opens no augmented sixth chord where its bass moves elsewhere", () => {
+    expect(isGermanSixthHeard("F#2")).toBe(false);
+  });
+
+  it("opens no augmented sixth chord where the notes over the falling bass are not V or the six-four", () => {
+    expect(isGermanSixthHeard("B1", ["D4", "G4", "B4"])).toBe(false);
+  });
+});

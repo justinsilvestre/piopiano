@@ -19,6 +19,7 @@
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
  * and only the chords whose price over the notes comes within one more change of chord of the cheapest reading's open (p. 159).
  * Where the third then heard of a triad opened without it is the other one, the triad with that third is heard from where the first began.
+ * Where a dominant seventh chord over its root resolves as an augmented sixth chord, its bass falling a half step, the German augmented sixth chord of the same notes is heard from where the seventh chord began.
  * The span begins where the beat does, or where the beat's lowest note is struck if that comes later and is not the chord's root,
  * and reaches back before the beat to the earliest of its notes that no chord has as a member, as far as the notes since then let the chord hold.
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
@@ -99,7 +100,9 @@ import {
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
+  modulo,
   nameOf,
+  pitchClassOf,
   transposed,
 } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
@@ -178,6 +181,7 @@ export function openedChords(
   const opened = [
     ...suspended,
     ...respelledByThird(heard, context),
+    ...respelledByResolution(heard, context),
     ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
     ...[...boundaries]
       .filter((boundary) => boundary < heard.eventIndex)
@@ -928,6 +932,86 @@ function respelledByThird(
           ),
       );
     });
+}
+
+/**
+ * The German augmented sixth chords that take the place of a dominant seventh chord over its root, sounding until the latest event or ending there, once its bass falls a half step to the bass struck at the latest event.
+ * The German augmented sixth chord sounds like a dominant seventh chord, and the listener tells the two apart only by the resolution (Kostka, Payne & Almén, p. 388):
+ * the augmented sixth chord's bass falls a half step to the fifth degree while the note an augmented sixth above it rises to the same degree (p. 382), so the chord has led to V,
+ * where a dominant seventh chord would have moved down a fifth. So the augmented sixth chord is heard from where the seventh chord began, over the same notes, whichever way they were spelled.
+ */
+function respelledByResolution(
+  heard: Heard,
+  context: Context,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
+  const bass = bassAt(heard, latest);
+  if (bass === undefined || bass.eventIndex !== latest) return [];
+  return context.chords
+    .filter(
+      (each) =>
+        (each.status === "Open" ||
+          (each.status === "Ended" && each.end === latest)) &&
+        each.chord.quality === "DominantSeventh" &&
+        isResolvedAsAugmentedSixth(heard, each, bass),
+    )
+    .flatMap((seventhChord) =>
+      judgedOver(
+        heard,
+        {
+          chord: { root: seventhChord.chord.root, quality: "GermanSixth" },
+          notes: seventhChord.memberIds.flatMap(
+            (id) => noteOf(heard, id) ?? [],
+          ),
+          doubts: [],
+        },
+        seventhChord.start,
+        context,
+        true,
+      ),
+    );
+}
+
+/**
+ * Whether the bass just before the event of the bass given was the seventh chord's root, the bass given falls from it to the pitch class a half step below,
+ * as the lowered sixth degree falls to the fifth, and the notes struck with it belong to V over that bass or to the six-four over it.
+ */
+function isResolvedAsAugmentedSixth(
+  heard: Heard,
+  seventhChord: ChordHypothesis,
+  bass: ObservedNote,
+): boolean {
+  const root = pitchClassOf(seventhChord.chord.root);
+  const bassBefore = bassAt(heard, bass.eventIndex - 1);
+  return (
+    bassBefore?.pitchClass === root &&
+    bass.pitchClass === modulo(root - 1, 12) &&
+    bass.midi < bassBefore.midi &&
+    isDominantOrSixFourOver(struckAt(heard, bass.eventIndex), bass)
+  );
+}
+
+/** Intervals above the fifth degree, in semitones, of the dominant seventh chord on it and of the tonic six-four over it, major or minor. */
+const DOMINANT_OVER_FIFTH = [0, 4, 7, 10];
+const SIX_FOUR_OVER_FIFTH = [0, 5, 8, 9];
+
+/**
+ * Whether the notes struck, two pitch classes at least, all belong to V over the bass, or to the tonic six-four over it.
+ * An augmented sixth chord moves to V, or to the tonic six-four and then V (Kostka, Payne & Almén, p. 383; Burstein & Straus, pp. 414–415).
+ */
+function isDominantOrSixFourOver(
+  struck: readonly ObservedNote[],
+  bass: ObservedNote,
+): boolean {
+  const intervals = new Set(
+    struck.map((note) => modulo(note.pitchClass - bass.pitchClass, 12)),
+  );
+  return (
+    intervals.size >= 2 &&
+    [DOMINANT_OVER_FIFTH, SIX_FOUR_OVER_FIFTH].some((chord) =>
+      [...intervals].every((interval) => chord.includes(interval)),
+    )
+  );
 }
 
 /**

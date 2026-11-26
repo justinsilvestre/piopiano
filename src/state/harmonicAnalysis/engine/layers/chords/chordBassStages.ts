@@ -22,9 +22,14 @@
  *   A pedal is a non-chord tone that the music explains, so it costs the share of a doubt that a confirmed embellishing tone costs of a note outside the chord.
  * - A six-four over a bass resolves to the root-position dominant on that bass, which falls on the weaker beat (Kostka, Payne & Almén, p. 135),
  *   so the dominant after it is taken up for nothing where the path holds that bass under both.
+ * - An augmented sixth chord moves to V or to the tonic six-four (Kostka, Payne & Almén, p. 383), so the six-four over the fifth degree after it costs one change of chord less,
+ *   as the resolution of a dominant does (see `resolutionCosts.ts`).
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
-import { CONFIRMED_DECORATION } from "#state/harmonicAnalysis/engine/ranking/hypothesisCosts.ts";
+import {
+  CHORD_CHANGE,
+  CONFIRMED_DECORATION,
+} from "#state/harmonicAnalysis/engine/ranking/hypothesisCosts.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/ranking/pathStage.ts";
 
 /** A chord as the joint path takes it in. */
@@ -39,6 +44,8 @@ export type ChordPart = Readonly<{
   doubtSetRightBy?: (bass: BassPart, next: ChordPart) => number;
   /** Whether the chord, in root position, resolves a six-four over its root as a dominant does (see `resolutionCosts.ts`). */
   resolvesSixFour?: (sixFour: ChordPart) => boolean;
+  /** Whether the chord, as a six-four, is the tonic six-four the given augmented sixth chord moves to (see `resolutionCosts.ts`). */
+  resolvesAugmentedSixth?: (augmentedSixth: ChordPart) => boolean;
 }>;
 
 /** A reading of the bass as the joint path takes it in. */
@@ -289,7 +296,8 @@ function linkCost(
     setRight +
     (isSixFourResolved(before, bassBefore, chord, bass)
       ? -chord.stage.entryCost
-      : (chord.stage.linkCostAfter?.(before.stage.id) ?? 0));
+      : (chord.stage.linkCostAfter?.(before.stage.id) ?? 0) -
+        (isAugmentedSixthResolved(before, chord, bass) ? CHORD_CHANGE : 0));
   const held = isSameBass ? bassesById.get(bass?.stage.id ?? "") : undefined;
   return (
     chordLink +
@@ -311,6 +319,19 @@ function isSixFourResolved(
     bass?.pitchClass === fifth &&
     chord.pitchClasses[0] === fifth &&
     (chord.resolvesSixFour?.(before) ?? false)
+  );
+}
+
+/** Whether the chord before is an augmented sixth chord, and the chord the tonic six-four it moves to, over the fifth in the path's bass. */
+function isAugmentedSixthResolved(
+  before: ChordPart,
+  chord: ChordPart,
+  bass: BassPart | undefined,
+): boolean {
+  return (
+    bass?.pitchClass !== undefined &&
+    bass.pitchClass === chord.pitchClasses[2] &&
+    (chord.resolvesAugmentedSixth?.(before) ?? false)
   );
 }
 
