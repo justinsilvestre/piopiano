@@ -164,7 +164,7 @@ function beneath(bar: Shown, above: Shown): Shown {
 
 /**
  * The bars with one for each chord offered behind another over the same music: of such chords, their numerals, and bars drawn beneath others, in the same lane,
- * those with the same name whose stretches overlap, and tails of chords on the same root from the same beat, the one that stands best,
+ * those with the same name whose stretches overlap, and tails of chords on the same root over the same stretch, the one that stands best,
  * then the likeliest, then the shortest.
  */
 function withoutRepeats(
@@ -213,6 +213,8 @@ function isSameTail(one: Shown, other: Shown): boolean {
     one.isTail === true &&
     other.isTail === true &&
     Math.abs(one.belief.span.start - other.belief.span.start) < TOLERANCE &&
+    Math.abs((one.belief.span.end ?? 0) - (other.belief.span.end ?? 0)) <
+      TOLERANCE &&
     rootOf(one.belief.hypothesis.label) ===
       rootOf(other.belief.hypothesis.label)
   );
