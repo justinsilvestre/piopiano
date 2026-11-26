@@ -41,6 +41,7 @@ const NEEDED = { Triad: [0, 1, 2], Seventh: [0, 1, 3] } as const;
 
 export const behindEmbellishingChord: BehindRule = {
   name: "embellishingChord",
+  hearsDecorationsAsMembers: true,
   offerOf: (heard, leader, key, _before, chordAt) => {
     if (key === undefined) return undefined;
     const offers = embellishingBeatsOf(heard, leader, chordAt).flatMap(

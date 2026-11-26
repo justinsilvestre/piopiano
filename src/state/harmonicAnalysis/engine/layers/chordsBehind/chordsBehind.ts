@@ -37,9 +37,11 @@ import {
   type AskedOffers,
   offersAsker,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
+import { isBuiltOnDecorations } from "#state/harmonicAnalysis/engine/layers/chordsBehind/builtOnDecorations.ts";
 import {
   behindStandingOf,
   bestReasonsOf,
+  decoratingStanding,
   endedStanding,
   latestEnd,
   ownStandingOf,
@@ -105,6 +107,11 @@ export type BehindRule = Readonly<{
    * so that it is asked again wherever one of them changes (see `askedOffers.ts`).
    */
   othersRead?: (heard: Heard, leader: ChordHypothesis) => readonly Hypothesis[];
+  /**
+   * Whether the rule's source hears passing and neighbour tones as members of the chord it offers, as a passing or neighbour chord's does.
+   * Otherwise the chord stops holding for the rule once its dissonant member is heard only as such tones (see `builtOnDecorations.ts`).
+   */
+  hearsDecorationsAsMembers?: boolean;
 }>;
 
 /** How far a chord offered behind its leader ranks behind it: one halving of likelihood. */
@@ -238,6 +245,14 @@ export function chordsBehind(
     const { chord, start } = companion;
     if (rule === undefined)
       return { reason, standing: endedStanding(start, start) };
+    if (
+      rule.hearsDecorationsAsMembers !== true &&
+      isBuiltOnDecorations(heard, companion, {
+        hypotheses,
+        chords: () => hypotheses.liveOfKind("Chord"),
+      })
+    )
+      return { reason, standing: decoratingStanding(start) };
     if (
       leader === undefined ||
       !isStanding(leader, shortfall, ranking.margin)

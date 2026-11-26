@@ -288,6 +288,11 @@ type Opening = Readonly<{
   restsOn: readonly string[];
 }>;
 
+/** The id of the hypothesis that the note given has the role given. */
+export function embellishmentIdOf(noteId: number, role: Role): string {
+  return `melody:${noteId}:${role}`;
+}
+
 function opened(
   heard: Heard,
   note: ObservedNote,
@@ -295,7 +300,7 @@ function opened(
 ): EmbellishmentHypothesis {
   return {
     kind: "Embellishment",
-    id: `melody:${note.id}:${role}`,
+    id: embellishmentIdOf(note.id, role),
     layer: "Melody",
     label: LABELS[role],
     claim: claimOf(heard, note, before, role),
