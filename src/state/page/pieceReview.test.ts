@@ -9,6 +9,7 @@ import type { StepMistakes } from "#state/progress/mistakes.ts";
 function review(mistakes: readonly StepMistakes[]): Review {
   return {
     hands: "Both",
+    tempoPercent: 100,
     steps: range(0, 23).map((index) =>
       step(index, index * 0.25, [note("RightHand", 60 + index)]),
     ),
@@ -144,6 +145,7 @@ describe("PieceReview.wrongHeads", () => {
     expect(
       PieceReview.wrongHeads({
         hands: "Both",
+        tempoPercent: 100,
         steps: [step(0, 0, [note("LeftHand", 48), note("RightHand", 72)])],
         mistakes: [wrongKeysAt(0, [71])],
       }),
@@ -165,7 +167,12 @@ function repeatedReview(mistakes: readonly StepMistakes[]): Review {
     index: each.index + 4,
     performedAt: each.performedAt + 1,
   }));
-  return { hands: "Both", steps: [...measure, ...again], mistakes };
+  return {
+    hands: "Both",
+    tempoPercent: 100,
+    steps: [...measure, ...again],
+    mistakes,
+  };
 }
 
 describe("PieceReview.wrongHeads in a repeated measure", () => {
@@ -198,6 +205,7 @@ describe("PieceReview.wrongHeads for a hand without a note at the step", () => {
     expect(
       PieceReview.wrongHeads({
         hands: "Both",
+        tempoPercent: 100,
         steps: heldChord,
         mistakes: [wrongKeysAt(2, [51])],
       }),
@@ -220,6 +228,7 @@ describe("PieceReview.wrongHeads for a hand without a note at the step", () => {
     expect(
       PieceReview.wrongHeads({
         hands: "Both",
+        tempoPercent: 100,
         steps: otherClef,
         mistakes: [wrongKeysAt(2, [51])],
       }),
@@ -248,6 +257,7 @@ describe("PieceReview.wrongHeads under an octave sign", () => {
     expect(
       PieceReview.wrongHeads({
         hands: "Both",
+        tempoPercent: 100,
         steps: shifted,
         mistakes: [wrongKeysAt(2, [51])],
       }),

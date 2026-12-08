@@ -163,7 +163,7 @@ describe("PiecePlay", () => {
   describe("reviewSoFar", () => {
     const reviewed = (events: (run: Run) => Run) => {
       const run = runAfter(events);
-      return run && PiecePlay.reviewSoFar(run);
+      return run && PiecePlay.reviewSoFar(run, 100);
     };
 
     it("covers the steps the cursor has reached", () => {

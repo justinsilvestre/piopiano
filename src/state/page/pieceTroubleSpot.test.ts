@@ -56,6 +56,7 @@ function wrongIn(
 function review(played: number, mistakes: readonly StepMistakes[]): Review {
   return {
     hands: "Both",
+    tempoPercent: 100,
     steps: measures(played),
     mistakes,
   };
@@ -89,7 +90,12 @@ describe("PieceTroubleSpot.offer", () => {
     const steps = withEndings();
     expect(
       PieceTroubleSpot.offer(
-        { hands: "Both", steps, mistakes: [{ ...wrongIn(1), step: 28 }] },
+        {
+          hands: "Both",
+          tempoPercent: 100,
+          steps,
+          mistakes: [{ ...wrongIn(1), step: 28 }],
+        },
         steps,
       )?.range,
     ).toEqual({ first: 5, last: 5 });
@@ -119,6 +125,7 @@ describe("PieceTroubleSpot.offer", () => {
       PieceTroubleSpot.offer(
         {
           hands: "Both",
+          tempoPercent: 100,
           steps: Step.inSectionOnce(3, 5, steps),
           mistakes: [{ ...wrongIn(1), step: 20 }],
         },
@@ -135,7 +142,12 @@ describe("PieceTroubleSpot.offer", () => {
     ];
     expect(
       PieceTroubleSpot.offer(
-        { hands: "Both", steps: twice, mistakes: [wrongIn(2)] },
+        {
+          hands: "Both",
+          tempoPercent: 100,
+          steps: twice,
+          mistakes: [wrongIn(2)],
+        },
         twice,
       ),
     ).toBeUndefined();
@@ -163,7 +175,12 @@ describe("PieceTroubleSpot.offer", () => {
     const steps = measuresIn("RightHand", 12);
     expect(
       PieceTroubleSpot.offer(
-        { hands: "Both", steps, mistakes: [wrongIn(5), wrongIn(6)] },
+        {
+          hands: "Both",
+          tempoPercent: 100,
+          steps,
+          mistakes: [wrongIn(5), wrongIn(6)],
+        },
         steps,
       )?.hands,
     ).toBe("Both");

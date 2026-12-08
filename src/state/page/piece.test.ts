@@ -840,6 +840,7 @@ function stumbledInPartB(): Model {
 
 const emptyReview: PieceReview.Review = {
   hands: "Both",
+  tempoPercent: 100,
   steps: [],
   mistakes: [],
 };
@@ -1024,6 +1025,22 @@ describe("Piece.update practicing a trouble spot", () => {
       expect(
         modelAfter12(
           [
+            actions.pieceTempoChanged(50),
+            actions.pieceTroubleSpotChosen(),
+            actions.pieceBackToSectionPressed(),
+          ],
+          stumbledInPartB(),
+        ).tempoPercent,
+      ).toBe(80);
+    });
+  });
+
+  describe("when they go back to the section after changing the tempo once the summary was closed", () => {
+    it("restores the tempo of the run that found the trouble spot", () => {
+      expect(
+        modelAfter12(
+          [
+            actions.pieceSummaryDismissed(),
             actions.pieceTempoChanged(50),
             actions.pieceTroubleSpotChosen(),
             actions.pieceBackToSectionPressed(),

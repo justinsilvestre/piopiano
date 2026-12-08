@@ -74,6 +74,7 @@ function afterPartA(): Model {
     selectedSectionId: "A",
     review: {
       hands: "Both",
+      tempoPercent: 100,
       steps: steps.slice(0, 24),
       mistakes: [
         { step: 12, wrong: [73, 74], missed: [] },
@@ -96,7 +97,12 @@ function practicing(sectionId: string | undefined): Model {
       mode: "Perform",
       hands: "Both",
       tempoPercent: 100,
-      review: found.review ?? { hands: "Both", steps: [], mistakes: [] },
+      review: found.review ?? {
+        hands: "Both",
+        tempoPercent: 100,
+        steps: [],
+        mistakes: [],
+      },
     },
   };
 }
@@ -296,7 +302,7 @@ describe("PieceSummary.performBreakdown", () => {
     expect(
       PieceSummary.performBreakdown(
         performed(100),
-        { hands: "RightOnly", steps: twoSteps, mistakes },
+        { hands: "RightOnly", tempoPercent: 100, steps: twoSteps, mistakes },
         summary,
         1000,
       ),

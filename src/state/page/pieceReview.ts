@@ -19,6 +19,8 @@ import * as Format from "#state/ui/format.ts";
 /** The mistakes of one run, with the hands it was played with and the steps it went over. */
 export type Review = Readonly<{
   hands: Hands;
+  /** The tempo the run was played at, as a percentage of the score's tempo. */
+  tempoPercent: number;
   steps: readonly Step[];
   mistakes: readonly Mistakes.StepMistakes[];
 }>;

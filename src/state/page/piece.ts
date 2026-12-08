@@ -1194,16 +1194,6 @@ export function troubleSpotOffer(
     : PieceTroubleSpot.offer(review, score.steps);
 }
 
-/** The tempo of the run whose mistakes are under review while its summary is shown, which the tempo control may since have changed, and otherwise the current tempo. */
-function foundAtTempo(model: Model): number {
-  const { activity, lastRun } = model;
-  const summaryShown =
-    activity.kind === "LearnSummary" || activity.kind === "PerformSummary";
-  return summaryShown && lastRun !== undefined
-    ? lastRun.attempt.tempoPercent
-    : model.tempoPercent;
-}
-
 /** Makes a trouble spot found in a deleted section lead back to the whole piece. */
 function withoutTroubleSpotSection(sectionId: string, model: Model): Model {
   return model.troubleSpot?.sectionId === sectionId
@@ -1239,7 +1229,7 @@ function practiceTroubleSpot(session: Session.Session, model: Model): Next {
     sectionId: model.selectedSectionId,
     mode: model.mode,
     hands: model.hands,
-    tempoPercent: foundAtTempo(model),
+    tempoPercent: review.tempoPercent,
     review,
   } satisfies TroubleSpotPractice;
   return pageUpdated(
@@ -1870,6 +1860,7 @@ function runReview(
 ): Review {
   return {
     hands: summary.hands,
+    tempoPercent: model.tempoPercent,
     steps: activeSteps(session, model).filter(
       (step) => step.index >= model.runStart,
     ),
@@ -1895,6 +1886,7 @@ function showMistakes(
       ? undefined
       : {
           hands: attempt.hands,
+          tempoPercent: attempt.tempoPercent,
           steps: activeSteps(session, selected),
           mistakes: attempt.mistakes,
         };
@@ -1936,6 +1928,7 @@ function reviewSoFar(model: Model): Review | undefined {
       const reached = Engine.currentStep(engine)?.index ?? model.cursor;
       return {
         hands: engine.hands,
+        tempoPercent: model.tempoPercent,
         steps: engine.steps.filter(
           (step) => step.index >= model.runStart && step.index <= reached,
         ),
@@ -1943,7 +1936,7 @@ function reviewSoFar(model: Model): Review | undefined {
       };
     }
     case "Performing":
-      return PiecePlay.reviewSoFar(activity);
+      return PiecePlay.reviewSoFar(activity, model.tempoPercent);
     default:
       return undefined;
   }

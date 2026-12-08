@@ -144,9 +144,10 @@ export function finish(run: Run): Engine.Summary {
  * The mistakes of a run stopped early, over the steps the cursor has reached.
  * Notes of the step the cursor is at, whose time has not passed, are not counted as missed.
  */
-export function reviewSoFar(run: Run): Review {
+export function reviewSoFar(run: Run, tempoPercent: number): Review {
   const hands = run.engine.config.hands;
-  if (run.position === undefined) return { hands, steps: [], mistakes: [] };
+  if (run.position === undefined)
+    return { hands, tempoPercent, steps: [], mistakes: [] };
   const steps = run.steps.slice(0, run.position + 1);
   const reached = new Set(steps.map((step) => step.index));
   const current = steps.at(-1)?.index;
@@ -161,7 +162,7 @@ export function reviewSoFar(run: Run): Review {
       (stepMistakes) =>
         stepMistakes.wrong.length > 0 || stepMistakes.missed.length > 0,
     );
-  return { hands, steps, mistakes };
+  return { hands, tempoPercent, steps, mistakes };
 }
 
 /** The run with every step's window closed, so that the notes of the steps reached last that were never struck show as missed. */
