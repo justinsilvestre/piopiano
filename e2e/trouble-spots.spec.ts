@@ -56,7 +56,7 @@ test("a Learn run with wrong notes names their measures and outlines them on the
     page.getByRole("button", { name: "Measure 1, 1 mistake" }),
   ).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(2);
-  await expect(page.locator(".note-marked")).not.toHaveCount(0);
+  await expect(page.locator(".score-sheet-ghost.is-wrong")).not.toHaveCount(0);
 
   await startMode(page, "Learn");
   await expect(outlinedMeasures(page)).toHaveCount(0);
