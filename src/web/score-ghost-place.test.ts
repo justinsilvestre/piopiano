@@ -35,13 +35,13 @@ function ghost(letterSteps: number, accidentalWidth = 0) {
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** The surroundings of a step whose only head is `head`, with other things drawn around it, in a column reaching from `left` to 300 pixels. */
-function around(obstacles: Box[] = [], left = 0) {
+/** The surroundings of a step whose only head is `head`, with other things drawn around it, in a share of the score reaching from `left` to 300 pixels. */
+function around(obstacles: Box[] = [], left = 0, right = 300) {
   return {
     heads: [head],
     obstacles,
     ghosts: [],
-    column: { left, right: 300 },
+    share: { left, right },
     measure: { left: 0, right: 300 },
   };
 }
@@ -52,7 +52,7 @@ function atBarline(left: number) {
     heads: [head],
     obstacles: [],
     ghosts: [],
-    column: { left, right: 300 },
+    share: { left, right: 300 },
     measure: { left, right: 300 },
   };
 }
@@ -112,27 +112,89 @@ describe("ghostPlaces", () => {
     expect(left).toBeGreaterThanOrEqual(112);
   });
 
-  it("reaches past the column before the step's heads rather than cover the next step's note", () => {
-    const next = { left: 114, top: 42, width: 12, height: 10 };
-    const [center = 0] = centersOf([ghost(1)], {
-      heads: [head],
-      obstacles: [next],
-      ghosts: [],
-      column: { left: 92, right: 114 },
-      measure: { left: 0, right: 300 },
+  describe("when the step's share has no room beside its heads", () => {
+    it("draws a ghost over the step's head at its own pitch", () => {
+      expect(centersOf([ghost(1)], around([], 95, 118))).toEqual([106]);
     });
-    expect(center).toBeLessThan(100);
+
+    it("says that it draws a ghost over the step's head", () => {
+      const [place] = ghostPlaces([ghost(1)], around([], 95, 118), halfSpace);
+      expect(place?.isOverNote).toBe(true);
+    });
+
+    it("draws a ghost over the step's head at full size", () => {
+      const [place] = ghostPlaces([ghost(1)], around([], 95, 118), halfSpace);
+      expect(place?.size).toBe(1);
+    });
+
+    it("draws a ghost over the step's head rather than reach towards the next step's note", () => {
+      const next = { left: 124, top: 42, width: 12, height: 10 };
+      expect(centersOf([ghost(1)], around([next], 92, 118))).toEqual([106]);
+    });
+
+    it("puts the accidental of a ghost over the step's head just before it, within the share", () => {
+      expect(accidentalLeftsOf([ghost(1, 8)], around([], 85, 118))).toEqual([
+        100 - 1.5 - 8,
+      ]);
+    });
+
+    it("moves the accidental of a ghost over the step's head back past the step's own accidental", () => {
+      const own = { left: 88, top: 42, width: 8, height: 16 };
+      const [left = 0] = accidentalLeftsOf(
+        [ghost(1, 8)],
+        around([own], 70, 118),
+      );
+      expect(left + 8).toBeLessThanOrEqual(88);
+    });
+
+    it("leaves out the accidental of a ghost over the step's head where the share has no room for it", () => {
+      const [place] = ghostPlaces(
+        [ghost(1, 8)],
+        around([], 98, 118),
+        halfSpace,
+      );
+      expect(place?.showsAccidental).toBe(false);
+    });
+
+    it("draws the accidental of a ghost over the step's head smaller where only a smaller one fits in the share", () => {
+      const [place] = ghostPlaces(
+        [ghost(1, 8)],
+        around([], 95, 118),
+        halfSpace,
+      );
+      expect(place?.accidentalWidth).toBeLessThan(8);
+    });
+
+    it("sets ghosts a second apart over the step's head side by side", () => {
+      const [first = 0, second = 0] = centersOf(
+        [ghost(1, 8), ghost(2, 8)],
+        around([], 95, 125),
+      );
+      expect(second - first).toBe(12);
+    });
+
+    it("moves ghosts a second apart over the step's head as little as keeps them within a narrow share", () => {
+      const [first = 0, second = 0] = centersOf(
+        [ghost(1), ghost(2)],
+        around([], 95, 120),
+      );
+      expect([first, second]).toEqual([102, 114]);
+    });
   });
 
-  it("stays before the step's heads rather than cross the barline after them", () => {
-    const [center = 0] = centersOf([ghost(1, 8)], {
-      heads: [head],
-      obstacles: [],
-      ghosts: [],
-      column: { left: 92, right: 114 },
-      measure: { left: 0, right: 114 },
-    });
-    expect(center).toBeLessThan(100);
+  it("draws a ghost over the step's head rather than beside it at the very edge of its share", () => {
+    expect(centersOf([ghost(1)], around([], 86, 118))).toEqual([106]);
+  });
+
+  it("never draws a ghost past the step's share", () => {
+    const places = ghostPlaces([ghost(1, 8)], around([], 92, 118), halfSpace);
+    const lefts = places.map(({ center }) => center - 6);
+    expect(Math.min(...lefts)).toBeGreaterThanOrEqual(92 - 1.25);
+  });
+
+  it("shows the accidental of a ghost beside the step's heads", () => {
+    const [place] = ghostPlaces([ghost(0, 8)], around(), halfSpace);
+    expect(place?.showsAccidental).toBe(true);
   });
 
   it("draws a ghost smaller where only a smaller one clears the note before it", () => {

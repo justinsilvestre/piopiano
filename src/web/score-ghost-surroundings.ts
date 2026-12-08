@@ -1,6 +1,8 @@
 import type { GraphicalMeasure, GraphicalNote } from "opensheetmusicdisplay";
 import { safely } from "#web/safely.ts";
 import type { DrawnNote } from "#web/score-drawn-note.ts";
+import { beamBoxes } from "#web/score-ghost-share.ts";
+import type { Extent } from "#web/score-scroll.ts";
 
 /** A box in pixels from the top left of the score sheet. */
 export type Box = { left: number; top: number; width: number; height: number };
@@ -25,12 +27,12 @@ export function boxOf(element: Element, origin: DOMRect): Box {
   };
 }
 
-/** The drawn groups of the chords the given notes belong to, each once. */
+/** The drawn groups of the chords the given notes belong to, each once, with the accidentals and other signs drawn beside them. */
 export function chordGroups(notes: readonly GraphicalNote[]): Element[] {
   const groups = new Set<Element>();
   for (const note of notes as DrawnNote[]) {
     const group = safely(() => note.getVFNoteSVG?.());
-    if (group?.isConnected) groups.add(group);
+    if (group?.isConnected) groups.add(group.closest(".vf-stavenote") ?? group);
   }
   return [...groups];
 }
@@ -68,31 +70,96 @@ export function obstaclesNear(
     .map((box) => ({ ...box, width: Math.max(box.width, STEM_WIDTH) }));
 }
 
+/** The drawn parts of a note's chord that mark out where its step stands: heads and accidentals. */
+const STEP_PART_SELECTOR = ".vf-notehead, .vf-modifiers > *";
+
+/** The heads and accidentals of the given notes' chords, in pixels from the top left of `origin`. */
+export function stepPartBoxes(
+  notes: readonly GraphicalNote[],
+  origin: DOMRect,
+): Box[] {
+  return chordGroups(notes)
+    .flatMap((group) => [...group.querySelectorAll(STEP_PART_SELECTOR)])
+    .map((element) => boxOf(element, origin))
+    .filter((box) => box.width > 0);
+}
+
 /**
- * The room a step's ghosts have sideways, in pixels from the left of the score sheet:
- * between the heads of the steps drawn just before and after it in its line of music, given as `line`, and within its measure.
+ * The heads and accidentals of the steps drawn just before and after a step in its `line` of music, in pixels from the top left of `origin`,
+ * given those of the step itself as `own`.
  */
-export function columnOf(
-  heads: readonly Box[],
-  neighborHeads: readonly Box[],
-  measure: Readonly<{ left: number; right: number }>,
-  line: Readonly<{ top: number; bottom: number }>,
-): { left: number; right: number } {
-  const headsLeft = Math.min(...heads.map((head) => head.left));
-  const headsRight = Math.max(...heads.map((head) => head.left + head.width));
-  const onLine = neighborHeads.filter(
-    (head) => head.top >= line.top && head.top <= line.bottom,
-  );
-  const lefts = onLine
-    .filter((head) => head.left + head.width <= headsLeft)
-    .map((head) => head.left + head.width);
-  const rights = onLine
-    .filter((head) => head.left >= headsRight)
-    .map((head) => head.left);
+export function neighborPartBoxes(
+  index: number,
+  notesByIndex: ReadonlyMap<number, readonly GraphicalNote[]>,
+  own: readonly Box[],
+  drawing: Readonly<{ origin: DOMRect; line: Extent }>,
+): { before: Box[]; after: Box[] } {
+  const middle = (box: Box) => box.left + box.width / 2;
+  const ownMiddle =
+    own.reduce((sum, box) => sum + middle(box), 0) / Math.max(1, own.length);
+  const near: Box[] = [];
+  for (
+    let step = index - NEIGHBOR_STEPS;
+    step <= index + NEIGHBOR_STEPS;
+    step++
+  )
+    if (step !== index)
+      near.push(
+        ...stepPartBoxes(notesByIndex.get(step) ?? [], drawing.origin).filter(
+          (box) =>
+            box.top >= drawing.line.top &&
+            box.top + box.height <= drawing.line.bottom,
+        ),
+      );
   return {
-    left: Math.max(measure.left, ...lefts),
-    right: Math.min(measure.right, ...rights),
+    before: near.filter((box) => middle(box) < ownMiddle),
+    after: near.filter((box) => middle(box) > ownMiddle),
   };
+}
+
+/**
+ * The beams drawn in `root` across `span` within `line`, in pixels from the top left of `origin`,
+ * each cut into slices `sliceWidth` pixels wide so that the space above and below a slanted beam stays free.
+ */
+export function beamBoxesNear(
+  root: ParentNode,
+  span: Readonly<{ left: number; right: number }>,
+  drawing: Readonly<{ origin: DOMRect; line: Extent; sliceWidth: number }>,
+): Box[] {
+  return [...root.querySelectorAll<SVGPathElement>(".vf-beam path")]
+    .filter((path) => {
+      const box = boxOf(path, drawing.origin);
+      return (
+        box.left < span.right &&
+        box.left + box.width > span.left &&
+        box.top >= drawing.line.top &&
+        box.top <= drawing.line.bottom
+      );
+    })
+    .flatMap((path) =>
+      beamBoxes(pathCorners(path, drawing.origin), drawing.sliceWidth),
+    )
+    .filter((box) => box.left < span.right && box.left + box.width > span.left);
+}
+
+/** The corners of a path drawn as a polygon, in pixels from the top left of `origin`. */
+function pathCorners(
+  path: SVGPathElement,
+  origin: DOMRect,
+): { x: number; y: number }[] {
+  const matrix = path.getScreenCTM();
+  const numbers = (path.getAttribute("d") ?? "")
+    .match(/-?\d*\.?\d+(?:e-?\d+)?/g)
+    ?.map(Number);
+  if (!matrix || !numbers) return [];
+  const corners: { x: number; y: number }[] = [];
+  for (let at = 0; at + 1 < numbers.length; at += 2) {
+    const point = new DOMPoint(numbers[at], numbers[at + 1]).matrixTransform(
+      matrix,
+    );
+    corners.push({ x: point.x - origin.left, y: point.y - origin.top });
+  }
+  return corners;
 }
 
 /** The drawn signs that may open a measure: clefs, key signatures, and time signatures. */

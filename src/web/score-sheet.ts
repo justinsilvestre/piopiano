@@ -16,14 +16,17 @@ import {
   ghostPlaces,
   ledgerLineOffsets,
 } from "#web/score-ghost-place.ts";
+import { stepShare } from "#web/score-ghost-share.ts";
 import { GHOST_GAP } from "#web/score-ghost-stack.ts";
 import {
   type Box,
+  beamBoxesNear,
   boxOf,
-  columnOf,
   graphicalMeasureOf,
   measurePlaceOf,
+  neighborPartBoxes,
   obstaclesNear,
+  stepPartBoxes,
 } from "#web/score-ghost-surroundings.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
@@ -841,7 +844,14 @@ export class ScoreSheet extends HTMLElement {
         this.drawGhost(
           ghost,
           { box, measure },
-          { center, size: 1, accidentalLeft: undefined },
+          {
+            center,
+            size: 1,
+            isOverNote: false,
+            showsAccidental: true,
+            accidentalLeft: undefined,
+            accidentalWidth: undefined,
+          },
           { scale, line, drawn, reach },
         );
     }
@@ -863,20 +873,26 @@ export class ScoreSheet extends HTMLElement {
       const measure = onStaff[0]?.measure;
       if (!measure || headBoxes.length === 0) continue;
       const halfSpace = scale / 2;
+      const measureSpan = { left: measure.signsEnd, right: measure.right };
+      const own = [...headBoxes, ...stepPartBoxes(notes, origin)];
+      const share = stepShare(
+        own,
+        neighborPartBoxes(index, this.notesByIndex, own, { origin, line }),
+        measureSpan,
+      );
       const surroundings = {
         heads: headBoxes,
-        obstacles: obstaclesNear(index, this.notesByIndex, origin),
+        obstacles: [
+          ...obstaclesNear(index, this.notesByIndex, origin),
+          ...beamBoxesNear(this.container, share, {
+            origin,
+            line,
+            sliceWidth: halfSpace,
+          }),
+        ],
         ghosts: drawn,
-        column: columnOf(
-          headBoxes,
-          this.neighborHeads(index, origin),
-          { left: measure.signsEnd, right: measure.right },
-          {
-            top: staffTop - 6 * halfSpace,
-            bottom: staffTop + 14 * halfSpace,
-          },
-        ),
-        measure: { left: measure.signsEnd, right: measure.right },
+        share,
+        measure: measureSpan,
       };
       const places = ghostPlaces(onStaff, surroundings, halfSpace);
       onStaff.forEach((each, position) => {
@@ -899,24 +915,26 @@ export class ScoreSheet extends HTMLElement {
   private drawGhost(
     ghost: Ghost,
     { box, measure }: { box: Box; measure: ReturnType<typeof measurePlaceOf> },
-    { center, size, accidentalLeft }: GhostPlace,
+    place: GhostPlace,
     { scale, line, drawn, reach }: GhostsDrawn,
   ) {
     const halfSpace = scale / 2;
+    const { center, size, accidentalLeft } = place;
     const moved = {
       left: center - (box.width * size) / 2,
       top: box.top + (box.height * (1 - size)) / 2,
       width: box.width * size,
       height: box.height * size,
     };
-    const place = Math.round(
+    const staffPlace = Math.round(
       (moved.top + moved.height / 2 - measure.staffTop) / halfSpace,
     );
-    const accidentalWidth = box.height * size * ACCIDENTAL_SHARE;
+    const accidentalWidth =
+      place.accidentalWidth ?? box.height * size * ACCIDENTAL_SHARE;
     const elements = ghostElements(
       moved,
       ghost.tone === "Wrong",
-      ghost.accidental === undefined
+      ghost.accidental === undefined || !place.showsAccidental
         ? undefined
         : {
             sign: ghost.accidental,
@@ -926,7 +944,7 @@ export class ScoreSheet extends HTMLElement {
             width: accidentalWidth,
           },
       {
-        middles: ledgerLineOffsets(place).map(
+        middles: ledgerLineOffsets(staffPlace).map(
           (offset) => measure.staffTop + offset * halfSpace,
         ),
         thickness: Math.max(1, halfSpace * 0.25),
@@ -987,16 +1005,6 @@ export class ScoreSheet extends HTMLElement {
       head: { ...head, top: place.staffTop - head.height / 2 },
       measure: place,
     };
-  }
-
-  /** The note heads of the steps near a step, in pixels from the top left of `origin`. */
-  private neighborHeads(index: number, origin: DOMRect): Box[] {
-    const boxes: Box[] = [];
-    for (let step = index - 4; step <= index + 4; step++)
-      if (step !== index)
-        for (const [, head] of this.headsAt(step))
-          if (head.isConnected) boxes.push(boxOf(head, origin));
-    return boxes;
   }
 
   /** The vertical extent of the line of music the given heads are in, in pixels from the top of the element. */

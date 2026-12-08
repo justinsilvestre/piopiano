@@ -140,7 +140,7 @@ export function stackFootprints(
  * Stacks the accidentals of the ghosts at `indexes` in columns ending at `right`, the highest first, each in the column nearest its head where it touches none already there.
  * Adds each accidental's box to `boxes`, and gives the width the columns take up.
  */
-function stackAccidentals(
+export function stackAccidentals(
   ghosts: readonly PlacedGhost[],
   indexes: readonly number[],
   right: number,

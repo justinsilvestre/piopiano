@@ -1,5 +1,8 @@
 import type { Box } from "#web/score-ghost-surroundings.ts";
 
+/** The font size of a ghost's accidental, as a multiple of its width. */
+const FONT_PER_WIDTH = 1.9 / 0.8;
+
 /** An accidental drawn before a ghost: its sign, and where it begins and how wide it is, in pixels. */
 type GhostAccidental = Readonly<{ sign: string; left: number; width: number }>;
 
@@ -33,7 +36,7 @@ function accidentalElement(box: Box, accidental: GhostAccidental): HTMLElement {
   });
   element.className = "score-sheet-ghost-accidental";
   element.textContent = accidental.sign;
-  element.style.fontSize = `${box.height * 1.9}px`;
+  element.style.fontSize = `${accidental.width * FONT_PER_WIDTH}px`;
   return element;
 }
 
