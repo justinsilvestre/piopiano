@@ -9,7 +9,7 @@ A user,
 - when they open the desktop app with a MIDI keyboard connected,
   - [ ] sees the keyboard listed as connected, without being asked for any permission.
 - when they open the desktop app with no MIDI keyboard connected,
-  - [ ] sees that no instrument is connected, in words that do not mention a browser.
+  - [x] sees that no instrument is connected, in words that do not mention a browser.
 - when they have more than one MIDI input,
   - [x] can choose which one the app listens to.
 - when they tap the instrument status at the top of any screen,

@@ -20,7 +20,7 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 
 ## Setup
 
-Requires [Mise](https://mise.jdx.dev/), which installs the pinned versions of Node and Rust. Rust is needed only for the desktop app, as are the [system packages Tauri lists for your platform](https://tauri.app/start/prerequisites/).
+Requires [Mise](https://mise.jdx.dev/), which installs the pinned versions of Node and Rust. Rust is needed only for the desktop app, as are the [system packages Tauri lists for your platform](https://tauri.app/start/prerequisites/) and, on Linux, the ALSA headers (`libasound2-dev` on Debian and Ubuntu).
 
 ```bash
 mise install && npm install
@@ -123,7 +123,7 @@ The output in `dist/` is a static site.
 npm run build:desktop
 ```
 
-Builds the site and then the desktop app for the platform you are on, and writes its installers to `src-tauri/target/release/bundle/`: a `.dmg` on macOS, `.msi` and `.exe` installers on Windows, and `.deb`, `.rpm`, and AppImage packages on Linux. The desktop app cannot yet receive notes from a MIDI keyboard on macOS and Linux, whose web views offer no Web MIDI. Mobile apps are planned; see the architecture document.
+Builds the site and then the desktop app for the platform you are on, and writes its installers to `src-tauri/target/release/bundle/`: a `.dmg` on macOS, `.msi` and `.exe` installers on Windows, and `.deb`, `.rpm`, and AppImage packages on Linux. The desktop app reaches MIDI through its own Rust code rather than Web MIDI, which has not yet been tried with a real keyboard. Mobile apps are planned; see the architecture document.
 
 ## Releases
 
