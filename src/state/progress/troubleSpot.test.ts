@@ -70,11 +70,22 @@ describe("Progress.troubleSpot", () => {
     ).toEqual({ first: 5, last: 8 });
   });
 
-  it("picks the earliest of measures with as many mistakes", () => {
-    expect(spotIn(12, [wrongIn(9, 3), wrongIn(2, 3)])).toEqual({
-      first: 2,
-      last: 2,
+  it("is the stretch with the most mistakes rather than the measure with the most", () => {
+    expect(spotIn(32, [wrongIn(7, 3), wrongIn(8, 3), wrongIn(29, 5)])).toEqual({
+      first: 7,
+      last: 8,
     });
+  });
+
+  it("picks the earliest of stretches with as many mistakes", () => {
+    expect(
+      spotIn(32, [
+        wrongIn(7, 3),
+        wrongIn(8, 3),
+        wrongIn(29, 6),
+        wrongIn(20, 1),
+      ]),
+    ).toEqual({ first: 7, last: 8 });
   });
 
   it("is offered when mistakes gather in it with a stray one elsewhere", () => {
@@ -84,7 +95,14 @@ describe("Progress.troubleSpot", () => {
     });
   });
 
-  it("is undefined when it holds less than half the run's mistakes", () => {
+  it("is offered when it holds a third of the run's mistakes", () => {
+    expect(spotIn(16, [wrongIn(2, 2), wrongIn(6, 2), wrongIn(10, 2)])).toEqual({
+      first: 2,
+      last: 2,
+    });
+  });
+
+  it("is undefined when it holds less than a third of the run's mistakes", () => {
     expect(
       spotIn(16, [
         wrongIn(2, 2),
@@ -106,22 +124,5 @@ describe("Progress.troubleSpot", () => {
 
   it("is undefined when no measure has two mistakes", () => {
     expect(spotIn(12, [wrongIn(2, 1), wrongIn(5, 1)])).toBeUndefined();
-  });
-
-  it("is undefined when it and the measure before it cover more than half the run", () => {
-    expect(spotIn(4, [wrongIn(2, 2), wrongIn(3, 2)])).toBeUndefined();
-  });
-
-  it("is offered when it and the measure before it cover half the run", () => {
-    expect(spotIn(4, [wrongIn(3, 2)])).toEqual({ first: 3, last: 3 });
-  });
-
-  it("counts a measure played twice once among the measures the run played", () => {
-    const once = measures(3);
-    const twice = [
-      ...once,
-      ...once.map((given) => ({ ...given, index: given.index + 12 })),
-    ];
-    expect(troubleSpot("Both", twice, [wrongIn(2, 2)])).toBeUndefined();
   });
 });

@@ -25,6 +25,7 @@ export type Practice<Mode> = Readonly<{
  * The trouble spot of a run to practice, or `undefined` when there is none.
  * It is offered together with the measure played just before it, when that is the measure printed before it,
  * and with the one hand that made every mistake in it, if there is one.
+ * It is offered only when the measures to practice are at most half the distinct measures the run played.
  */
 export function offer(
   review: Review,
@@ -32,11 +33,15 @@ export function offer(
 ): Offer | undefined {
   const spot = troubleSpot(review.hands, review.steps, review.mistakes);
   if (spot === undefined) return undefined;
-  const hand = handAtFault(review.hands, review.steps, spot, review.mistakes);
-  return {
-    range: { first: leadIn(spot, pieceSteps) ?? spot.first, last: spot.last },
-    hands: hand === undefined ? review.hands : handOnly(hand),
+  const range = {
+    first: leadIn(spot, pieceSteps) ?? spot.first,
+    last: spot.last,
   };
+  const playedCount = new Set(review.steps.map((step) => step.measureNumber))
+    .size;
+  if (range.last - range.first + 1 > playedCount / 2) return undefined;
+  const hand = handAtFault(review.hands, review.steps, spot, review.mistakes);
+  return { range, hands: hand === undefined ? review.hands : handOnly(hand) };
 }
 
 /**

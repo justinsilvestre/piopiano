@@ -17,12 +17,14 @@ const troubledMistakes = 2;
 /** The most measures a trouble spot covers. */
 const longestSpot = 4;
 
+/** The smallest share of a run's mistakes that a trouble spot holds. */
+const smallestShare = 1 / 3;
+
 /**
- * The trouble spot of a run with the given hands over the given steps, or `undefined` when there is none to offer.
- * It is the troubled measure with the most mistakes, the earliest of those with as many,
- * joined with the troubled measures beside it in printed numbering, growing first towards the one with more mistakes.
- * It is offered only when it holds at least half the run's mistakes,
- * and covers, with the measure before it, at most half the distinct measures the run played.
+ * The trouble spot of a run with the given hands over the given steps, or `undefined` when there is none.
+ * It is the stretch of up to four troubled measures, side by side in printed numbering, that holds the most mistakes,
+ * the earliest of those with as many.
+ * There is one only when it holds at least a third of the run's mistakes.
  */
 export function troubleSpot(
   hands: Hands,
@@ -30,23 +32,32 @@ export function troubleSpot(
   mistakes: readonly Mistakes.StepMistakes[],
 ): MeasureRange | undefined {
   const counts = Mistakes.measureMistakeCounts(hands, steps, mistakes);
-  const troubled = new Map(
-    [...counts].filter(([, count]) => count >= troubledMistakes),
-  );
-  const worst = sortBy(
-    ([measureNumber, count]) => [-count, measureNumber],
-    [...troubled],
+  const troubled = [...counts]
+    .filter(([, count]) => count >= troubledMistakes)
+    .map(([measureNumber]) => measureNumber);
+  const spot = sortBy(
+    (stretch) => [-countWithin(stretch, counts), stretch.first],
+    stretches(new Set(troubled)),
   )[0];
-  if (worst === undefined) return undefined;
-  const spot = grown(troubled, { first: worst[0], last: worst[0] });
-  const playedCount = new Set(steps.map((step) => step.measureNumber)).size;
-  return spot.last - spot.first + 2 <= playedCount / 2 &&
-    2 * countWithin(spot, counts) >= countWithin(everyMeasure, counts)
+  return spot !== undefined &&
+    countWithin(spot, counts) >= smallestShare * sum([...counts.values()])
     ? spot
     : undefined;
 }
 
-const everyMeasure = { first: -1 / 0, last: 1 / 0 } satisfies MeasureRange;
+/** Every stretch of up to the longest spot's length of the given measures that lie side by side. */
+function stretches(measureNumbers: ReadonlySet<number>): MeasureRange[] {
+  return [...measureNumbers].flatMap((first) => {
+    const found: MeasureRange[] = [];
+    for (
+      let last = first;
+      measureNumbers.has(last) && last - first < longestSpot;
+      last++
+    )
+      found.push({ first, last });
+    return found;
+  });
+}
 
 /** The number of mistakes in the given measures. */
 function countWithin(
@@ -58,18 +69,4 @@ function countWithin(
       .filter(([number]) => number >= measures.first && number <= measures.last)
       .map(([, count]) => count),
   );
-}
-
-/** Joins troubled measures to either end of a spot, one at a time, until none is beside it or it is as long as a spot may be. */
-function grown(
-  troubled: ReadonlyMap<number, number>,
-  spot: MeasureRange,
-): MeasureRange {
-  if (spot.last - spot.first + 1 >= longestSpot) return spot;
-  const before = troubled.get(spot.first - 1);
-  const after = troubled.get(spot.last + 1);
-  if (before === undefined && after === undefined) return spot;
-  return after === undefined || (before !== undefined && before >= after)
-    ? grown(troubled, { ...spot, first: spot.first - 1 })
-    : grown(troubled, { ...spot, last: spot.last + 1 });
 }

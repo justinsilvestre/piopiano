@@ -31,6 +31,18 @@ function withEndings() {
   return order.map((each, index) => ({ ...each, index }));
 }
 
+/**
+ * The steps of six measures with a repeat of measures 3 and 4 and two endings, measure 4 the first and measure 5 the second,
+ * in the order they are played: 1, 2, 3, 4, 3, 5, 6.
+ */
+function withShortEndings() {
+  const written = measures(6);
+  const order = [1, 2, 3, 4, 3, 5, 6].flatMap((number) =>
+    written.filter((each) => each.measureNumber === number),
+  );
+  return order.map((each, index) => ({ ...each, index }));
+}
+
 /** Two wrong keys near the given hand's note on the first step of a measure. */
 function wrongIn(
   measureNumber: number,
@@ -81,6 +93,52 @@ describe("PieceTroubleSpot.offer", () => {
         steps,
       )?.range,
     ).toEqual({ first: 5, last: 5 });
+  });
+
+  it("is not made when the spot and the measure before it cover more than half the run", () => {
+    expect(
+      PieceTroubleSpot.offer(review(4, [wrongIn(2), wrongIn(3)]), measures(4)),
+    ).toBeUndefined();
+  });
+
+  it("is made when the spot and the measure before it cover half the run", () => {
+    expect(
+      PieceTroubleSpot.offer(review(4, [wrongIn(3)]), measures(4))?.range,
+    ).toEqual({ first: 2, last: 3 });
+  });
+
+  it("is made when a spot without a measure before it covers half the run", () => {
+    expect(
+      PieceTroubleSpot.offer(review(2, [wrongIn(1)]), measures(2))?.range,
+    ).toEqual({ first: 1, last: 1 });
+  });
+
+  it("is made for a second ending that covers half the run on its own", () => {
+    const steps = withShortEndings();
+    expect(
+      PieceTroubleSpot.offer(
+        {
+          hands: "Both",
+          steps: Step.inSectionOnce(3, 5, steps),
+          mistakes: [{ ...wrongIn(1), step: 20 }],
+        },
+        steps,
+      )?.range,
+    ).toEqual({ first: 5, last: 5 });
+  });
+
+  it("counts a measure played twice once among the measures the run played", () => {
+    const once = measures(3);
+    const twice = [
+      ...once,
+      ...once.map((given) => ({ ...given, index: given.index + 12 })),
+    ];
+    expect(
+      PieceTroubleSpot.offer(
+        { hands: "Both", steps: twice, mistakes: [wrongIn(2)] },
+        twice,
+      ),
+    ).toBeUndefined();
   });
 
   it("chooses the hand that made every mistake in the spot", () => {
