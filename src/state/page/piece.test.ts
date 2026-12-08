@@ -7,6 +7,8 @@ import * as Section from "#state/library/section.ts";
 import * as Midi from "#state/midi.ts";
 import type { Mode, Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
+import * as PieceReview from "#state/page/pieceReview.ts";
+import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { Session } from "#state/session.ts";
 import * as Settings from "#state/settings.ts";
@@ -482,6 +484,129 @@ describe("Piece.update", () => {
             : undefined,
         ),
       ).toEqual([true]);
+    });
+  });
+});
+
+/** A Learn run over the loaded score with a wrong key struck at the first step of each measure. */
+function learnedWithMistakes(model: Model): Model {
+  let current = modelAfter([actions.pieceStartPressed()], {
+    ...model,
+    mode: "Learn",
+  });
+  for (const midi of [50, 60, 61, 62, 63, 50, 64, 65, 66, 67])
+    [current] = Piece.onNoteOn(session, { kind: "Untimed" }, midi, current);
+  return current;
+}
+
+/** The measures with mistakes on the score, as the score sheet is told them. */
+function reviewedMeasures(model: Model): string {
+  return PieceReview.mistakeMeasuresAttribute(model.review);
+}
+
+describe("Piece.update reviewing mistakes", () => {
+  describe("when a Learn run ends with mistakes", () => {
+    it("shows the measures they were made in", () => {
+      expect(reviewedMeasures(learnedWithMistakes(loaded(Piece.init)))).toBe(
+        "1:1,2:1",
+      );
+    });
+  });
+
+  describe("when a Perform run ends with every note missed", () => {
+    it("shows each missed step as a mistake", () => {
+      const [playing] = Piece.update(session, actions.pieceStartPressed(), {
+        ...loaded(Piece.init),
+        mode: "Perform",
+      });
+      expect(reviewedMeasures(Piece.onPlaybackEnded(session, playing)[0])).toBe(
+        "1:4,2:4",
+      );
+    });
+  });
+
+  describe("when the summary is dismissed", () => {
+    it("still shows the mistakes", () => {
+      expect(
+        reviewedMeasures(
+          modelAfter(
+            [actions.pieceSummaryDismissed()],
+            learnedWithMistakes(loaded(Piece.init)),
+          ),
+        ),
+      ).toBe("1:1,2:1");
+    });
+  });
+
+  describe("when another run starts", () => {
+    it("clears the mistakes", () => {
+      expect(
+        modelAfter(
+          [actions.pieceAgainPressed()],
+          learnedWithMistakes(loaded(Piece.init)),
+        ).review,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when another section is selected", () => {
+    it("clears the mistakes", () => {
+      expect(
+        modelAfter(
+          [actions.pieceSectionSelected("section")],
+          learnedWithMistakes(loaded(Piece.init)),
+        ).review,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when a past attempt's mistakes are shown", () => {
+    const attempt: Attempt = {
+      id: "attempt",
+      pieceId: "piece",
+      sectionId: "piece",
+      mode: "LearnMode",
+      hands: "Both",
+      tempoPercent: 100,
+      accuracy: 0.9,
+      timing: undefined,
+      wrongNotes: 1,
+      stepsPlayed: 8,
+      startedAt: 0,
+      durationMs: 1000,
+      mistakes: [{ step: 5, wrong: [50], missed: [] }],
+    };
+
+    it("shows that attempt's mistakes", () => {
+      expect(
+        reviewedMeasures(
+          modelAfter(
+            [actions.pieceShowMistakesPressed(attempt)],
+            loaded(Piece.init),
+          ),
+        ),
+      ).toBe("2:1");
+    });
+
+    it("closes the section menu", () => {
+      expect(
+        modelAfter(
+          [
+            actions.pieceMenuToggled("SectionMenu"),
+            actions.pieceShowMistakesPressed(attempt),
+          ],
+          loaded(Piece.init),
+        ).openMenu,
+      ).toBe("NoMenu");
+    });
+
+    it("selects the attempt's section", () => {
+      expect(
+        modelAfter(
+          [actions.pieceShowMistakesPressed({ ...attempt, sectionId: "A" })],
+          loaded(Piece.init),
+        ).selectedSectionId,
+      ).toBe("A");
     });
   });
 });

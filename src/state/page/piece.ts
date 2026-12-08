@@ -17,6 +17,7 @@ import * as SectionOutline from "#state/library/sectionOutline.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
+import type { Review } from "#state/page/pieceReview.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
 import type * as PlayEngine from "#state/play/engine.ts";
 import * as Timing from "#state/play/timing.ts";
@@ -67,6 +68,7 @@ export type Model = Readonly<{
   wrongMidi: number | undefined;
   cursorBox: CursorBox | undefined;
   lastRun: LastRun | undefined;
+  review: Review | undefined;
 }>;
 
 /**
@@ -276,6 +278,7 @@ export function init(piece: Piece): Model {
     wrongMidi: undefined,
     cursorBox: undefined,
     lastRun: undefined,
+    review: undefined,
   };
 }
 
@@ -817,6 +820,8 @@ function respond(
       );
       return startMode(session, selected);
     }
+    case ActionType.PIECE_SHOW_MISTAKES_PRESSED:
+      return showMistakes(session, action.attempt, model);
     case ActionType.PIECE_SUMMARY_DISMISSED:
       return pageUpdated({
         ...model,
@@ -915,6 +920,7 @@ function startMode(session: Session.Session, model: Model): Next {
     cursor: from,
     runStart: from,
     sectionOffer: undefined,
+    review: undefined,
   };
   switch (model.mode) {
     case "Listen":
@@ -988,6 +994,7 @@ function selectRange(session: Session.Session, model: Model): Next {
     activity: { kind: "Idle" },
     correctMidis: [],
     wrongMidi: undefined,
+    review: undefined,
   };
   return pageUpdated(
     {
@@ -1537,6 +1544,7 @@ function applyEvent(
           correctMidis: [],
           wrongMidi: undefined,
           lastRun: lastRunOf(session, model, build),
+          review: runReview(session, model, summary),
         },
         [
           ...ownSound,
@@ -1629,6 +1637,45 @@ function lastRunOf(
   };
 }
 
+/** The mistakes of the run just finished, over the steps from where it began to the end of the active range. */
+function runReview(
+  session: Session.Session,
+  model: Model,
+  summary: Readonly<{ hands: Hand.Hands; mistakes: Review["mistakes"] }>,
+): Review {
+  return {
+    hands: summary.hands,
+    steps: activeSteps(session, model).filter(
+      (step) => step.index >= model.runStart,
+    ),
+    mistakes: summary.mistakes,
+  };
+}
+
+/** Selects the section of a past attempt and shows its mistakes on the score. */
+function showMistakes(
+  session: Session.Session,
+  attempt: Attempt.Attempt,
+  model: Model,
+): Next {
+  const [selected, effects, requests] = respond(
+    session,
+    actions.pieceSectionSelected(
+      attempt.sectionId === model.piece.id ? undefined : attempt.sectionId,
+    ),
+    model,
+  );
+  const review =
+    attempt.mistakes === undefined
+      ? undefined
+      : {
+          hands: attempt.hands,
+          steps: activeSteps(session, selected),
+          mistakes: attempt.mistakes,
+        };
+  return pageUpdated({ ...selected, review }, effects, requests);
+}
+
 /**
  * Records an attempt against the active section, if there is one, given a builder taking the section's id.
  * Also reports a run through every step of the whole piece.
@@ -1701,6 +1748,7 @@ function finishPlaying(
       ...model,
       activity: { kind: "PerformSummary", summary, durationMs },
       lastRun: lastRunOf(session, model, build),
+      review: runReview(session, model, summary),
     },
     [],
     attemptRequests(

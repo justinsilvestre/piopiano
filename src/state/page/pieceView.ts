@@ -11,6 +11,7 @@ import type {
   SuggestionList,
 } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
+import * as PieceReview from "#state/page/pieceReview.ts";
 import type { Marks } from "#state/play/engine.ts";
 
 export function divisionsAttribute(rangePick: RangePick): string {
@@ -54,7 +55,7 @@ export function cursorState(model: Model): string {
   }
 }
 
-/** The marks on the note heads: those under the cursor, and in Perform mode those of the steps the cursor has passed. */
+/** The marks on the note heads: those under the cursor, in Perform mode those of the steps the cursor has passed, and outside a run the mistakes being reviewed. */
 export function encodeMarks(model: Model): Json {
   const { activity } = model;
   if (activity.kind === "Performing")
@@ -68,7 +69,7 @@ export function encodeMarks(model: Model): Json {
       wrong: model.wrongMidi === undefined ? [] : [model.wrongMidi],
       missed: [],
     }),
-    earlier: [],
+    earlier: model.review === undefined ? [] : PieceReview.marks(model.review),
   };
 }
 

@@ -10,6 +10,7 @@ import type {
   SectionForm,
 } from "#state/page/piece.ts";
 import type { Suggested } from "#state/page/sectionSuggestions.ts";
+import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { ChosenKey } from "#state/score/key.ts";
 
@@ -101,6 +102,8 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_NEXT_SECTION_PRESSED, sectionId }) as const,
   pieceSummaryDismissed: () =>
     ({ type: ActionType.PIECE_SUMMARY_DISMISSED }) as const,
+  pieceShowMistakesPressed: (attempt: Attempt) =>
+    ({ type: ActionType.PIECE_SHOW_MISTAKES_PRESSED, attempt }) as const,
   pieceShortcutPressed: (key: string) =>
     ({ type: ActionType.PIECE_SHORTCUT_PRESSED, key }) as const,
   pieceKeyboardToggled: () =>

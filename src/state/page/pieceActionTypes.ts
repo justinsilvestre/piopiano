@@ -45,6 +45,7 @@ export const pieceActionTypes = {
   PIECE_AGAIN_PRESSED: "piece/againPressed",
   PIECE_NEXT_SECTION_PRESSED: "piece/nextSectionPressed",
   PIECE_SUMMARY_DISMISSED: "piece/summaryDismissed",
+  PIECE_SHOW_MISTAKES_PRESSED: "piece/showMistakesPressed",
   PIECE_SHORTCUT_PRESSED: "piece/shortcutPressed",
   PIECE_KEYBOARD_TOGGLED: "piece/keyboardToggled",
   PIECE_NOTE_COLORS_TOGGLED: "piece/noteColorsToggled",
