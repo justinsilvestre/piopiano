@@ -29,6 +29,11 @@ export function target(best: Score.Score | undefined): string {
     : `Score ${Score.percentLabel(percent)} for ${Score.medalLabel(medal)}`;
 }
 
+/** Whether an attempt kept at least one mistake to show on the score. Attempts recorded before mistakes were kept have none. */
+export function hasMistakes(attempt: Attempt): boolean {
+  return (attempt.mistakes?.length ?? 0) > 0;
+}
+
 /** The key the app works out for the measures entered in the form, if they are numbers. */
 export function formRangeKey(
   model: Model,

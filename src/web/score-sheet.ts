@@ -12,6 +12,7 @@ import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
+import { parseMistakeMeasures } from "#web/score-mistake-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
 import { colorNotes } from "#web/score-note-colors.ts";
 import {
@@ -48,6 +49,7 @@ type Ghost = {
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
+ * `mistake-measures` (comma-separated `number:count` pairs for measures to outline with their number of mistakes, such as `5:2`),
  * `no-cursor`, which, when present as the score is drawn, leaves the cursor out, and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
@@ -71,6 +73,7 @@ export class ScoreSheet extends HTMLElement {
     "suggestion-starts",
     "highlight-measures",
     "tapped-measure",
+    "mistake-measures",
   ];
 
   private xmlValue = "";
@@ -91,7 +94,7 @@ export class ScoreSheet extends HTMLElement {
   private places: CursorPlace[] = [];
   /** The first cursor index the cursor reached by a jump, such as at a repeat sign, since the last render. */
   private firstJumpIndex = Number.POSITIVE_INFINITY;
-  /** The notes at each cursor index the cursor has visited since the last render. */
+  /** The notes at each cursor index, as found when the score was last rendered. */
   private notesByIndex = new Map<number, GraphicalNote[]>();
   /** The note heads drawn for the notes at each cursor index, by key, as far as they have been looked up since the music drawn last changed. */
   private headsByIndex = new Map<number, [number, Element][]>();
@@ -167,7 +170,8 @@ export class ScoreSheet extends HTMLElement {
       name === "divisions" ||
       name === "suggestion-starts" ||
       name === "highlight-measures" ||
-      name === "tapped-measure"
+      name === "tapped-measure" ||
+      name === "mistake-measures"
     )
       this.paintRange();
     if (name === "cursor-state") {
@@ -261,6 +265,7 @@ export class ScoreSheet extends HTMLElement {
     osmd.cursor.SkipInvisibleNotes = false;
     if (!this.hasAttribute("no-cursor")) osmd.cursor.show();
     osmd.cursor.reset();
+    this.rememberEveryStepsNotes(osmd.cursor);
     if (this.isSingleLine()) this.reportSteps(osmd.cursor);
     this.moveCursor(this.integerAttribute("cursor-index", 0));
     this.buildOverlay();
@@ -578,6 +583,9 @@ export class ScoreSheet extends HTMLElement {
       this.getAttribute("suggestion-starts") ?? "",
     );
     const tapped = this.integerAttribute("tapped-measure", Number.NaN);
+    const mistakeCounts = parseMistakeMeasures(
+      this.getAttribute("mistake-measures") ?? "",
+    );
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
@@ -590,6 +598,7 @@ export class ScoreSheet extends HTMLElement {
       element.classList.toggle("suggestion-start", label !== undefined);
       if (label === undefined) delete element.dataset.suggestion;
       else element.dataset.suggestion = label;
+      showMistakeCount(element, number, mistakeCounts.get(number));
     }
   }
 
@@ -601,6 +610,20 @@ export class ScoreSheet extends HTMLElement {
     cursor.CursorOptions.color = look.color;
     cursor.CursorOptions.alpha = look.alpha;
     cursor.update();
+  }
+
+  /**
+   * Walks the cursor over every step to note the notes at each one, then puts it back at the start,
+   * so that any step can be marked, not only those the cursor has visited.
+   */
+  private rememberEveryStepsNotes(cursor: Cursor) {
+    while (!cursor.iterator.EndReached) {
+      this.rememberHeads(cursor);
+      cursor.next();
+      this.cursorIndex += 1;
+    }
+    cursor.reset();
+    this.cursorIndex = 0;
   }
 
   private rememberHeads(cursor: Cursor) {
@@ -679,6 +702,30 @@ export class ScoreSheet extends HTMLElement {
     element.classList.add("note-marked");
     showGlow(element, false);
   }
+}
+
+/**
+ * Outlines a measure's box when it has mistakes and shows their count in it.
+ * The count is also put in the box's accessible name, so that it is not given by color alone.
+ */
+function showMistakeCount(
+  element: HTMLElement,
+  measure: number,
+  count: number | undefined,
+) {
+  element.classList.toggle("has-mistakes", count !== undefined);
+  element.querySelector(".score-sheet-mistake-count")?.remove();
+  if (count === undefined) {
+    element.setAttribute("aria-label", `Measure ${measure}`);
+    return;
+  }
+  const mistakes = `${count} ${count === 1 ? "mistake" : "mistakes"}`;
+  element.setAttribute("aria-label", `Measure ${measure}, ${mistakes}`);
+  const badge = document.createElement("span");
+  badge.className = "score-sheet-mistake-count";
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = String(count);
+  element.append(badge);
 }
 
 /** Reads `number=label` pairs into the label for each measure number. */

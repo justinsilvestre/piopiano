@@ -1,5 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
 import type { LastRun, Model } from "#state/page/piece.ts";
+import { measuresSentence } from "#state/page/pieceReview.ts";
 import {
   learnBreakdown,
   nextSection,
@@ -67,6 +68,8 @@ function Card({
   const dispatch = useAppDispatch();
   const { mode } = lastRun.attempt;
   const score = Score.ofAttempt(lastRun.attempt);
+  const mistakes =
+    model.review === undefined ? undefined : measuresSentence(model.review);
   const next =
     score.percent >= Score.goldThreshold && model.origin === "FromLibrary"
       ? nextSection(session, model)
@@ -85,6 +88,9 @@ function Card({
           <p className="medal-target">{target(score)}</p>
         </div>
       </div>
+      {mistakes === undefined ? null : (
+        <p className="summary-mistakes">{mistakes}</p>
+      )}
       <p className="summary-breakdown">{breakdown}</p>
       <p className="summary-note">{note(model)}</p>
       <div className="button-row">

@@ -6,6 +6,7 @@ import * as Piece from "#state/page/piece.ts";
 import {
   bestOf,
   formRangeKey,
+  hasMistakes,
   target,
 } from "#state/page/pieceSectionDetails.ts";
 import type { Attempt, Mode } from "#state/progress/attempt.ts";
@@ -197,6 +198,9 @@ function HistoryTable({
                 <th key={label}>{label}</th>
               ),
             )}
+            <th>
+              <span className="visually-hidden">Mistakes</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -229,7 +233,33 @@ function HistoryRow({
       {values.map(([name, value]) => (
         <td key={name}>{value}</td>
       ))}
+      <td>
+        {hasMistakes(attempt) ? (
+          <ShowMistakes session={session} attempt={attempt} />
+        ) : null}
+      </td>
     </tr>
+  );
+}
+
+/** Shows an attempt's mistakes on the score. Its accessible name carries the attempt's date, since every row has the same button. */
+function ShowMistakes({
+  session,
+  attempt,
+}: {
+  session: Session.Session;
+  attempt: Attempt;
+}) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button-small-quiet"
+      aria-label={`Show mistakes from ${Format.date(session.zone, attempt.startedAt)}`}
+      onClick={() => dispatch(actions.pieceShowMistakesPressed(attempt))}
+    >
+      Show mistakes
+    </button>
   );
 }
 

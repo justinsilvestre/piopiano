@@ -6,6 +6,7 @@ import * as Section from "#state/library/section.ts";
 import type { Model, Practice, ScoreInfo } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
+import * as PieceReview from "#state/page/pieceReview.ts";
 import {
   cursorBoxSchema,
   cursorState,
@@ -208,6 +209,7 @@ function PieceScoreSheet({
         divisions: divisionsAttribute(model.rangePick),
         "suggestion-starts": suggestionStartsAttribute(model.suggestions),
         "cursor-state": cursorState(model),
+        "mistake-measures": PieceReview.mistakeMeasuresAttribute(model.review),
         "tapped-measure":
           model.sectionOffer === undefined
             ? ""

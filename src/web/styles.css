@@ -775,6 +775,39 @@ score-sheet {
   font-weight: 600;
 }
 
+/* A measure with mistakes after a run: outlined, with its count just above the outline at its top right, clear of the notes. */
+.score-sheet-measure.has-mistakes {
+  box-shadow: inset 0 0 0 2px var(--color-wrong);
+  border-radius: 4px;
+}
+
+.score-sheet-measure.has-mistakes.suggestion-start {
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    inset 0 0 0 2px var(--color-wrong);
+}
+
+.score-sheet-measure.has-mistakes.division-start {
+  box-shadow:
+    inset 4px 0 0 var(--color-accent),
+    inset 0 0 0 2px var(--color-wrong);
+}
+
+.score-sheet-mistake-count {
+  position: absolute;
+  right: 4px;
+  bottom: 100%;
+  min-width: 1.4em;
+  padding: 0 4px;
+  background: var(--color-wrong);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  border-radius: 4px 4px 0 0;
+}
+
 .hint {
   position: absolute;
   z-index: 2;
@@ -1917,6 +1950,11 @@ score-sheet {
 
 .summary .button-row .button-quiet {
   flex: 0 0 auto;
+}
+
+.summary-mistakes {
+  margin: 12px 0 0;
+  text-align: center;
 }
 
 .summary-breakdown {
