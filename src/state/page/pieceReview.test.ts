@@ -155,6 +155,37 @@ describe("PieceReview.wrongHeads", () => {
   });
 });
 
+/** A measure of four quarter notes played twice, as under repeat signs, with the given mistakes. */
+function repeatedReview(mistakes: readonly StepMistakes[]): Review {
+  const measure = range(0, 3).map((index) =>
+    step(index, index * 0.25, [note("RightHand", 60 + 2 * index)]),
+  );
+  const again = measure.map((each) => ({
+    ...each,
+    index: each.index + 4,
+    performedAt: each.performedAt + 1,
+  }));
+  return { hands: "Both", steps: [...measure, ...again], mistakes };
+}
+
+describe("PieceReview.wrongHeads in a repeated measure", () => {
+  it("draws one head for the same wrong key played at the same note in both passes", () => {
+    expect(
+      PieceReview.wrongHeads(
+        repeatedReview([wrongKeysAt(1, [63]), wrongKeysAt(5, [63])]),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("draws a head for each different wrong key played at the same note in the two passes", () => {
+    expect(
+      PieceReview.wrongHeads(
+        repeatedReview([wrongKeysAt(1, [63]), wrongKeysAt(5, [61])]),
+      ),
+    ).toHaveLength(2);
+  });
+});
+
 /** A measure in which the left hand holds a chord struck on the first beat while the right hand goes on alone. */
 const heldChord = [
   step(0, 0, [note("RightHand", 72), ...chord("LeftHand", [43, 50, 55])]),

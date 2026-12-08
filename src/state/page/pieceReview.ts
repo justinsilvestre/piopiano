@@ -103,12 +103,29 @@ export function marks(review: Review): Json[] {
 
 /**
  * A note head for each key played wrongly at a step, once however often it was played, in the form of the score sheet's `ghosts`.
+ * A key played wrongly at the same written step in several passes through a repeated measure is drawn once, at the first pass.
  * Each is drawn on the staff of the hand it belongs to, and carries the accidental it would be written with, if any.
  * It is placed by how many letter names it lies above (or, if negative, below) the nearest note of that hand at the step,
  * or, where that hand has no note there, the top line of its staff.
  */
 export function wrongHeads(review: Review): Json[] {
   const stepsByIndex = new Map(review.steps.map((step) => [step.index, step]));
+  const drawn = new Set<string>();
+  return stepHeads(review, stepsByIndex)
+    .filter(({ step, midi }) => {
+      const key = JSON.stringify([step.measureIndex, step.timestamp, midi]);
+      if (drawn.has(key)) return false;
+      drawn.add(key);
+      return true;
+    })
+    .map(({ head }) => head);
+}
+
+/** The heads of `wrongHeads` with the step and key each is drawn for, in every pass through the music. */
+function stepHeads(
+  review: Review,
+  stepsByIndex: ReadonlyMap<number, Step>,
+): { step: Step; midi: number; head: Json }[] {
   return review.mistakes.flatMap((stepMistakes) => {
     const position = review.steps.findIndex(
       (step) => step.index === stepMistakes.step,
@@ -137,12 +154,16 @@ export function wrongHeads(review: Review): Json[] {
         ? []
         : [
             {
-              index: step.index,
-              ...place,
-              ...(written.accidental === undefined
-                ? {}
-                : { accidental: accidentalSign(written.accidental) }),
-              tone: "Wrong",
+              step,
+              midi,
+              head: {
+                index: step.index,
+                ...place,
+                ...(written.accidental === undefined
+                  ? {}
+                  : { accidental: accidentalSign(written.accidental) }),
+                tone: "Wrong",
+              },
             },
           ];
     });
