@@ -216,6 +216,7 @@ body {
 
 .key-change {
   display: inline-block;
+  white-space: nowrap;
   padding: 0 8px;
   border-radius: 999px;
   border: 1px solid var(--color-accent);
@@ -1007,6 +1008,7 @@ score-sheet {
   align-items: baseline;
   gap: 6px;
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .section-range {
@@ -1068,6 +1070,48 @@ score-sheet {
   position: sticky;
   top: 0;
   background: var(--color-surface);
+}
+
+/* Phones show each attempt on two lines, its date and time beside "Show mistakes", then the rest, labeled where the headings no longer say what a number is. */
+@media (max-width: 600px) {
+  .history thead {
+    display: none;
+  }
+
+  .history tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    padding: 4px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .history tr::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .history td {
+    order: 3;
+    padding: 0;
+    border: none;
+  }
+
+  .history .history-date {
+    order: 0;
+    flex: 1 1 auto;
+  }
+
+  .history .history-mistakes {
+    order: 1;
+  }
+
+  .history td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--color-muted);
+  }
 }
 
 .history-empty {
@@ -1563,7 +1607,7 @@ score-sheet {
 .section-bar-button {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) 7rem 4.5rem 4.5rem 2rem;
+  grid-template-columns: minmax(0, 1fr) 9.5rem 4.5rem 4.5rem 2rem;
   align-items: center;
   gap: 8px;
   min-height: var(--touch);
@@ -1669,7 +1713,7 @@ score-sheet {
 
 .outline-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 4.5rem 4.5rem 2rem;
+  grid-template-columns: minmax(0, 1fr) 9.5rem 4.5rem 4.5rem 2rem;
   align-items: center;
   gap: 8px;
   border-radius: 6px;
@@ -1972,6 +2016,10 @@ score-sheet {
   margin: 0;
 }
 
+.summary .button-row {
+  margin-top: 16px;
+}
+
 .summary .button-row .button {
   flex: 1 1 auto;
 }
@@ -2044,11 +2092,26 @@ score-sheet {
     center / contain no-repeat;
 }
 
-/* Phones leave out the key, as the section outline does, and move the buttons beside the section bar below it when the name would be squeezed. */
+/*
+ * Phones leave out the key, as the section outline does, and move the buttons beside the section bar below it when the name would be squeezed.
+ * The name takes the whole first line, and the medals or the Temporary tag go on the line below it.
+ */
 @media (max-width: 600px) {
   .section-bar-button {
-    grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem 2rem;
+    grid-template-columns: auto auto minmax(0, 1fr) 2rem;
+    gap: 2px 8px;
     min-width: min(100%, 20rem);
+    padding-left: 14px;
+  }
+
+  .section-bar-heading {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  .section-bar-button .icon-chevron {
+    grid-column: 4;
+    grid-row: 1 / 3;
   }
 }
 
