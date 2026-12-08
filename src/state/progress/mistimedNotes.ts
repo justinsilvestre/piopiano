@@ -1,17 +1,12 @@
-import {
-  handOfKey,
-  requiredNotes,
-  type StepMistakes,
-} from "#state/progress/mistakes.ts";
+import { requiredNotes, type StepMistakes } from "#state/progress/mistakes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
 import type { Step } from "#state/score/step.ts";
 
 /**
  * The mistakes of a run with the given hands over the given steps, in the order they were played,
  * without the wrong keys that were notes played out of time.
- * Such a key has the pitch of a note missed at the step just before or after where the same hand plays,
- * so it counts only as that missed note.
- * A key belongs to a hand when `handOfKey` gives it that hand among the notes struck at its own step, or when that hand strikes none there.
+ * Such a key has the pitch of a note missed at the step just before or after where that note's hand plays,
+ * whichever hand that is, so it counts only as that missed note.
  */
 export function withoutMistimedNotes(
   hands: Hands,
@@ -47,21 +42,14 @@ type Run = Readonly<{
   missedByStep: ReadonlyMap<number, readonly number[]>;
 }>;
 
-/** Whether a wrong key at the step at the given position is a note of the given hand missed at a neighboring step. */
+/** Whether a wrong key at the step at the given position is a note of the given hand missed at the nearest step on either side where that hand plays. */
 function isMistimedIn(
   hand: Hand,
   run: Run,
   position: number,
   midi: number,
 ): boolean {
-  const step = run.steps[position];
-  if (step === undefined) return false;
-  const notes = requiredNotes(run.hands, step);
-  if (
-    notes.some((note) => note.hand === hand) &&
-    handOfKey(midi, notes) !== hand
-  )
-    return false;
+  if (run.steps[position] === undefined) return false;
   return [-1, 1].some((direction) => {
     const neighbor = nearestPlaying(hand, run, position, direction);
     return (

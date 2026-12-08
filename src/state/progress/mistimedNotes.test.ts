@@ -14,7 +14,7 @@ const alternating = [48, 64, 50, 65].map((midi, index) =>
 );
 
 describe("Progress.withoutMistimedNotes", () => {
-  it("drops a wrong key that is a note of the same hand missed at the step before", () => {
+  it("drops a wrong key that is a note missed at the step before", () => {
     expect(
       withoutMistimedNotes("Both", steps, [
         { step: 1, wrong: [], missed: [62] },
@@ -26,7 +26,7 @@ describe("Progress.withoutMistimedNotes", () => {
     ]);
   });
 
-  it("drops a wrong key that is a note of the same hand missed at the step after", () => {
+  it("drops a wrong key that is a note missed at the step after", () => {
     expect(
       withoutMistimedNotes("Both", steps, [
         { step: 1, wrong: [64], missed: [62] },
@@ -59,20 +59,17 @@ describe("Progress.withoutMistimedNotes", () => {
     ]);
   });
 
-  it("keeps a wrong key nearer the other hand's notes than the missed note's hand", () => {
-    const lowMiss = [
-      step(0, 0, [note("RightHand", 60), note("LeftHand", 52)]),
-      step(1, 0.25, [note("RightHand", 71), note("LeftHand", 56)]),
+  it("drops a wrong key nearer the other hand's notes than the hand that missed it", () => {
+    const lateNote = [
+      step(0, 0, [note("RightHand", 67), note("LeftHand", 48)]),
+      step(1, 0.25, [note("RightHand", 76), note("LeftHand", 60)]),
     ];
     expect(
-      withoutMistimedNotes("Both", lowMiss, [
-        { step: 0, wrong: [], missed: [60] },
-        { step: 1, wrong: [60], missed: [] },
+      withoutMistimedNotes("Both", lateNote, [
+        { step: 0, wrong: [], missed: [67] },
+        { step: 1, wrong: [67], missed: [] },
       ]),
-    ).toEqual([
-      { step: 0, wrong: [], missed: [60] },
-      { step: 1, wrong: [60], missed: [] },
-    ]);
+    ).toEqual([{ step: 0, wrong: [], missed: [67] }]);
   });
 
   it("drops a wrong key at a step where its hand does not play", () => {
