@@ -94,7 +94,9 @@ function Card({
             className="button button-primary"
             onClick={() => dispatch(actions.pieceNextSectionPressed(next.id))}
           >
-            {`Next: ${next.name} ›`}
+            {next.id === next.pieceId
+              ? "Play the whole piece ›"
+              : `Next: ${next.name} ›`}
           </button>
         )}
         {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
