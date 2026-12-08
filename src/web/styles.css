@@ -725,25 +725,35 @@ score-sheet {
   transform: rotate(-20deg) scale(1.15);
 }
 
-/* The accidental stands upright before the head, though the head is tilted. */
+/* The accidental stands upright before the head. */
 .score-sheet-ghost-accidental {
   position: absolute;
-  right: calc(100% + 2px);
-  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--color-accent);
   font-weight: 600;
   line-height: 1;
-  transform: translateY(-50%) rotate(20deg);
 }
 
-/* A wrong key played, drawn solid in the color of wrong notes. */
+.score-sheet-ghost-ledger {
+  position: absolute;
+  background: var(--color-accent);
+}
+
+/* A wrong key played, drawn solid in the color of wrong notes, no larger than the score's own heads so that it meets a head a third away without covering it. */
 .score-sheet-ghost.is-wrong {
   border: none;
   background: var(--color-wrong);
+  transform: rotate(-20deg);
 }
 
-.score-sheet-ghost.is-wrong .score-sheet-ghost-accidental {
+.score-sheet-ghost-accidental.is-wrong {
   color: var(--color-wrong);
+}
+
+.score-sheet-ghost-ledger.is-wrong {
+  background: var(--color-wrong);
 }
 
 .score-sheet-measure {

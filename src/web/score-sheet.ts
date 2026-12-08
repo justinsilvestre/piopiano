@@ -9,7 +9,20 @@ import type { NoteColoring } from "#state/score/noteColoring.ts";
 import { safely } from "#web/safely.ts";
 import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
-import { ghostBox, ghostCenters } from "#web/score-ghost-place.ts";
+import { ghostElements } from "#web/score-ghost-draw.ts";
+import {
+  GHOST_GAP,
+  ghostBox,
+  ghostPlaces,
+  ledgerLineOffsets,
+} from "#web/score-ghost-place.ts";
+import {
+  type Box,
+  boxOf,
+  columnOf,
+  measurePlaceOf,
+  obstaclesNear,
+} from "#web/score-ghost-surroundings.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
@@ -22,9 +35,13 @@ import {
   sidewaysScroll,
 } from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
+import { extentsBySystem } from "#web/score-system-extents.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
+
+/** How wide a ghost's accidental is drawn, as a share of the height of its head. */
+const ACCIDENTAL_SHARE = 0.8;
 
 /** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
 type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
@@ -36,7 +53,7 @@ type NoteFill = { index: number; midi: number; fill: string };
  * A note head drawn as many letter names above (or, if negative, below) a head already drawn,
  * named by the cursor index of its step and its key, with the accidental written before it, if any.
  * It is drawn faint at the step with cursor index `atIndex`, which only a score on a single line can place,
- * or, without `atIndex`, at its own step, in line with the step's heads where it clears them and otherwise just after them. A `tone` of `"Wrong"` draws it in the color of wrong notes.
+ * or, without `atIndex`, at its own step, in line with the step's heads where it clears them and otherwise just before them, clear of the notes of other steps, with ledger lines off the staff. A `tone` of `"Wrong"` draws it in the color of wrong notes.
  */
 type Ghost = {
   index: number;
@@ -514,7 +531,7 @@ export class ScoreSheet extends HTMLElement {
 
   /**
    * Lays transparent, clickable boxes over every measure, used for tapping and for dimming measures outside the range.
-   * Every box in a line of music spans the same height, from above the top staff to below the bottom one.
+   * Every box in a line of music spans the same height, from above the top staff to below the bottom one, taking in the measure numbers and any notes drawn beyond the staves.
    */
   private buildOverlay() {
     const osmd = this.osmd;
@@ -526,7 +543,12 @@ export class ScoreSheet extends HTMLElement {
         Boolean(measure),
       ),
     );
-    const systemExtents = extentsBySystem(measureRows.flat(), staffHeight);
+    const systemExtents = extentsBySystem(
+      measureRows.flat(),
+      staffHeight,
+      this.notesByIndex.values(),
+      { origin: this.getBoundingClientRect(), scale },
+    );
     this.systemBoxes = [...systemExtents.values()]
       .map((extent) => ({
         top: extent.top * scale,
@@ -547,6 +569,8 @@ export class ScoreSheet extends HTMLElement {
       element.setAttribute("aria-label", `Measure ${source.MeasureNumber}`);
       element.style.left = `${box.left * scale}px`;
       element.style.top = `${extent.top * scale}px`;
+      element.dataset.lineTop = String(extent.top * scale);
+      element.dataset.lineBottom = String(extent.bottom * scale);
       element.style.width = `${(box.right - box.left) * scale}px`;
       element.style.height = `${(extent.bottom - extent.top) * scale}px`;
       element.addEventListener("click", () =>
@@ -567,6 +591,7 @@ export class ScoreSheet extends HTMLElement {
       this.overlay.append(element);
     }
     this.paintRange();
+    this.drawGhosts();
   }
 
   private paintRange() {
@@ -674,48 +699,160 @@ export class ScoreSheet extends HTMLElement {
     if (!this.ghostLayer) return;
     this.ghostLayer.replaceChildren();
     if (!osmd) return;
-    const halfSpace = (PIXELS_PER_UNIT * osmd.Zoom) / 2;
+    const scale = PIXELS_PER_UNIT * osmd.Zoom;
     const indexes = new Set(this.ghostsValue.map((ghost) => ghost.index));
-    for (const index of indexes) this.drawStepGhosts(index, halfSpace);
+    const drawn: Box[] = [];
+    const reach = new Map<number, Extent>();
+    for (const index of [...indexes].sort((a, b) => a - b))
+      this.drawStepGhosts(index, scale, drawn, reach);
+    this.fitOverlayToGhosts(reach, scale / 2);
   }
 
-  /** Draws the ghosts measured from the heads of one step. */
-  private drawStepGhosts(index: number, halfSpace: number) {
-    const origin = this.getBoundingClientRect();
-    const heads = this.headsAt(index).map(([midi, head]) => {
-      const rect = head.getBoundingClientRect();
-      const box = {
-        left: rect.left - origin.left,
-        top: rect.top - origin.top,
-        width: rect.width,
-        height: rect.height,
+  /**
+   * Stretches the measure boxes of each line of music to take in the ghosts drawn beyond them,
+   * given how far the ghosts reach on each line, by the line's top, in pixels.
+   */
+  private fitOverlayToGhosts(
+    reach: ReadonlyMap<number, Extent>,
+    margin: number,
+  ) {
+    for (const element of this.overlay.querySelectorAll<HTMLElement>(
+      ".score-sheet-measure",
+    )) {
+      const top = Number(element.dataset.lineTop);
+      const bottom = Number(element.dataset.lineBottom);
+      const ghosts = reach.get(top);
+      const fitted = {
+        top: Math.min(top, (ghosts?.top ?? top) - margin),
+        bottom: Math.max(bottom, (ghosts?.bottom ?? bottom) + margin),
       };
-      return [midi, box] as const;
-    });
+      element.style.top = `${fitted.top}px`;
+      element.style.height = `${fitted.bottom - fitted.top}px`;
+    }
+  }
+
+  /**
+   * Draws the ghosts measured from the heads of one step, clear of the notes around it and of the ghosts already `drawn`, which it adds to,
+   * with ledger lines where they lie off the staff. Notes in `reach` how far the ghosts reach above and below their line of music.
+   */
+  private drawStepGhosts(
+    index: number,
+    scale: number,
+    drawn: Box[],
+    reach: Map<number, Extent>,
+  ) {
+    const halfSpace = scale / 2;
+    const origin = this.getBoundingClientRect();
+    const heads = this.headsAt(index).map(
+      ([midi, head]) => [midi, boxOf(head, origin)] as const,
+    );
+    const notes = this.notesByIndex.get(index) ?? [];
     const placed = this.ghostsValue.flatMap((ghost) => {
       const head = heads.find(([midi]) => midi === ghost.midi)?.[1];
-      if (ghost.index !== index || !head) return [];
+      const note = notes.find((each) => midiOf(each.sourceNote) === ghost.midi);
+      if (ghost.index !== index || !head || !note) return [];
       const center = head.left + head.width / 2;
       const box = ghostBox(head, ghost.letterSteps, halfSpace, center);
-      return [{ ghost, box, hasAccidental: ghost.accidental !== undefined }];
+      const accidentalWidth =
+        ghost.accidental === undefined ? 0 : head.height * ACCIDENTAL_SHARE;
+      const measure = measurePlaceOf(note, scale);
+      return [{ ghost, box, accidentalWidth, measure }];
     });
     const besideHeads = placed.filter(
       ({ ghost }) => ghost.atIndex === undefined,
     );
-    const centers = ghostCenters(
-      heads.map(([, box]) => box),
-      besideHeads,
-      halfSpace,
-    );
-    for (const { ghost, box } of placed) {
-      const center =
+    const first = besideHeads[0];
+    const headBoxes = heads.map(([, box]) => box);
+    const places =
+      first === undefined || headBoxes.length === 0
+        ? []
+        : ghostPlaces(
+            besideHeads,
+            {
+              heads: headBoxes,
+              obstacles: obstaclesNear(index, this.notesByIndex, origin),
+              ghosts: drawn,
+              column: columnOf(
+                headBoxes,
+                this.neighborHeads(index, origin),
+                { left: first.measure.signsEnd, right: first.measure.right },
+                this.lineAround(headBoxes),
+              ),
+              measure: first.measure,
+            },
+            halfSpace,
+          );
+    for (const { ghost, box, accidentalWidth, measure } of placed) {
+      const { center, size } =
         ghost.atIndex === undefined
-          ? centers[besideHeads.findIndex((each) => each.ghost === ghost)]
-          : this.stepLefts[ghost.atIndex];
-      if (center === undefined) continue;
-      const moved = { ...box, left: center - box.width / 2 };
-      this.ghostLayer.append(ghostElement(moved, ghost));
+          ? (places[besideHeads.findIndex((each) => each.ghost === ghost)] ??
+            {})
+          : { center: this.stepLefts[ghost.atIndex], size: 1 };
+      if (center === undefined || size === undefined) continue;
+      const moved = {
+        left: center - (box.width * size) / 2,
+        top: box.top + (box.height * (1 - size)) / 2,
+        width: box.width * size,
+        height: box.height * size,
+      };
+      const place = Math.round(
+        (moved.top + moved.height / 2 - measure.staffTop) / halfSpace,
+      );
+      const elements = ghostElements(
+        moved,
+        ghost.tone === "Wrong",
+        ghost.accidental === undefined
+          ? undefined
+          : {
+              sign: ghost.accidental,
+              width: accidentalWidth * size,
+              gap: halfSpace * GHOST_GAP,
+            },
+        {
+          middles: ledgerLineOffsets(place).map(
+            (offset) => measure.staffTop + offset * halfSpace,
+          ),
+          thickness: Math.max(1, halfSpace * 0.25),
+        },
+      );
+      this.ghostLayer.append(...elements);
+      const line = this.lineAround(headBoxes);
+      for (const element of elements) {
+        const box = styledBox(element);
+        // Ghosts of later steps keep half a staff space from these, so that each is seen to belong to its own step.
+        if (!element.classList.contains("score-sheet-ghost-ledger"))
+          drawn.push({
+            ...box,
+            left: box.left - halfSpace,
+            width: box.width + 2 * halfSpace,
+          });
+        const known = reach.get(line.top);
+        reach.set(line.top, {
+          top: Math.min(known?.top ?? box.top, box.top),
+          bottom: Math.max(known?.bottom ?? box.top, box.top + box.height),
+        });
+      }
     }
+  }
+
+  /** The note heads of the steps near a step, in pixels from the top left of `origin`. */
+  private neighborHeads(index: number, origin: DOMRect): Box[] {
+    const boxes: Box[] = [];
+    for (let step = index - 4; step <= index + 4; step++)
+      if (step !== index)
+        for (const [, head] of this.headsAt(step))
+          if (head.isConnected) boxes.push(boxOf(head, origin));
+    return boxes;
+  }
+
+  /** The vertical extent of the line of music the given heads are in, in pixels from the top of the element. */
+  private lineAround(heads: readonly Box[]): Extent {
+    const middle = (heads[0]?.top ?? 0) + (heads[0]?.height ?? 0) / 2;
+    return (
+      this.systemBoxes.find(
+        (box) => middle >= box.top && middle <= box.bottom,
+      ) ?? { top: Number.NEGATIVE_INFINITY, bottom: Number.POSITIVE_INFINITY }
+    );
   }
 
   private paint(element: Element, fill: string) {
@@ -727,25 +864,14 @@ export class ScoreSheet extends HTMLElement {
   }
 }
 
-function ghostElement(
-  box: { left: number; top: number; width: number; height: number },
-  ghost: Ghost,
-): HTMLDivElement {
-  const element = document.createElement("div");
-  element.className = "score-sheet-ghost";
-  element.classList.toggle("is-wrong", ghost.tone === "Wrong");
-  element.style.left = `${box.left}px`;
-  element.style.top = `${box.top}px`;
-  element.style.width = `${box.width}px`;
-  element.style.height = `${box.height}px`;
-  if (ghost.accidental !== undefined) {
-    const accidental = document.createElement("span");
-    accidental.className = "score-sheet-ghost-accidental";
-    accidental.textContent = ghost.accidental;
-    accidental.style.fontSize = `${box.height * 2.2}px`;
-    element.append(accidental);
-  }
-  return element;
+/** The box an element was placed in by its inline style. */
+function styledBox(element: HTMLElement): Box {
+  return {
+    left: Number.parseFloat(element.style.left),
+    top: Number.parseFloat(element.style.top),
+    width: Number.parseFloat(element.style.width),
+    height: Number.parseFloat(element.style.height),
+  };
 }
 
 /**
@@ -781,9 +907,6 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   }
   return labels;
 }
-
-/** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
-const STAFF_PADDING_UNITS = 2;
 
 /** The part of the window not covered by sticky headers or footers, in viewport pixels. */
 function visibleArea(): Extent {
@@ -871,26 +994,6 @@ function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
 function centerY(element: Element): number {
   const rect = element.getBoundingClientRect();
   return rect.top + rect.height / 2;
-}
-
-/** The top of the highest staff and the bottom of the lowest staff in each line of music, in OSMD units. */
-function extentsBySystem(
-  measures: GraphicalMeasure[],
-  staffHeight: number,
-): Map<unknown, { top: number; bottom: number }> {
-  const extents = new Map<unknown, { top: number; bottom: number }>();
-  for (const measure of measures) {
-    const staffTop = measure.PositionAndShape.AbsolutePosition.y;
-    const known = extents.get(measure.ParentMusicSystem);
-    extents.set(measure.ParentMusicSystem, {
-      top: Math.min(known?.top ?? staffTop, staffTop - STAFF_PADDING_UNITS),
-      bottom: Math.max(
-        known?.bottom ?? staffTop,
-        staffTop + staffHeight + STAFF_PADDING_UNITS,
-      ),
-    });
-  }
-  return extents;
 }
 
 function horizontalExtent(measures: GraphicalMeasure[]) {

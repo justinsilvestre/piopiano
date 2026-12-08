@@ -1,0 +1,104 @@
+import type { GraphicalNote } from "opensheetmusicdisplay";
+import { safely } from "#web/safely.ts";
+import type { DrawnNote } from "#web/score-drawn-note.ts";
+
+/** A box in pixels from the top left of the score sheet. */
+export type Box = { left: number; top: number; width: number; height: number };
+
+/** How many steps on either side of a step are looked at for notes its ghosts must not cover. */
+const NEIGHBOR_STEPS = 4;
+
+/** The drawn parts of a note's chord that ghosts must keep clear of: heads, stem, flag, accidentals and dots. */
+const PART_SELECTOR = ".vf-notehead, .vf-stem, .vf-flag, .vf-modifiers > *";
+
+/** Where an element is drawn, in pixels from the top left of `origin`. */
+export function boxOf(element: Element, origin: DOMRect): Box {
+  const rect = element.getBoundingClientRect();
+  return {
+    left: rect.left - origin.left,
+    top: rect.top - origin.top,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+/** The drawn groups of the chords the given notes belong to, each once. */
+export function chordGroups(notes: readonly GraphicalNote[]): Element[] {
+  const groups = new Set<Element>();
+  for (const note of notes as DrawnNote[]) {
+    const group = safely(() => note.getVFNoteSVG?.());
+    if (group?.isConnected) groups.add(group);
+  }
+  return [...groups];
+}
+
+/**
+ * Everything drawn near a step that its ghosts must not cover, in pixels from the top left of `origin`:
+ * the accidentals before the step's own heads, and the parts of the notes of the steps on either side.
+ */
+export function obstaclesNear(
+  index: number,
+  notesByIndex: ReadonlyMap<number, readonly GraphicalNote[]>,
+  origin: DOMRect,
+): Box[] {
+  const own = chordGroups(notesByIndex.get(index) ?? []).flatMap((group) => [
+    ...group.querySelectorAll(".vf-modifiers > *"),
+  ]);
+  const others: Element[] = [];
+  for (
+    let step = index - NEIGHBOR_STEPS;
+    step <= index + NEIGHBOR_STEPS;
+    step++
+  )
+    if (step !== index)
+      for (const group of chordGroups(notesByIndex.get(step) ?? []))
+        others.push(...group.querySelectorAll(PART_SELECTOR));
+  return [...own, ...others]
+    .map((element) => boxOf(element, origin))
+    .filter((box) => box.width > 0 && box.height > 0);
+}
+
+/**
+ * The room a step's ghosts have sideways, in pixels from the left of the score sheet:
+ * between the heads of the steps drawn just before and after it in its line of music, given as `line`, and within its measure.
+ */
+export function columnOf(
+  heads: readonly Box[],
+  neighborHeads: readonly Box[],
+  measure: Readonly<{ left: number; right: number }>,
+  line: Readonly<{ top: number; bottom: number }>,
+): { left: number; right: number } {
+  const headsLeft = Math.min(...heads.map((head) => head.left));
+  const headsRight = Math.max(...heads.map((head) => head.left + head.width));
+  const onLine = neighborHeads.filter(
+    (head) => head.top >= line.top && head.top <= line.bottom,
+  );
+  const lefts = onLine
+    .filter((head) => head.left + head.width <= headsLeft)
+    .map((head) => head.left + head.width);
+  const rights = onLine
+    .filter((head) => head.left >= headsRight)
+    .map((head) => head.left);
+  return {
+    left: Math.max(measure.left, ...lefts),
+    right: Math.min(measure.right, ...rights),
+  };
+}
+
+/**
+ * The measure a note is drawn in, in pixels from the top left of the score sheet, given the pixels per layout unit:
+ * the top line of the note's staff, the measure's left and right edges, and where any clef, key, or time signature at its start ends.
+ */
+export function measurePlaceOf(
+  note: GraphicalNote,
+  scale: number,
+): { staffTop: number; left: number; right: number; signsEnd: number } {
+  const measure = note.parentVoiceEntry.parentStaffEntry.parentMeasure;
+  const position = measure.PositionAndShape.AbsolutePosition;
+  return {
+    staffTop: position.y * scale,
+    left: position.x * scale,
+    right: (position.x + measure.PositionAndShape.Size.width) * scale,
+    signsEnd: (position.x + (measure.beginInstructionsWidth ?? 0)) * scale,
+  };
+}
