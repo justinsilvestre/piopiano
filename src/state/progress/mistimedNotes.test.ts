@@ -62,7 +62,7 @@ describe("Progress.withoutMistimedNotes", () => {
   it("keeps a wrong key nearer the other hand's notes than the missed note's hand", () => {
     const lowMiss = [
       step(0, 0, [note("RightHand", 60), note("LeftHand", 52)]),
-      step(1, 0.25, [note("RightHand", 72), note("LeftHand", 56)]),
+      step(1, 0.25, [note("RightHand", 71), note("LeftHand", 56)]),
     ];
     expect(
       withoutMistimedNotes("Both", lowMiss, [

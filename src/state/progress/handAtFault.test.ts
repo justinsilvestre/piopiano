@@ -1,4 +1,4 @@
-import { note, step } from "#state/fixtures.ts";
+import { chord, note, step } from "#state/fixtures.ts";
 import { handAtFault } from "#state/progress/handAtFault.ts";
 
 /** Eight steps over two measures, each with a right-hand E and a left-hand C an octave and a third below. */
@@ -51,7 +51,7 @@ describe("Progress.handAtFault", () => {
   it("is the hand whose first notes lie nearest to a wrong key played before that hand begins", () => {
     expect(
       handAtFault("Both", rightFirst, measure1, [
-        { step: 0, wrong: [40], missed: [] },
+        { step: 0, wrong: [41], missed: [] },
       ]),
     ).toBe("LeftHand");
   });
@@ -90,5 +90,17 @@ describe("Progress.handAtFault with a hand holding a note", () => {
         { step: 1, wrong: [51], missed: [] },
       ]),
     ).toBe("LeftHand");
+  });
+
+  it("is the hand that strikes a note an octave from a wrong key, though the held notes of the other hand are nearer", () => {
+    const held = [
+      step(0, 0, [note("RightHand", 81), ...chord("LeftHand", [41, 48, 57])]),
+      step(1, 0.25, [note("RightHand", 79)]),
+    ];
+    expect(
+      handAtFault("Both", held, measure1, [
+        { step: 1, wrong: [67], missed: [79] },
+      ]),
+    ).toBe("RightHand");
   });
 });

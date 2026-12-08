@@ -12,7 +12,7 @@ import type * as Step from "#state/score/step.ts";
  * The one hand that made every mistake within the given measures of a run with the given hands,
  * or `undefined` when both hands made some or there were none.
  * It is also `undefined` when only one hand has notes in those measures, since then there is no other hand to leave out.
- * A missed note belongs to the hand that plays it. A wrong key belongs to the hand that `handReferenceNotes` places nearest to it in pitch.
+ * A missed note belongs to the hand that plays it, and a wrong key to the hand `handOfKey` gives it.
  */
 export function handAtFault(
   hands: Hands,
@@ -38,7 +38,7 @@ export function handAtFault(
     const notes = requiredNotes(hands, step);
     const referenceNotes = handReferenceNotes(hands, steps, position);
     for (const midi of stepMistakes.wrong)
-      faulty.add(handOfKey(midi, referenceNotes));
+      faulty.add(handOfKey(midi, notes, referenceNotes));
     for (const midi of stepMistakes.missed) faulty.add(handOfKey(midi, notes));
   }
   return faulty.size === 1 ? [...faulty][0] : undefined;

@@ -11,7 +11,7 @@ import type { Step } from "#state/score/step.ts";
  * without the wrong keys that were notes played out of time.
  * Such a key has the pitch of a note missed at the step just before or after where the same hand plays,
  * so it counts only as that missed note.
- * A key belongs to a hand when it lies nearest that hand's notes at its own step, or when that hand has no notes there.
+ * A key belongs to a hand when `handOfKey` gives it that hand among the notes struck at its own step, or when that hand strikes none there.
  */
 export function withoutMistimedNotes(
   hands: Hands,

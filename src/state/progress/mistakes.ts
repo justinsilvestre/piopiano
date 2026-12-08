@@ -52,8 +52,9 @@ export function measureMistakeCounts(
     const position = positions.get(stepMistakes.step);
     const step = position === undefined ? undefined : steps[position];
     if (position === undefined || step === undefined) continue;
+    const notes = requiredNotes(hands, step);
     const count = mistakeCount(
-      requiredNotes(hands, step),
+      notes,
       handReferenceNotes(hands, steps, position),
       stepMistakes,
     );
@@ -77,7 +78,7 @@ function mistakeCount(
   stepMistakes: StepMistakes,
 ): number {
   const wrongHands = [...new Set(stepMistakes.wrong)].map((midi) =>
-    handOfKey(midi, referenceNotes),
+    handOfKey(midi, notes, referenceNotes),
   );
   const countedHands = new Set<Hand | undefined>([
     ...wrongHands,
@@ -117,14 +118,24 @@ export function requiredNotes(
 }
 
 /**
- * The hand a key played at a step belongs to: the hand of the note nearest to it in pitch among the given notes,
- * or `undefined` when there are none.
+ * The hand a key played at a step belongs to, or `undefined` when there are no notes to tell.
+ * When the key lies an exact number of octaves from notes struck at the step by one hand only, it is that hand's, as a slip by an octave.
+ * Otherwise it is the hand of the note nearest to it in pitch among the reference notes, which tell where each hand is,
+ * by default the struck notes themselves.
  */
 export function handOfKey(
   midi: number,
-  notes: readonly Step.Note[],
+  struckNotes: readonly Step.Note[],
+  referenceNotes: readonly Step.Note[] = struckNotes,
 ): Hand | undefined {
-  return sortBy((note) => Math.abs(note.midi - midi), notes)[0]?.hand;
+  const octaveHands = new Set(
+    struckNotes
+      .filter((note) => (note.midi - midi) % 12 === 0)
+      .map((note) => note.hand),
+  );
+  return octaveHands.size === 1
+    ? [...octaveHands][0]
+    : sortBy((note) => Math.abs(note.midi - midi), referenceNotes)[0]?.hand;
 }
 
 /**

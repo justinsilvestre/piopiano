@@ -104,6 +104,18 @@ describe("Progress.Mistakes.measureMistakeCounts", () => {
     ).toEqual(new Map([[1, 2]]));
   });
 
+  it("counts a wrong key an octave from a note one hand strikes as that hand's", () => {
+    const held = [
+      step(0, 0, [note("RightHand", 81), ...chord("LeftHand", [41, 48, 57])]),
+      step(1, 0.25, [note("RightHand", 79)]),
+    ];
+    expect(
+      Mistakes.measureMistakeCounts("Both", held, [
+        { step: 1, wrong: [67], missed: [79] },
+      ]),
+    ).toEqual(new Map([[1, 1]]));
+  });
+
   it("leaves out mistakes at steps it was not given", () => {
     expect(
       Mistakes.measureMistakeCounts("Both", steps, [
@@ -115,11 +127,39 @@ describe("Progress.Mistakes.measureMistakeCounts", () => {
 
 describe("Progress.Mistakes.handOfKey", () => {
   it("is the hand of the note nearest in pitch", () => {
-    expect(Mistakes.handOfKey(52, steps[0]?.notes ?? [])).toBe("LeftHand");
+    const notes = steps[0]?.notes ?? [];
+    expect(Mistakes.handOfKey(47, notes)).toBe("LeftHand");
   });
 
   it("is undefined when there are no notes", () => {
     expect(Mistakes.handOfKey(52, [])).toBeUndefined();
+  });
+});
+
+/** A right-hand G struck over a left-hand chord of F, C, and A held from before. */
+const struckOverChord = [note("RightHand", 79)];
+const heldUnder = [...struckOverChord, ...chord("LeftHand", [41, 48, 57])];
+
+describe("Progress.Mistakes.handOfKey for a key octaves away from a struck note", () => {
+  it("is the hand that strikes that note, though another hand's note is nearer", () => {
+    expect(Mistakes.handOfKey(67, struckOverChord, heldUnder)).toBe(
+      "RightHand",
+    );
+  });
+
+  it("is the hand of the nearest note when both hands strike notes octaves away", () => {
+    const both = [note("RightHand", 84), note("LeftHand", 48)];
+    expect(Mistakes.handOfKey(60, both)).toBe("LeftHand");
+  });
+
+  it("is the hand of the nearest note when only a held note lies octaves away", () => {
+    expect(
+      Mistakes.handOfKey(
+        65,
+        [note("RightHand", 69)],
+        [note("RightHand", 69), note("LeftHand", 53)],
+      ),
+    ).toBe("RightHand");
   });
 });
 
