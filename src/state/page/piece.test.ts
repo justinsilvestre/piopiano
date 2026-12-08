@@ -473,6 +473,28 @@ describe("Piece", () => {
 });
 
 describe("Piece.update", () => {
+  describe("when a run begun partway through a section of a library piece ends", () => {
+    it("records the attempt as partial", () => {
+      let current = modelAfter(
+        [actions.pieceStartPressed()],
+        atSecondMeasure("Learn"),
+      );
+      let requests: readonly Piece.AppRequest[] = [];
+      for (const midi of range(64, 67))
+        [current, , requests] = Piece.onNoteOn(
+          session,
+          { kind: "Untimed" },
+          midi,
+          current,
+        );
+      expect(
+        requests.map((request) =>
+          request.kind === "RecordAttempt" ? request.attempt.partial : "none",
+        ),
+      ).toEqual([true]);
+    });
+  });
+
   describe("when note colors are toggled from the More menu", () => {
     it("saves the settings with note colors turned on", () => {
       expect(
@@ -504,6 +526,24 @@ function learnedWithMistakes(model: Model): Model {
 function reviewedMeasures(model: Model): string {
   return PieceReview.mistakeMeasuresAttribute(model.review);
 }
+
+/** A recorded Learn run over the whole loaded score, with a wrong key in its second measure. */
+const pastAttempt: Attempt = {
+  id: "attempt",
+  pieceId: "piece",
+  sectionId: "piece",
+  mode: "LearnMode",
+  hands: "Both",
+  tempoPercent: 100,
+  accuracy: 0.9,
+  timing: undefined,
+  wrongNotes: 1,
+  stepsPlayed: 8,
+  startedAt: 0,
+  durationMs: 1000,
+  mistakes: [{ step: 5, wrong: [50], missed: [] }],
+  partial: undefined,
+};
 
 describe("Piece.update reviewing mistakes", () => {
   describe("when a Learn run ends with mistakes", () => {
@@ -539,6 +579,101 @@ describe("Piece.update reviewing mistakes", () => {
     });
   });
 
+  describe("when the summary of a run with mistakes opens", () => {
+    it("scrolls the first measure with mistakes into view beside it", () => {
+      expect(learnedWithMistakes(loaded(Piece.init)).reveal?.measure).toBe(1);
+    });
+  });
+
+  describe("when the summary is closed", () => {
+    it("scrolls the first measure with mistakes into view", () => {
+      expect(
+        modelAfter(
+          [actions.pieceSummaryDismissed()],
+          learnedWithMistakes(loaded(Piece.init)),
+        ).reveal?.measure,
+      ).toBe(1);
+    });
+
+    it("asks again each time", () => {
+      expect(
+        modelAfter(
+          [
+            actions.pieceSummaryDismissed(),
+            actions.pieceShowMistakesPressed(pastAttempt),
+          ],
+          learnedWithMistakes(loaded(Piece.init)),
+        ).reveal?.serial,
+      ).toBe(3);
+    });
+  });
+
+  describe("when Escape is pressed on the summary", () => {
+    it("closes it", () => {
+      expect(
+        isIdle(
+          modelAfter(
+            [actions.pieceShortcutPressed("Escape")],
+            learnedWithMistakes(loaded(Piece.init)),
+          ),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe("when a Learn run is stopped partway", () => {
+    const stoppedEarly = () => {
+      let current = modelAfter([actions.pieceStartPressed()], {
+        ...loaded(Piece.init),
+        mode: "Learn",
+      });
+      for (const midi of [50, 60, 61, 62, 63, 50])
+        [current] = Piece.onNoteOn(session, { kind: "Untimed" }, midi, current);
+      return modelAfter([actions.pieceShortcutPressed("Escape")], current);
+    };
+
+    it("shows the mistakes made so far", () => {
+      expect(reviewedMeasures(stoppedEarly())).toBe("1:1,2:1");
+    });
+
+    it("shows no summary", () => {
+      expect(isIdle(stoppedEarly())).toBe(true);
+    });
+
+    it("records nothing", () => {
+      let current = modelAfter([actions.pieceStartPressed()], {
+        ...loaded(Piece.init),
+        mode: "Learn",
+      });
+      for (const midi of [50, 60, 61])
+        [current] = Piece.onNoteOn(session, { kind: "Untimed" }, midi, current);
+      expect(
+        Piece.update(
+          session,
+          actions.pieceShortcutPressed("Escape"),
+          current,
+        )[2],
+      ).toEqual([]);
+    });
+  });
+
+  describe("when a Perform run is stopped partway", () => {
+    it("counts no notes missed in the steps it never reached", () => {
+      const [playing] = Piece.update(session, actions.pieceStartPressed(), {
+        ...loaded(Piece.init),
+        mode: "Perform",
+      });
+      expect(
+        reviewedMeasures(
+          modelAfter(
+            [actions.pieceStopPressed()],
+            Piece.onPlaybackPosition(2, playing),
+          ),
+        ),
+      ).toBe("1:2");
+    });
+  });
+
   describe("when another run starts", () => {
     it("clears the mistakes", () => {
       expect(
@@ -562,21 +697,16 @@ describe("Piece.update reviewing mistakes", () => {
   });
 
   describe("when a past attempt's mistakes are shown", () => {
-    const attempt: Attempt = {
-      id: "attempt",
-      pieceId: "piece",
-      sectionId: "piece",
-      mode: "LearnMode",
-      hands: "Both",
-      tempoPercent: 100,
-      accuracy: 0.9,
-      timing: undefined,
-      wrongNotes: 1,
-      stepsPlayed: 8,
-      startedAt: 0,
-      durationMs: 1000,
-      mistakes: [{ step: 5, wrong: [50], missed: [] }],
-    };
+    const attempt = pastAttempt;
+
+    it("scrolls the first measure with mistakes into view", () => {
+      expect(
+        modelAfter(
+          [actions.pieceShowMistakesPressed(attempt)],
+          loaded(Piece.init),
+        ).reveal?.measure,
+      ).toBe(2);
+    });
 
     it("shows that attempt's mistakes", () => {
       expect(
@@ -682,6 +812,12 @@ function stumbledInPartB(): Model {
   return learnedWith([28, 32], { ...twelveMeasures(), hands: "Both" });
 }
 
+const emptyReview: PieceReview.Review = {
+  hands: "Both",
+  steps: [],
+  mistakes: [],
+};
+
 /** The trouble spot of "Part B" chosen for practice. */
 function practicing(): Model {
   return modelAfter12([actions.pieceTroubleSpotChosen()], stumbledInPartB());
@@ -737,6 +873,23 @@ describe("Piece.update practicing a trouble spot", () => {
     it("waits for the user to start", () => {
       expect(practicing().activity.kind).toBe("Idle");
     });
+
+    it("keeps the mistakes within the measures marked", () => {
+      expect(
+        PieceReview.measureCounts(practicing().review ?? emptyReview).map(
+          ([measure]) => measure,
+        ),
+      ).toEqual([8, 9]);
+    });
+  });
+
+  describe("when Space is pressed on a summary that offers the trouble spot first", () => {
+    it("takes that offer", () => {
+      expect(
+        modelAfter12([actions.pieceShortcutPressed(" ")], stumbledInPartB())
+          .temporaryRange,
+      ).toEqual([7, 9]);
+    });
   });
 
   describe("when a run over the trouble spot ends", () => {
@@ -778,6 +931,15 @@ describe("Piece.update practicing a trouble spot", () => {
         ).temporaryRange,
       ).toEqual([7, 9]);
     });
+
+    it("starts the run", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceBothHandsPressed()],
+          learnedWith([], practicing()),
+        ).activity.kind,
+      ).toBe("Learning");
+    });
   });
 
   describe("when they go back to the section", () => {
@@ -807,6 +969,10 @@ describe("Piece.update practicing a trouble spot", () => {
       expect(back().cursor).toBe(24);
     });
 
+    it("starts the run", () => {
+      expect(back().activity.kind).toBe("Learning");
+    });
+
     it("runs to the end of the section", () => {
       expect(learnedWith([], back()).lastRun?.attempt.stepsPlayed).toBe(24);
     });
@@ -827,11 +993,60 @@ describe("Piece.update practicing a trouble spot", () => {
   });
 
   describe("when the trouble spot is cleared", () => {
+    const cleared = () =>
+      modelAfter12(
+        [
+          actions.pieceModeChosen("Perform"),
+          actions.pieceTempoChanged(50),
+          actions.pieceTemporaryRangeCleared(),
+        ],
+        practicing(),
+      );
+
     it("selects the section it was found in", () => {
+      expect(cleared().selectedSectionId).toBe("B");
+    });
+
+    it("restores the mode of the run that found the trouble spot", () => {
+      expect(cleared().mode).toBe("Learn");
+    });
+
+    it("restores the hands of the run that found the trouble spot", () => {
+      expect(cleared().hands).toBe("Both");
+    });
+
+    it("restores the tempo of the run that found the trouble spot", () => {
+      expect(cleared().tempoPercent).toBe(80);
+    });
+  });
+
+  describe("when past mistakes are shown during a trouble spot's practice", () => {
+    it("restores the hands of the run that found the trouble spot", () => {
       expect(
-        modelAfter12([actions.pieceTemporaryRangeCleared()], practicing())
-          .selectedSectionId,
-      ).toBe("B");
+        modelAfter12(
+          [
+            actions.pieceShowMistakesPressed({
+              ...pastAttempt,
+              sectionId: "B",
+            }),
+          ],
+          practicing(),
+        ).hands,
+      ).toBe("Both");
+    });
+  });
+
+  describe("when the trouble spot is saved as a section", () => {
+    it("keeps the hands chosen for it", () => {
+      expect(
+        modelAfter12(
+          [
+            actions.pieceSaveTemporaryPressed(),
+            actions.pieceSectionFormSubmitted(),
+          ],
+          practicing(),
+        ).hands,
+      ).toBe("LeftOnly");
     });
   });
 
@@ -841,6 +1056,13 @@ describe("Piece.update practicing a trouble spot", () => {
         modelAfter12([actions.pieceSectionSelected(undefined)], practicing())
           .troubleSpot,
       ).toBeUndefined();
+    });
+
+    it("restores the hands of the run that found the trouble spot", () => {
+      expect(
+        modelAfter12([actions.pieceSectionSelected(undefined)], practicing())
+          .hands,
+      ).toBe("Both");
     });
   });
 });

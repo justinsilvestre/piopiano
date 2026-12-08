@@ -1,5 +1,6 @@
-/** What the summary after a Learn or Perform run says. */
+/** What the summary after a Learn or Perform run says and offers. */
 
+import { type AppAction, actions } from "#state/app/appAction.ts";
 import type { Section } from "#state/library/section.ts";
 import * as Section_ from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
@@ -15,7 +16,7 @@ import * as Format from "#state/ui/format.ts";
 
 /** An action the summary offers besides returning to the score. */
 export type SummaryAction =
-  | Readonly<{ kind: "NextSection"; section: Section }>
+  | Readonly<{ kind: "NextSection"; section: Section; enclosing: boolean }>
   | Readonly<{ kind: "PracticeTroubleSpot"; range: MeasureRange }>
   | Readonly<{ kind: "BothHands" }>
   | Readonly<{ kind: "BackToSection"; name: string | undefined }>
@@ -55,12 +56,27 @@ export function summaryActions(
   return [
     ...(next === undefined
       ? []
-      : [{ kind: "NextSection", section: next } as const]),
+      : [
+          {
+            kind: "NextSection",
+            section: next,
+            enclosing: encloses(next, Piece.selectedSection(session, model)),
+          } as const,
+        ]),
     ...(offer === undefined
       ? []
       : [{ kind: "PracticeTroubleSpot", range: offer.range } as const]),
     again,
   ];
+}
+
+/** Whether a section holds every measure of another, which is `undefined` for the whole piece. */
+function encloses(section: Section, other: Section | undefined): boolean {
+  return (
+    other !== undefined &&
+    section.startMeasure <= other.startMeasure &&
+    section.endMeasure >= other.endMeasure
+  );
 }
 
 /** The name of the saved section a trouble spot was found in, or `undefined` for the whole piece. */
@@ -77,8 +93,10 @@ function originName(
 export function summaryActionLabel(action: SummaryAction): string {
   switch (action.kind) {
     case "NextSection":
-      return action.section.id === action.section.pieceId
-        ? "Play the whole piece ›"
+      if (action.section.id === action.section.pieceId)
+        return "Play the whole piece ›";
+      return action.enclosing
+        ? `Play all of ${action.section.name} ›`
         : `Next: ${action.section.name} ›`;
     case "PracticeTroubleSpot": {
       const { first, last } = action.range;
@@ -95,10 +113,33 @@ export function summaryActionLabel(action: SummaryAction): string {
   }
 }
 
-/** Whether the run beat the best score with the same hands, and the medal it reached, such as "New best · Silver". */
-export function progress(lastRun: LastRun, score: Score.Score): string {
+/** What the app does when the user takes a summary action. */
+export function summaryActionMessage(action: SummaryAction): AppAction {
+  switch (action.kind) {
+    case "NextSection":
+      return actions.pieceNextSectionPressed(action.section.id);
+    case "PracticeTroubleSpot":
+      return actions.pieceTroubleSpotChosen();
+    case "BothHands":
+      return actions.pieceBothHandsPressed();
+    case "BackToSection":
+      return actions.pieceBackToSectionPressed();
+    case "Again":
+      return actions.pieceAgainPressed();
+  }
+}
+
+/**
+ * Whether the run beat the best score with the same hands, and the medal it reached, such as "New best · Silver".
+ * A run that sets no best score, over a range that is not a saved section or over part of a section, gives only its medal, if any.
+ */
+export function progress(
+  lastRun: LastRun,
+  score: Score.Score,
+): string | undefined {
   const medal = Score.medal(score);
   const name = medal === undefined ? undefined : Score.medalLabel(medal);
+  if (!setsBest(lastRun)) return name;
   if (isBetter(score, lastRun.previousBest)) {
     if (name === undefined) return "New best";
     const previous =
@@ -112,6 +153,13 @@ export function progress(lastRun: LastRun, score: Score.Score): string {
       : `New best · ${name}`;
   }
   return name ?? "No medal yet";
+}
+
+/** Whether a run can set its section's best score: a run through every step of a saved section or the whole piece. */
+function setsBest(lastRun: LastRun): boolean {
+  return (
+    lastRun.attempt.sectionId !== "" && lastRun.attempt.partial === undefined
+  );
 }
 
 function isBetter(score: Score.Score, previous: Score.Score | undefined) {
@@ -158,15 +206,29 @@ export function performBreakdown(
   ].join(" · ");
 }
 
-export function note(model: Model): string {
+/** What becomes of the run, or `undefined` for a run over a trouble spot, which needs no note. */
+export function note(model: Model): string | undefined {
   if (model.origin === "Generated")
     return "A run to the end with the hands it asks for lets the app offer it from memory.";
+  if (model.troubleSpot !== undefined) return undefined;
   if (Piece.activeSectionId(model) === undefined)
     return "Save this range as a section to track progress on it.";
+  if (model.lastRun?.attempt.partial === true)
+    return "Recorded in this section's history. Only runs through the whole section count toward its scores.";
   return "Recorded in this section's progress.";
 }
 
+/** What the run went over, with the measure it began at when it began partway through. */
 export function rangeName(session: Session, model: Model): string {
+  const name = activeRangeName(session, model);
+  const from =
+    model.lastRun?.attempt.partial === true && model.score.kind === "Loaded"
+      ? model.score.steps[model.runStart]?.measureNumber
+      : undefined;
+  return from === undefined ? name : `${name}, from measure ${from}`;
+}
+
+function activeRangeName(session: Session, model: Model): string {
   if (model.temporaryRange !== undefined) {
     const [start, end] = model.temporaryRange;
     return Section_.rangeName(start, end);

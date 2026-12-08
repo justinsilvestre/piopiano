@@ -35,7 +35,7 @@ export function ofAttempt(attempt: Attempt): Score {
   }
 }
 
-/** The best score ever earned in a mode with the given hands. */
+/** The best score ever earned in a mode with the given hands, by a run through the whole section. */
 export function best(
   mode: Mode,
   hands: Hands,
@@ -45,7 +45,12 @@ export function best(
     sortBy(
       (score) => [score.percent, perfectRank(score)],
       attempts
-        .filter((attempt) => attempt.mode === mode && attempt.hands === hands)
+        .filter(
+          (attempt) =>
+            attempt.mode === mode &&
+            attempt.hands === hands &&
+            attempt.partial === undefined,
+        )
         .map(ofAttempt),
     ),
   );

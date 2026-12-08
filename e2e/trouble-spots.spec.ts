@@ -50,7 +50,7 @@ test("a Learn run with wrong notes names their measures and outlines them on the
 
   const summary = page.getByRole("dialog", { name: "Learn summary" });
   await expect(summary.getByText("Mistakes in measures 1 and 3")).toBeVisible();
-  await summary.getByRole("button", { name: "Back to score" }).click();
+  await summary.getByRole("button", { name: "Close" }).click();
 
   await expect(
     page.getByRole("button", { name: "Measure 1, 1 mistake" }),
@@ -63,7 +63,11 @@ test("a Learn run with wrong notes names their measures and outlines them on the
   await page.keyboard.press("Escape");
 
   await openSectionDetails(page, "Whole piece");
-  await page.getByRole("button", { name: /^Show mistakes from / }).click();
+  await page
+    .getByRole("button", {
+      name: /^Show mistakes from \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
+    })
+    .click();
   await expect(outlinedMeasures(page)).toHaveCount(2);
 });
 
@@ -102,7 +106,8 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
 
   const summary = page.getByRole("dialog", { name: "Learn summary" });
   await expect(summary.getByText("Mistakes in measures 5 and 6")).toBeVisible();
-  await summary.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await summary.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
 
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–6" }),
@@ -113,9 +118,9 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
     ...eightBarsKeys([4, 5, 6], "Right"),
     ...eightBarsKeys([7], "Right").slice(0, 1),
   ]);
-  await summary.getByRole("button", { name: "Play with both hands" }).click();
+  await expect(summary.getByText("New medal")).toHaveCount(0);
+  await page.keyboard.press(" ");
 
-  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText("Play: G2 G4")).toBeVisible();
   await playSteps(page, [
     ...eightBarsKeys([4, 5, 6], "Both"),
@@ -128,8 +133,28 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   await expect(
     page.getByRole("button", { name: "Section: Whole piece" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText("Play: G2 G4")).toBeVisible();
   await playSteps(page, eightBarsKeys([4, 5, 6, 7, 8], "Both"));
-  await expect(summary.getByText("Learn · Whole piece")).toBeVisible();
+  await expect(
+    summary.getByText("Learn · Whole piece, from measure 4"),
+  ).toBeVisible();
+  await expect(summary.getByText("New medal")).toHaveCount(0);
+});
+
+test("a run stopped partway marks its mistakes so far and records nothing", async ({
+  page,
+}) => {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, [...eightBarsKeys([1], "Both"), [61]]);
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByRole("dialog", { name: "Learn summary" })).toHaveCount(
+    0,
+  );
+  await expect(outlinedMeasures(page)).toHaveCount(1);
+  await openSectionDetails(page, "Whole piece");
+  await expect(page.getByText("Not practiced yet.")).toBeVisible();
 });

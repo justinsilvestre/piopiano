@@ -1,9 +1,11 @@
 /** The mistakes shown on the score after a run, or for a past attempt chosen in a section's history. */
 
+import { range } from "#core/basics.ts";
 import { sortBy } from "#core/compare.ts";
 import { toList } from "#core/dict.ts";
 import type { Json } from "#core/json.ts";
 import * as Mistakes from "#state/progress/mistakes.ts";
+import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import * as Pitch from "#state/scales/pitch.ts";
 import type { Hands } from "#state/score/hand.ts";
 import {
@@ -27,6 +29,28 @@ export function measureCounts(review: Review): [number, number][] {
   );
 }
 
+/** The printed number of the first measure with mistakes, or `undefined` when there are none. */
+export function firstMeasure(review: Review): number | undefined {
+  return measureCounts(review)[0]?.[0];
+}
+
+/** The review narrowed to the steps of the given measures and their mistakes. */
+export function within(measures: MeasureRange, review: Review): Review {
+  const steps = review.steps.filter(
+    (step) =>
+      step.measureNumber >= measures.first &&
+      step.measureNumber <= measures.last,
+  );
+  const indices = new Set(steps.map((step) => step.index));
+  return {
+    ...review,
+    steps,
+    mistakes: review.mistakes.filter((stepMistakes) =>
+      indices.has(stepMistakes.step),
+    ),
+  };
+}
+
 /** Each measure with mistakes and its count, such as "5:2,12:1", or nothing when there is no review. */
 export function mistakeMeasuresAttribute(review: Review | undefined): string {
   return review === undefined
@@ -36,11 +60,31 @@ export function mistakeMeasuresAttribute(review: Review | undefined): string {
         .join(",");
 }
 
-/** Where the mistakes were made, as in "Mistakes in measures 5, 12, and 13", or `undefined` when there were none. */
+/**
+ * Where the mistakes were made, as in "Mistakes in measures 5–7 and 12", or `undefined` when there were none.
+ * Three or more consecutive measures are named as a range.
+ */
 export function measuresSentence(review: Review): string | undefined {
-  const measures = measureCounts(review).map(([measure]) => String(measure));
+  const measures = measureCounts(review).map(([measure]) => measure);
   if (measures.length === 0) return undefined;
-  return `Mistakes in ${measures.length === 1 ? "measure" : "measures"} ${Format.joinWithAnd(measures)}`;
+  const ranges = consecutiveRuns(measures).flatMap(([first, last]) =>
+    last - first >= 2
+      ? [`${first}–${last}`]
+      : range(first, last).map((measure) => String(measure)),
+  );
+  return `Mistakes in ${measures.length === 1 ? "measure" : "measures"} ${Format.joinWithAnd(ranges)}`;
+}
+
+/** Ascending numbers grouped into runs of consecutive numbers, each given by its first and last number. */
+function consecutiveRuns(numbers: readonly number[]): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const number of numbers) {
+    const previous = runs.at(-1);
+    if (previous !== undefined && previous[1] === number - 1)
+      previous[1] = number;
+    else runs.push([number, number]);
+  }
+  return runs;
 }
 
 /**

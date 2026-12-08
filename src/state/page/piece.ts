@@ -18,6 +18,8 @@ import * as NoteColors from "#state/noteColors.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Review } from "#state/page/pieceReview.ts";
+import * as PieceReview from "#state/page/pieceReview.ts";
+import * as PieceSummary from "#state/page/pieceSummary.ts";
 import * as PieceTroubleSpot from "#state/page/pieceTroubleSpot.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
 import type * as PlayEngine from "#state/play/engine.ts";
@@ -71,7 +73,11 @@ export type Model = Readonly<{
   lastRun: LastRun | undefined;
   review: Review | undefined;
   troubleSpot: TroubleSpotPractice | undefined;
+  reveal: Reveal | undefined;
 }>;
+
+/** A request to scroll a measure into view. Each request has a new serial number, so that asking again for the same measure scrolls again. */
+export type Reveal = Readonly<{ measure: number; serial: number }>;
 
 /** A trouble spot being practiced as the temporary range, with the run that found it. */
 export type TroubleSpotPractice = PieceTroubleSpot.Practice<Mode>;
@@ -285,6 +291,7 @@ export function init(piece: Piece): Model {
     lastRun: undefined,
     review: undefined,
     troubleSpot: undefined,
+    reveal: undefined,
   };
 }
 
@@ -838,19 +845,22 @@ function respond(
     case ActionType.PIECE_SHOW_MISTAKES_PRESSED:
       return showMistakes(session, action.attempt, model);
     case ActionType.PIECE_SUMMARY_DISMISSED:
-      return pageUpdated({
-        ...model,
-        activity: { kind: "Idle" },
-        cursor: model.runStart,
-      });
+      return pageUpdated(
+        revealMistakes({
+          ...model,
+          activity: { kind: "Idle" },
+          cursor: model.runStart,
+        }),
+      );
     case ActionType.PIECE_TROUBLE_SPOT_CHOSEN:
       return practiceTroubleSpot(session, model);
     case ActionType.PIECE_BOTH_HANDS_PRESSED:
-      return respond(
-        session,
-        actions.pieceHandsChosen("Both"),
-        respond(session, actions.pieceSummaryDismissed(), model)[0],
-      );
+      return startMode(session, {
+        ...model,
+        activity: { kind: "Idle" },
+        cursor: model.runStart,
+        hands: "Both",
+      });
     case ActionType.PIECE_BACK_TO_SECTION_PRESSED:
       return backToSection(session, model);
     case ActionType.PIECE_SHORTCUT_PRESSED:
@@ -957,7 +967,10 @@ function startMode(session: Session.Session, model: Model): Next {
   }
 }
 
-/** Stops any run, returning the cursor to where it began. A Learn or Perform run stopped early is not recorded. */
+/**
+ * Stops any run, returning the cursor to where it began.
+ * A Learn or Perform run stopped early is not recorded, but its mistakes so far are kept for review.
+ */
 function stop(model: Model): PageUpdate<Model, never> {
   const stopped: Model = {
     ...model,
@@ -965,6 +978,7 @@ function stop(model: Model): PageUpdate<Model, never> {
     cursor: model.runStart,
     correctMidis: [],
     wrongMidi: undefined,
+    review: reviewSoFar(model) ?? model.review,
   };
   switch (model.activity.kind) {
     case "Listening":
@@ -984,18 +998,21 @@ function stop(model: Model): PageUpdate<Model, never> {
 
 function shortcut(session: Session.Session, key: string, model: Model): Next {
   const { activity } = model;
+  const summaryShown =
+    activity.kind === "LearnSummary" || activity.kind === "PerformSummary";
   if (key === "Escape") {
     if (model.openMenu !== "NoMenu" || model.sectionOffer !== undefined)
       return pageUpdated(closeMenu({ ...model, sectionOffer: undefined }));
     if (model.rangePick.kind !== "NotPicking")
       return pageUpdated({ ...model, rangePick: { kind: "NotPicking" } });
+    if (summaryShown)
+      return respond(session, actions.pieceSummaryDismissed(), model);
     return stop(model);
   }
   if (key === " ") {
     if (activity.kind === "Listening")
       return respond(session, actions.piecePausePressed(), model);
-    if (activity.kind === "LearnSummary" || activity.kind === "PerformSummary")
-      return respond(session, actions.pieceAgainPressed(), model);
+    if (summaryShown) return mainSummaryAction(session, model);
     return startOrResume(session, model);
   }
   if (key === "1")
@@ -1007,16 +1024,38 @@ function shortcut(session: Session.Session, key: string, model: Model): Next {
   return pageUpdated(model);
 }
 
+/** Takes the summary's main action, the one it highlights. */
+function mainSummaryAction(session: Session.Session, model: Model): Next {
+  const main =
+    model.lastRun === undefined
+      ? undefined
+      : PieceSummary.summaryActions(session, model, model.lastRun)[0];
+  return main === undefined
+    ? pageUpdated(model)
+    : respond(session, PieceSummary.summaryActionMessage(main), model);
+}
+
 function ignoredTargets(key: string): readonly string[] {
   return key === " "
     ? ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"]
     : ["INPUT", "TEXTAREA", "SELECT"];
 }
 
-/** Makes the range the model now names active, with the cursor at its start. Any trouble spot practice ends. */
+/**
+ * Makes the range the model now names active, with the cursor at its start.
+ * Any trouble spot practice ends, and the mode, hands, and tempo of the run that found it come back.
+ */
 function selectRange(session: Session.Session, model: Model): Next {
+  const practice = model.troubleSpot;
   const stopped: Model = {
     ...model,
+    ...(practice === undefined
+      ? {}
+      : {
+          mode: practice.mode,
+          hands: practice.hands,
+          tempoPercent: practice.tempoPercent,
+        }),
     activity: { kind: "Idle" },
     correctMidis: [],
     wrongMidi: undefined,
@@ -1030,6 +1069,9 @@ function selectRange(session: Session.Session, model: Model): Next {
       runStart: rangeStartIndex(session, stopped),
     },
     [SoundEffect.stopPlayback()],
+    practice === undefined
+      ? []
+      : [{ kind: "ModeRemembered", mode: practice.mode }],
   );
 }
 
@@ -1148,7 +1190,10 @@ function withoutTroubleSpotSection(sectionId: string, model: Model): Model {
     : model;
 }
 
-/** Selects the offered trouble spot as a temporary range, in Learn mode with the hands that stumbled, ready to run. */
+/**
+ * Selects the offered trouble spot as a temporary range, in Learn mode with the hands that stumbled, ready to run.
+ * The mistakes within it stay marked until the run starts.
+ */
 function practiceTroubleSpot(session: Session.Session, model: Model): Next {
   const offer = troubleSpotOffer(model);
   if (offer === undefined) return pageUpdated(model);
@@ -1174,7 +1219,16 @@ function practiceTroubleSpot(session: Session.Session, model: Model): Next {
     tempoPercent: model.tempoPercent,
   } satisfies TroubleSpotPractice;
   return pageUpdated(
-    { ...selected, mode: "Learn", hands: offer.hands, troubleSpot },
+    {
+      ...selected,
+      mode: "Learn",
+      hands: offer.hands,
+      troubleSpot,
+      review:
+        model.review === undefined
+          ? undefined
+          : PieceReview.within(offer.range, model.review),
+    },
     effects,
     [{ kind: "ModeRemembered", mode: "Learn" }],
   );
@@ -1182,27 +1236,29 @@ function practiceTroubleSpot(session: Session.Session, model: Model): Next {
 
 /**
  * Selects the section a trouble spot was found in again, with the mode, hands, and tempo of the run that found it,
- * and the cursor where the trouble spot's practice began, or at the section's start when that lies before it.
+ * and starts a run where the trouble spot's practice began, or at the section's start when that lies before it.
  */
 function backToSection(session: Session.Session, model: Model): Next {
   const practice = model.troubleSpot;
   if (practice === undefined) return pageUpdated(model);
-  const [selected, effects] = respond(
+  const [selected, effects, requests] = respond(
     session,
     actions.pieceSectionSelected(practice.sectionId),
-    {
-      ...model,
-      mode: practice.mode,
-      hands: practice.hands,
-      tempoPercent: practice.tempoPercent,
-    },
+    model,
   );
   const cursor =
     firstStepOfMeasure(practice.range.first, activeSteps(session, selected))
       ?.index ?? selected.cursor;
-  return pageUpdated({ ...selected, cursor, runStart: cursor }, effects, [
-    { kind: "ModeRemembered", mode: practice.mode },
-  ]);
+  const [started, startEffects, startRequests] = startMode(session, {
+    ...selected,
+    cursor,
+    runStart: cursor,
+  });
+  return pageUpdated(
+    started,
+    [...effects, ...startEffects],
+    [...requests, ...startRequests],
+  );
 }
 
 function moveTo(session: Session.Session, step: Step.Step, model: Model): Next {
@@ -1645,26 +1701,26 @@ function applyEvent(
       } satisfies Engine.Summary;
       const durationMs = session.now - startedAt;
       const lastPassed = activeSteps(session, model).slice(-1);
-      const build = learnAttempt(model, summary, durationMs, startedAt);
+      const whole = coversEveryStep(session, model, summary.stepsCompleted);
+      const build = partialUnless(
+        whole,
+        learnAttempt(model, summary, durationMs, startedAt),
+      );
       return pageUpdated(
-        {
+        revealMistakes({
           ...model,
           activity: { kind: "LearnSummary", summary, durationMs },
           correctMidis: [],
           wrongMidi: undefined,
           lastRun: lastRunOf(session, model, build),
           review: runReview(session, model, summary),
-        },
+        }),
         [
           ...ownSound,
           ...accompaniment(session, model, lastPassed),
           SoundEffect.stopPlayback(),
         ],
-        attemptRequests(
-          model,
-          coversEveryStep(session, model, summary.stepsCompleted),
-          build,
-        ),
+        attemptRequests(model, whole, build),
       );
     }
   }
@@ -1723,6 +1779,15 @@ function learnAttempt(
     startedAt,
     durationMs,
     mistakes: summary.mistakes,
+    partial: undefined,
+  });
+}
+
+/** Marks the attempts a builder makes as partial, unless the run went through every step of its range. */
+function partialUnless(whole: boolean, build: AttemptBuilder): AttemptBuilder {
+  return (sectionId) => ({
+    ...build(sectionId),
+    partial: whole ? undefined : true,
   });
 }
 
@@ -1782,7 +1847,47 @@ function showMistakes(
           steps: activeSteps(session, selected),
           mistakes: attempt.mistakes,
         };
-  return pageUpdated({ ...selected, review }, effects, requests);
+  return pageUpdated(
+    revealMistakes({ ...selected, review }),
+    effects,
+    requests,
+  );
+}
+
+/** Asks the score to scroll to the first measure with mistakes under review, if there is one. */
+function revealMistakes(model: Model): Model {
+  const measure =
+    model.review === undefined
+      ? undefined
+      : PieceReview.firstMeasure(model.review);
+  return measure === undefined
+    ? model
+    : {
+        ...model,
+        reveal: { measure, serial: (model.reveal?.serial ?? 0) + 1 },
+      };
+}
+
+/** The mistakes of a Learn or Perform run so far, over the steps it has reached, or `undefined` when no such run is under way. */
+function reviewSoFar(model: Model): Review | undefined {
+  const { activity } = model;
+  switch (activity.kind) {
+    case "Learning": {
+      const { engine } = activity;
+      const reached = Engine.currentStep(engine)?.index ?? model.cursor;
+      return {
+        hands: engine.hands,
+        steps: engine.steps.filter(
+          (step) => step.index >= model.runStart && step.index <= reached,
+        ),
+        mistakes: Engine.mistakes(engine),
+      };
+    }
+    case "Performing":
+      return PiecePlay.reviewSoFar(activity);
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -1851,24 +1956,24 @@ function finishPlaying(
 ): Next {
   const summary = PiecePlay.finish(run);
   const durationMs = session.now - PiecePlay.startedAt(run);
-  const build = performAttempt(model, run, summary, durationMs);
+  const whole = coversEveryStep(
+    session,
+    model,
+    unique(summary.perNote.map((note) => note.stepIndex)).length,
+  );
+  const build = partialUnless(
+    whole,
+    performAttempt(model, run, summary, durationMs),
+  );
   return pageUpdated(
-    {
+    revealMistakes({
       ...model,
       activity: { kind: "PerformSummary", summary, durationMs },
       lastRun: lastRunOf(session, model, build),
       review: runReview(session, model, summary),
-    },
+    }),
     [],
-    attemptRequests(
-      model,
-      coversEveryStep(
-        session,
-        model,
-        unique(summary.perNote.map((note) => note.stepIndex)).length,
-      ),
-      build,
-    ),
+    attemptRequests(model, whole, build),
   );
 }
 
@@ -1891,6 +1996,7 @@ function performAttempt(
     startedAt: PiecePlay.startedAt(run),
     durationMs,
     mistakes: summary.mistakes,
+    partial: undefined,
   });
 }
 

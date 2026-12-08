@@ -5,11 +5,11 @@ import type { Review } from "#state/page/pieceReview.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
 
-/** Four measures of four quarter notes in the right hand, with the given mistakes. */
+/** Six measures of four quarter notes in the right hand, with the given mistakes. */
 function review(mistakes: readonly StepMistakes[]): Review {
   return {
     hands: "Both",
-    steps: range(0, 15).map((index) =>
+    steps: range(0, 23).map((index) =>
       step(index, index * 0.25, [note("RightHand", 60 + index)]),
     ),
     mistakes,
@@ -51,8 +51,47 @@ describe("PieceReview.measuresSentence", () => {
     ).toBe("Mistakes in measures 1, 2, and 4");
   });
 
+  it("joins three or more consecutive measures into a range", () => {
+    expect(
+      PieceReview.measuresSentence(
+        review([wrongAt(0), wrongAt(4), wrongAt(8)]),
+      ),
+    ).toBe("Mistakes in measures 1–3");
+  });
+
+  it("names ranges and single measures together", () => {
+    expect(
+      PieceReview.measuresSentence(
+        review([wrongAt(0), wrongAt(4), wrongAt(8), wrongAt(20)]),
+      ),
+    ).toBe("Mistakes in measures 1–3 and 6");
+  });
+
   it("says nothing for a run without mistakes", () => {
     expect(PieceReview.measuresSentence(review([]))).toBeUndefined();
+  });
+});
+
+describe("PieceReview.firstMeasure", () => {
+  it("is the lowest-numbered measure with mistakes", () => {
+    expect(PieceReview.firstMeasure(review([wrongAt(12), wrongAt(5)]))).toBe(2);
+  });
+
+  it("is undefined for a run without mistakes", () => {
+    expect(PieceReview.firstMeasure(review([]))).toBeUndefined();
+  });
+});
+
+describe("PieceReview.within", () => {
+  it("keeps only the mistakes in the given measures", () => {
+    expect(
+      PieceReview.mistakeMeasuresAttribute(
+        PieceReview.within(
+          { first: 2, last: 3 },
+          review([wrongAt(0), wrongAt(5), wrongAt(9), wrongAt(13)]),
+        ),
+      ),
+    ).toBe("2:1,3:1");
   });
 });
 

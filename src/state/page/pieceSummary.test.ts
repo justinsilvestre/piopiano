@@ -159,3 +159,92 @@ describe("PieceSummary.summaryActions", () => {
     });
   });
 });
+
+/** "Part A" divided into "A1", measures 1–3, and "A2", measures 4–6. */
+const nested: Session = {
+  ...session,
+  data: {
+    ...session.data,
+    sections: [
+      ...parts,
+      { ...Section.wholePiece("piece", 1, 3), id: "A1", name: "A1" },
+      { ...Section.wholePiece("piece", 4, 6), id: "A2", name: "A2" },
+    ],
+  },
+};
+
+describe("PieceSummary.summaryActionLabel", () => {
+  describe("after the last section within another reaches Gold", () => {
+    it("offers to play all of the section it lies within", () => {
+      const model = {
+        ...afterPartA(),
+        selectedSectionId: "A2",
+        review: undefined,
+      };
+      expect(
+        PieceSummary.summaryActions(nested, model, run(0.96)).map(
+          PieceSummary.summaryActionLabel,
+        )[0],
+      ).toBe("Play all of Part A ›");
+    });
+  });
+});
+
+describe("PieceSummary.progress", () => {
+  const score = { percent: 1, perfect: true };
+
+  it("claims a new medal for a run that sets one", () => {
+    expect(PieceSummary.progress(run(1), score)).toBe("New medal · Perfect");
+  });
+
+  it("names only the medal of a run over a range that is not a saved section", () => {
+    const overRange = run(1);
+    expect(
+      PieceSummary.progress(
+        { ...overRange, attempt: { ...overRange.attempt, sectionId: "" } },
+        score,
+      ),
+    ).toBe("Perfect");
+  });
+
+  it("names only the medal of a run over part of its section", () => {
+    const partway = run(1);
+    expect(
+      PieceSummary.progress(
+        { ...partway, attempt: { ...partway.attempt, partial: true } },
+        score,
+      ),
+    ).toBe("Perfect");
+  });
+});
+
+describe("PieceSummary.note", () => {
+  it("says nothing after a run over a trouble spot", () => {
+    expect(PieceSummary.note(practicing("A"))).toBeUndefined();
+  });
+
+  it("says that a run over part of a section sets no scores", () => {
+    const partway = run(0.9);
+    expect(
+      PieceSummary.note({
+        ...afterPartA(),
+        lastRun: { ...partway, attempt: { ...partway.attempt, partial: true } },
+      }),
+    ).toBe(
+      "Recorded in this section's history. Only runs through the whole section count toward its scores.",
+    );
+  });
+});
+
+describe("PieceSummary.rangeName", () => {
+  it("names the measure a run over part of its section began at", () => {
+    const partway = run(0.9);
+    expect(
+      PieceSummary.rangeName(session, {
+        ...afterPartA(),
+        runStart: 8,
+        lastRun: { ...partway, attempt: { ...partway.attempt, partial: true } },
+      }),
+    ).toBe("Part A, from measure 3");
+  });
+});

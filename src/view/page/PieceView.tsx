@@ -8,6 +8,11 @@ import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import {
+  type SummaryAction,
+  summaryActionLabel,
+  summaryActionMessage,
+} from "#state/page/pieceSummary.ts";
+import {
   cursorBoxSchema,
   cursorState,
   divisionsAttribute,
@@ -67,7 +72,10 @@ export function PieceView({
 
 // STATUS
 
-/** A line under the section bar, shown only when there is something to say: what to tap next while picking measures, the notes awaited while learning, or the count-in. */
+/**
+ * A line under the section bar, shown only when there is something to say: what to tap next while picking measures,
+ * the notes awaited while learning, the count-in, or the trouble spot of the mistakes on the score.
+ */
 function RunStatus({ session, model }: { session: Session; model: Model }) {
   const content = statusContent(session, model);
   if (content.length === 0) return null;
@@ -117,7 +125,30 @@ function statusContent(session: Session, model: Model): ReactNode[] {
         Count-in…
       </span>,
     ];
-  return [];
+  const offer =
+    activity.kind === "Idle" ? Piece.troubleSpotOffer(model) : undefined;
+  return offer === undefined
+    ? []
+    : [
+        <PracticeTroubleSpot
+          key="trouble-spot"
+          action={{ kind: "PracticeTroubleSpot", range: offer.range }}
+        />,
+      ];
+}
+
+/** Offers the trouble spot of the mistakes on the score, once the summary that first offered it is closed. */
+function PracticeTroubleSpot({ action }: { action: SummaryAction }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button"
+      onClick={() => dispatch(summaryActionMessage(action))}
+    >
+      {summaryActionLabel(action)}
+    </button>
+  );
 }
 
 function FinishDivision({ disabled }: { disabled: boolean }) {
@@ -212,6 +243,10 @@ function PieceScoreSheet({
         "suggestion-starts": suggestionStartsAttribute(model.suggestions),
         "cursor-state": cursorState(model),
         "mistake-measures": PieceReview.mistakeMeasuresAttribute(model.review),
+        "reveal-measure":
+          model.reveal === undefined
+            ? ""
+            : `${model.reveal.measure}@${model.reveal.serial}`,
         "tapped-measure":
           model.sectionOffer === undefined
             ? ""

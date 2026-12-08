@@ -17,6 +17,7 @@ function learn(accuracy: number): Attempt {
     startedAt: 0,
     durationMs: 1000,
     mistakes: undefined,
+    partial: undefined,
   };
 }
 
@@ -39,6 +40,7 @@ function perform(
     startedAt: 0,
     durationMs: 1000,
     mistakes: undefined,
+    partial: undefined,
   };
 }
 
@@ -174,6 +176,15 @@ describe("Progress.Score", () => {
           learn(0.9),
         ])?.percent,
       ).toEqual(0.9);
+    });
+
+    it("ignores runs that did not cover the whole section", () => {
+      expect(
+        Score.best("LearnMode", "Both", [
+          learn(0.5),
+          { ...learn(1), partial: true },
+        ])?.percent,
+      ).toEqual(0.5);
     });
 
     it("prefers a perfect run to an equal score", () => {

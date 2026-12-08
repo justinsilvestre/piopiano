@@ -7,8 +7,8 @@ import {
   performBreakdown,
   progress,
   rangeName,
-  type SummaryAction,
   summaryActionLabel,
+  summaryActionMessage,
   summaryActions,
   target,
 } from "#state/page/pieceSummary.ts";
@@ -72,6 +72,8 @@ function Card({
   const score = Score.ofAttempt(lastRun.attempt);
   const mistakes =
     model.review === undefined ? undefined : measuresSentence(model.review);
+  const progressLine = progress(lastRun, score);
+  const noteLine = note(model);
   return (
     <div
       className="summary"
@@ -82,7 +84,9 @@ function Card({
       <div className="summary-score">
         <Medal mode={mode} score={score} />
         <div>
-          <p className="summary-progress">{progress(lastRun, score)}</p>
+          {progressLine === undefined ? null : (
+            <p className="summary-progress">{progressLine}</p>
+          )}
           <p className="medal-target">{target(score)}</p>
         </div>
       </div>
@@ -90,14 +94,16 @@ function Card({
         <p className="summary-mistakes">{mistakes}</p>
       )}
       <p className="summary-breakdown">{breakdown}</p>
-      <p className="summary-note">{note(model)}</p>
+      {noteLine === undefined ? null : (
+        <p className="summary-note">{noteLine}</p>
+      )}
       <div className="button-row">
         {summaryActions(session, model, lastRun).map((action, position) => (
           // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
           <button
             key={action.kind}
             className={position === 0 ? "button button-primary" : "button"}
-            onClick={() => dispatch(actionFor(action))}
+            onClick={() => dispatch(summaryActionMessage(action))}
           >
             {summaryActionLabel(action)}
           </button>
@@ -107,24 +113,9 @@ function Card({
           className="button button-quiet"
           onClick={() => dispatch(actions.pieceSummaryDismissed())}
         >
-          Back to score
+          Close
         </button>
       </div>
     </div>
   );
-}
-
-function actionFor(action: SummaryAction) {
-  switch (action.kind) {
-    case "NextSection":
-      return actions.pieceNextSectionPressed(action.section.id);
-    case "PracticeTroubleSpot":
-      return actions.pieceTroubleSpotChosen();
-    case "BothHands":
-      return actions.pieceBothHandsPressed();
-    case "BackToSection":
-      return actions.pieceBackToSectionPressed();
-    case "Again":
-      return actions.pieceAgainPressed();
-  }
 }

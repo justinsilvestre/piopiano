@@ -58,6 +58,7 @@ function attempt(id: string): Attempt {
     startedAt: 5,
     durationMs: 1000,
     mistakes: undefined,
+    partial: undefined,
   };
 }
 
