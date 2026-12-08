@@ -28,6 +28,7 @@ export type SummaryAction =
 /**
  * The actions the summary offers besides returning to the score, the main one first.
  * After a run over a trouble spot, the main action leads on once the run reaches Gold: to both hands, then back to the section.
+ * After a run that started partway through its section, going again from the section's start leads.
  * After any other run, the next section leads when the run reached Gold, and otherwise the trouble spot, if one is offered.
  */
 export function summaryActions(
@@ -56,7 +57,9 @@ export function summaryActions(
       ? nextSection(session, model)
       : undefined;
   const offer = Piece.troubleSpotOffer(model);
+  const isPartial = lastRun.attempt.partialFrom !== undefined;
   return [
+    ...(isPartial ? [again] : []),
     ...(next === undefined
       ? []
       : [
@@ -69,7 +72,7 @@ export function summaryActions(
     ...(offer === undefined
       ? []
       : [{ kind: "PracticeTroubleSpot", range: offer.range } as const]),
-    again,
+    ...(isPartial ? [] : [again]),
   ];
 }
 

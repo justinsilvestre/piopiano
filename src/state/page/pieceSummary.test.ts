@@ -127,6 +127,18 @@ describe("PieceSummary.summaryActions", () => {
     });
   });
 
+  describe("after a run at Gold that started partway through its section", () => {
+    it("offers to go again first, beside the next section", () => {
+      const partway = run(0.96);
+      expect(
+        labels(
+          { ...afterPartA(), review: undefined },
+          { ...partway, attempt: { ...partway.attempt, partialFrom: 3 } },
+        ),
+      ).toEqual(["Go again", "Next: Part B ›"]);
+    });
+  });
+
   describe("after a run over a trouble spot below Gold", () => {
     it("offers to go again first", () => {
       expect(labels(practicing("A"), run(0.8, "LeftOnly"))).toEqual([
