@@ -29,6 +29,7 @@ import { extractMeasures } from "#web/score-measures.ts";
 import { parseMistakeMeasures } from "#web/score-mistake-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
 import { colorNotes } from "#web/score-note-colors.ts";
+import { revealedMeasureNumber } from "#web/score-reveal-measure.ts";
 import {
   type Extent,
   scrollDistance,
@@ -71,6 +72,7 @@ type Ghost = {
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
  * `mistake-measures` (comma-separated `number:count` pairs for measures to outline with their number of mistakes, such as `5:2`),
+ * `reveal-measure` (a measure number and a serial, such as `5@2`: whenever it changes, the page is scrolled to bring that measure fully into view),
  * `no-cursor`, which, when present as the score is drawn, leaves the cursor out, and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
@@ -95,6 +97,7 @@ export class ScoreSheet extends HTMLElement {
     "highlight-measures",
     "tapped-measure",
     "mistake-measures",
+    "reveal-measure",
   ];
 
   private xmlValue = "";
@@ -125,6 +128,8 @@ export class ScoreSheet extends HTMLElement {
   /** The vertical extent of each line of music, in pixels from the top of the element. */
   private systemBoxes: Extent[] = [];
   private isRevealPending = false;
+  /** The last value of `reveal-measure` whose measure was scrolled into view. */
+  private revealedValue = "";
   /** Whether a single line was too narrow to scroll the cursor into view when it last tried. */
   private isScrollAlongPending = false;
 
@@ -200,6 +205,7 @@ export class ScoreSheet extends HTMLElement {
       this.paintCursorState();
       this.scrollAhead();
     }
+    if (name === "reveal-measure") this.revealMeasure();
   }
 
   private isSingleLine(): boolean {
@@ -592,6 +598,25 @@ export class ScoreSheet extends HTMLElement {
     }
     this.paintRange();
     this.drawGhosts();
+    this.revealMeasure();
+  }
+
+  /**
+   * Scrolls the page so that the measure named by `reveal-measure` is fully in view below any sticky header, unless it is already,
+   * once for each new value of the attribute.
+   */
+  private revealMeasure() {
+    const value = this.getAttribute("reveal-measure") ?? "";
+    const number = revealedMeasureNumber(value);
+    if (number === undefined || value === this.revealedValue) return;
+    const element = this.overlay.querySelector(
+      `.score-sheet-measure[data-measure="${number}"]`,
+    );
+    if (!element) return;
+    this.revealedValue = value;
+    const { top, bottom } = element.getBoundingClientRect();
+    const distance = scrollDistance([{ top, bottom }], visibleArea());
+    if (distance !== 0) window.scrollBy({ top: distance, behavior: "smooth" });
   }
 
   private paintRange() {
