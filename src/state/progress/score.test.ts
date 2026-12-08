@@ -16,6 +16,7 @@ function learn(accuracy: number): Attempt {
     stepsPlayed: 10,
     startedAt: 0,
     durationMs: 1000,
+    mistakes: undefined,
   };
 }
 
@@ -37,6 +38,7 @@ function perform(
     stepsPlayed: 10,
     startedAt: 0,
     durationMs: 1000,
+    mistakes: undefined,
   };
 }
 

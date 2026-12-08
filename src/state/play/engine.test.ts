@@ -545,4 +545,47 @@ describe("Play.Engine", () => {
       ).toEqual([48]);
     });
   });
+
+  describe("when finished with mistakes", () => {
+    it("reports the wrong keys struck at each step", () => {
+      expect(
+        summaryAfter(
+          [
+            [1.0, 60],
+            [1.5, 61],
+            [1.5, 62],
+          ],
+          twoSteps,
+        ).mistakes,
+      ).toEqual([{ step: 1, wrong: [61], missed: [] }]);
+    });
+
+    it("reports the required notes not played", () => {
+      expect(summaryAfter([[1.0, 60]], twoSteps).mistakes).toEqual([
+        { step: 1, wrong: [], missed: [62] },
+      ]);
+    });
+
+    it("reports a wrong key struck outside every window at the step due nearest", () => {
+      expect(
+        summaryAfter(
+          [
+            [1.0, 60],
+            [1.28, 65],
+            [1.5, 62],
+          ],
+          twoSteps,
+        ).mistakes,
+      ).toEqual([{ step: 1, wrong: [65], missed: [] }]);
+    });
+
+    it("identifies steps by their index", () => {
+      const later = twoSteps.map(
+        ([given, due]) => [{ ...given, index: given.index + 4 }, due] as const,
+      );
+      expect(summaryAfter([[1.0, 60]], later).mistakes).toEqual([
+        { step: 5, wrong: [], missed: [62] },
+      ]);
+    });
+  });
 });

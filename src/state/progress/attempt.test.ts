@@ -20,6 +20,7 @@ function attempt(
     stepsPlayed: 12,
     startedAt: 99,
     durationMs: 12000,
+    mistakes: undefined,
   };
 }
 
@@ -47,6 +48,24 @@ describe("Progress.Attempt", () => {
       expect(roundTrip(attempt("PerformMode", 0.75))).toEqual(
         ok(attempt("PerformMode", 0.75)),
       );
+    });
+  });
+
+  describe("when encoded with mistakes", () => {
+    it("returns the same mistakes", () => {
+      const withMistakes = {
+        ...attempt("PerformMode", 0.75),
+        mistakes: [{ step: 3, wrong: [61, 61], missed: [64] }],
+      };
+      expect(roundTrip(withMistakes)).toEqual(ok(withMistakes));
+    });
+  });
+
+  describe("when encoded without mistakes", () => {
+    it("leaves the mistakes field out", () => {
+      expect(
+        Object.keys(Attempt.encode(attempt("LearnMode", undefined)) as object),
+      ).not.toContain("mistakes");
     });
   });
 
@@ -83,6 +102,17 @@ describe("Progress.Attempt", () => {
             startedAt: 0,
             durationMs: 10,
           },
+        ),
+      ).toEqual(ok(undefined));
+    });
+  });
+
+  describe("when decoding a record written before mistakes were kept", () => {
+    it("has no mistakes", () => {
+      expect(
+        parse(
+          Attempt.schema.transform((decoded) => decoded.mistakes),
+          Attempt.encode(attempt("LearnMode", undefined)),
         ),
       ).toEqual(ok(undefined));
     });

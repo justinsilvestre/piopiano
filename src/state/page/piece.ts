@@ -1525,6 +1525,7 @@ function applyEvent(
         wrongCount: event.wrongCount,
         stepsCompleted: event.stepsCompleted,
         hands: event.hands,
+        mistakes: event.mistakes,
       } satisfies Engine.Summary;
       const durationMs = session.now - startedAt;
       const lastPassed = activeSteps(session, model).slice(-1);
@@ -1604,6 +1605,7 @@ function learnAttempt(
     stepsPlayed: summary.stepsCompleted,
     startedAt,
     durationMs,
+    mistakes: summary.mistakes,
   });
 }
 
@@ -1731,6 +1733,7 @@ function performAttempt(
     stepsPlayed: summary.stepsPlayed,
     startedAt: PiecePlay.startedAt(run),
     durationMs,
+    mistakes: summary.mistakes,
   });
 }
 

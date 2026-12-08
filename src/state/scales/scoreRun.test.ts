@@ -33,6 +33,7 @@ function run(item: ItemType, hands: Hands): ProgressAttempt {
     stepsPlayed: 15,
     startedAt: 5000,
     durationMs: 9000,
+    mistakes: undefined,
   };
 }
 

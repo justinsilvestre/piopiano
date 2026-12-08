@@ -19,6 +19,7 @@ export function learn(pieceId: string, accuracy: number): Attempt {
     stepsPlayed: 10,
     startedAt: 0,
     durationMs: 1000,
+    mistakes: undefined,
   };
 }
 

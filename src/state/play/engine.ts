@@ -11,6 +11,7 @@ import { range } from "#core/basics.ts";
 import { sortBy } from "#core/compare.ts";
 import * as Dict from "#core/dict.ts";
 import * as SetOps from "#core/set.ts";
+import type { StepMistakes } from "#state/progress/mistakes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
 import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
@@ -34,7 +35,11 @@ type State = Readonly<{
   cursor: number;
   closedCount: number;
   wrongCount: number;
+  strayKeys: readonly StrayKey[];
 }>;
+
+/** A wrong key struck outside every step's window, with the time in seconds it was struck. */
+type StrayKey = Readonly<{ seconds: number; midi: number }>;
 
 /**
  * A step with its due time, the notes it requires, and what was struck within its window.
@@ -76,6 +81,7 @@ export type Marks = Readonly<{
  * and `flow` the share of steps with required notes at which any key at all was struck.
  * `notes` and `flow` are 1 when there is nothing to count, and `timing` is `undefined` when no note was played with the right pitch.
  * `stepsPlayed` is the number of steps with required notes at which any key was struck.
+ * `mistakes` holds the wrong keys and missed notes of each step, a wrong key struck outside every window counting at the step due nearest.
  */
 export type Summary = Readonly<{
   notes: number;
@@ -85,6 +91,7 @@ export type Summary = Readonly<{
   stepsPlayed: number;
   hands: Hands;
   perNote: readonly NoteResult[];
+  mistakes: readonly StepMistakes[];
 }>;
 
 export type NoteResult = Readonly<{
@@ -106,6 +113,7 @@ export function start(
     cursor: 0,
     closedCount: 0,
     wrongCount: 0,
+    strayKeys: [],
   };
 }
 
@@ -174,7 +182,40 @@ export function finish(engine: Engine): Summary {
     stepsPlayed,
     hands: state.config.hands,
     perNote,
+    mistakes: mistakesOf(state),
   };
+}
+
+function mistakesOf(state: State): StepMistakes[] {
+  const strayByPosition = new Map<number, number[]>();
+  for (const stray of state.strayKeys) {
+    const position = nearestTo(stray.seconds, requiringSlots(state))?.[0];
+    if (position !== undefined)
+      strayByPosition.set(position, [
+        ...(strayByPosition.get(position) ?? []),
+        stray.midi,
+      ]);
+  }
+  return state.slots
+    .map((slot, position) => ({
+      step: slot.step.index,
+      wrong: [
+        ...SetOps.toList(slot.wrong),
+        ...(strayByPosition.get(position) ?? []),
+      ],
+      missed: missedMidis(slot),
+    }))
+    .filter(
+      (stepMistakes) =>
+        stepMistakes.wrong.length > 0 || stepMistakes.missed.length > 0,
+    );
+}
+
+/** The steps with required notes, each with its position. */
+function requiringSlots(state: State): (readonly [number, Slot])[] {
+  return state.slots
+    .map((slot, position) => [position, slot] as const)
+    .filter(([, slot]) => hasRequiredNotes(slot));
 }
 
 export function marks(position: number, engine: Engine): Marks {
@@ -319,7 +360,11 @@ function strikeBetweenSteps(
   )
     return [state, { kind: "Ignored" }];
   return [
-    { ...state, wrongCount: state.wrongCount + 1 },
+    {
+      ...state,
+      wrongCount: state.wrongCount + 1,
+      strayKeys: [...state.strayKeys, { seconds, midi }],
+    },
     { kind: "Wrong", step: undefined, midi },
   ];
 }
