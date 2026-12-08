@@ -53,6 +53,15 @@ export function date(zone: Zone, time: Posix): string {
   return `${Time.toYear(zone, time)}-${month}-${day}`;
 }
 
+/** A date with the time of day, for example "2026-12-08 18:21". */
+export function dateAndTime(zone: Zone, time: Posix): string {
+  const minutes = modBy(24 * 60, idiv(time, 60000) + zone.offsetMinutes);
+  const clock = [idiv(minutes, 60), modBy(60, minutes)]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return `${date(zone, time)} ${clock}`;
+}
+
 /** The day of a moment as seen from now: "Today", "Yesterday", or a date such as "Nov 3", with the year when it is another year. */
 export function shortDay(zone: Zone, now: Posix, time: Posix): string {
   const moment = Calendar.dayKey(zone, time);

@@ -58,6 +58,20 @@ describe("Ui.Format", () => {
     });
   });
 
+  describe("dateAndTime", () => {
+    it("gives the date and the time of day in 24-hour form", () => {
+      expect(
+        Format.dateAndTime(Time.utc, at(2026, 12, 8, 7) + 5 * 60000),
+      ).toEqual("2026-12-08 07:05");
+    });
+
+    it("gives the time of day in the given zone", () => {
+      expect(
+        Format.dateAndTime({ offsetMinutes: 90 }, at(2026, 12, 8, 23)),
+      ).toEqual("2026-12-09 00:30");
+    });
+  });
+
   describe("calendarDay", () => {
     it("gives the weekday, month, day, and year", () => {
       expect(Format.calendarDay([2026, 11, 9])).toEqual("Mon, Nov 9, 2026");

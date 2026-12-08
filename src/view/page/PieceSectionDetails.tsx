@@ -221,7 +221,7 @@ function HistoryRow({
   attempt: Attempt;
 }) {
   const values = [
-    ["date", Format.date(session.zone, attempt.startedAt)],
+    ["date", Format.dateAndTime(session.zone, attempt.startedAt)],
     ["mode", Attempt_.modeLabel(attempt.mode)],
     ["hands", Hand.handsLabel(attempt.hands)],
     ["tempo", `${attempt.tempoPercent}%`],
@@ -242,7 +242,7 @@ function HistoryRow({
   );
 }
 
-/** Shows an attempt's mistakes on the score. Its accessible name carries the attempt's date, since every row has the same button. */
+/** Shows an attempt's mistakes on the score. Its accessible name carries the attempt's date and time, since every row has the same button. */
 function ShowMistakes({
   session,
   attempt,
@@ -255,7 +255,7 @@ function ShowMistakes({
     <button
       type="button"
       className="button-small-quiet"
-      aria-label={`Show mistakes from ${Format.date(session.zone, attempt.startedAt)}`}
+      aria-label={`Show mistakes from ${Format.dateAndTime(session.zone, attempt.startedAt)}`}
       onClick={() => dispatch(actions.pieceShowMistakesPressed(attempt))}
     >
       Show mistakes
