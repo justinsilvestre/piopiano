@@ -138,7 +138,12 @@ function stepHeads(
       position,
     );
     return [...new Set(stepMistakes.wrong)].flatMap((midi) => {
-      const hand = Mistakes.handOfKey(midi, referenceNotes) ?? "RightHand";
+      const hand =
+        Mistakes.handOfKey(
+          midi,
+          Mistakes.requiredNotes(review.hands, step),
+          referenceNotes,
+        ) ?? "RightHand";
       const earlierNotes = notesUpTo(stepsByIndex, step).filter(
         (note) => note.hand === hand,
       );
