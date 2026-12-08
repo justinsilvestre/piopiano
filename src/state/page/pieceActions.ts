@@ -102,6 +102,12 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_NEXT_SECTION_PRESSED, sectionId }) as const,
   pieceSummaryDismissed: () =>
     ({ type: ActionType.PIECE_SUMMARY_DISMISSED }) as const,
+  pieceTroubleSpotChosen: () =>
+    ({ type: ActionType.PIECE_TROUBLE_SPOT_CHOSEN }) as const,
+  pieceBothHandsPressed: () =>
+    ({ type: ActionType.PIECE_BOTH_HANDS_PRESSED }) as const,
+  pieceBackToSectionPressed: () =>
+    ({ type: ActionType.PIECE_BACK_TO_SECTION_PRESSED }) as const,
   pieceShowMistakesPressed: (attempt: Attempt) =>
     ({ type: ActionType.PIECE_SHOW_MISTAKES_PRESSED, attempt }) as const,
   pieceShortcutPressed: (key: string) =>
