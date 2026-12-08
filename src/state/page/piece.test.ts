@@ -1019,6 +1019,21 @@ describe("Piece.update practicing a trouble spot", () => {
     });
   });
 
+  describe("when they go back to the section after changing the tempo while the summary was shown", () => {
+    it("restores the tempo of the run that found the trouble spot", () => {
+      expect(
+        modelAfter12(
+          [
+            actions.pieceTempoChanged(50),
+            actions.pieceTroubleSpotChosen(),
+            actions.pieceBackToSectionPressed(),
+          ],
+          stumbledInPartB(),
+        ).tempoPercent,
+      ).toBe(80);
+    });
+  });
+
   describe("when they go again after the run back in the section", () => {
     it("starts from the section's start", () => {
       expect(
