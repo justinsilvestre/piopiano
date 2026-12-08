@@ -24,6 +24,14 @@ export function quantity(
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+/** Items joined into a phrase, as in "5, 12, and 13". */
+export function joinWithAnd(items: readonly string[]): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0] as string;
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
 /** A duration in milliseconds as minutes and seconds, for example "3m 05s". */
 export function duration(ms: number): string {
   const totalSeconds = idiv(ms, 1000);

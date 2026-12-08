@@ -91,4 +91,14 @@ describe("Ui.Format", () => {
       expect(Format.monthName(12)).toEqual("Dec");
     });
   });
+
+  describe("joinWithAnd", () => {
+    it("joins two items with and", () => {
+      expect(Format.joinWithAnd(["5", "12"])).toEqual("5 and 12");
+    });
+
+    it("joins three items with commas and a final and", () => {
+      expect(Format.joinWithAnd(["5", "12", "13"])).toEqual("5, 12, and 13");
+    });
+  });
 });

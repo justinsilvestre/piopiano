@@ -10,6 +10,7 @@ import * as Facets from "#state/library/facets.ts";
 import * as Genre from "#state/library/genre.ts";
 import * as Period from "#state/library/period.ts";
 import * as PieceGrade from "#state/sightReading/pieceGrade.ts";
+import * as Format from "#state/ui/format.ts";
 
 /** Why nothing matches, naming the search and the chips: "Nothing called "nocturne" is at Grade 2." */
 export function explanation(selection: Selection): string {
@@ -18,9 +19,9 @@ export function explanation(selection: Selection): string {
   if (search !== undefined && chosen.length === 0)
     return `Nothing is called ${quoted(search)}.`;
   if (search !== undefined)
-    return `Nothing called ${quoted(search)} is ${joinWithAnd(chosen)}.`;
+    return `Nothing called ${quoted(search)} is ${Format.joinWithAnd(chosen)}.`;
   if (chosen.length === 0) return "The library is empty.";
-  return `Nothing is ${joinWithAnd(chosen)}.`;
+  return `Nothing is ${Format.joinWithAnd(chosen)}.`;
 }
 
 /** With a grade chosen, the easiest grade at which pieces match everything else: "Pieces called "nocturne" start at Grade 4." */
@@ -120,11 +121,4 @@ function gradePhrase(grade: number): string {
   if (grade <= 0) return "at Initial grade";
   if (grade >= PieceGrade.beyond) return "beyond Grade 8";
   return `at ${PieceGrade.label(grade)}`;
-}
-
-function joinWithAnd(items: readonly string[]): string {
-  if (items.length === 0) return "";
-  if (items.length === 1) return items[0] as string;
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
