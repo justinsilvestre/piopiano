@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - src-tauri/**
+      - e2e-desktop/**
       - package.json
       - package-lock.json
       - mise.toml
@@ -34,7 +35,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential file patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential file patchelf webkit2gtk-driver xvfb
       - uses: jdx/mise-action@v5
       - if: runner.os == 'macOS'
         run: mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -43,6 +44,10 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npx tauri build ${{ matrix.args }}
+      - if: runner.os == 'Linux'
+        run: |
+          cargo install tauri-driver --locked
+          xvfb-run npm run test:desktop
       - uses: actions/upload-artifact@v7
         with:
           name: bundles-${{ matrix.os }}

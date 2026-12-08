@@ -21,6 +21,7 @@
     "build:desktop": "tauri build",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:desktop": "vitest run --config e2e-desktop/vitest.config.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
