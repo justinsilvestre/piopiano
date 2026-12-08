@@ -11,6 +11,7 @@ import {
   cursorBoxSchema,
   cursorState,
   divisionsAttribute,
+  encodeGhosts,
   encodeMarks,
   measureBoxSchema,
   suggestionStartsAttribute,
@@ -196,6 +197,7 @@ function PieceScoreSheet({
       properties={{
         xml: model.piece.musicXml,
         marks: encodeMarks(model),
+        ghosts: encodeGhosts(model),
         noteColoring: Piece.noteColoring(
           session.data.settings.noteColors,
           model,

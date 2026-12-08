@@ -704,11 +704,15 @@ score-sheet {
   pointer-events: none;
 }
 
-/* Faint note heads past the cursor, above anything laid over the score. */
+/*
+ * Note heads drawn beside those of the score, above anything laid over it.
+ * They darken what lies beneath them rather than cover it, so that the score's own notes show through where they meet.
+ */
 .score-sheet-ghosts {
   position: absolute;
   inset: 0;
   z-index: 2;
+  mix-blend-mode: multiply;
   pointer-events: none;
 }
 
@@ -730,6 +734,16 @@ score-sheet {
   font-weight: 600;
   line-height: 1;
   transform: translateY(-50%) rotate(20deg);
+}
+
+/* A wrong key played, drawn solid in the color of wrong notes. */
+.score-sheet-ghost.is-wrong {
+  border: none;
+  background: var(--color-wrong);
+}
+
+.score-sheet-ghost.is-wrong .score-sheet-ghost-accidental {
+  color: var(--color-wrong);
 }
 
 .score-sheet-measure {

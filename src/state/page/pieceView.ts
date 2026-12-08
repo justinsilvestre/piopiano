@@ -73,6 +73,13 @@ export function encodeMarks(model: Model): Json {
   };
 }
 
+/** The note heads drawn for the wrong keys of the mistakes being reviewed, outside a Perform run. */
+export function encodeGhosts(model: Model): Json {
+  if (model.activity.kind === "Performing" || model.review === undefined)
+    return [];
+  return PieceReview.wrongHeads(model.review);
+}
+
 function stepMarksFields(marks: Marks) {
   return {
     correct: marks.correct,

@@ -57,9 +57,61 @@ describe("PieceReview.measuresSentence", () => {
 });
 
 describe("PieceReview.marks", () => {
-  it("marks the wrong and missed keys of each step with mistakes, and none as correct", () => {
+  it("marks the missed keys of each step with mistakes, and leaves its other notes unmarked", () => {
     expect(
       PieceReview.marks(review([{ step: 3, wrong: [70], missed: [63] }])),
-    ).toEqual([{ index: 3, correct: [], wrong: [70], missed: [63] }]);
+    ).toEqual([{ index: 3, correct: [], wrong: [], missed: [63] }]);
+  });
+});
+
+const wrongKeysAt = (index: number, wrong: number[]): StepMistakes => ({
+  step: index,
+  wrong,
+  missed: [],
+});
+
+describe("PieceReview.wrongHeads", () => {
+  it("draws a wrong key beside its step's note, a letter name higher for each letter it lies above", () => {
+    expect(PieceReview.wrongHeads(review([wrongKeysAt(3, [65])]))).toEqual([
+      { index: 3, midi: 63, letterSteps: 2, tone: "Wrong" },
+    ]);
+  });
+
+  it("writes the accidental a wrong key needs", () => {
+    expect(PieceReview.wrongHeads(review([wrongKeysAt(3, [66])]))).toEqual([
+      { index: 3, midi: 63, letterSteps: 2, accidental: "♯", tone: "Wrong" },
+    ]);
+  });
+
+  it("writes a natural where an earlier note in the measure altered the letter", () => {
+    expect(PieceReview.wrongHeads(review([wrongKeysAt(3, [60])]))).toEqual([
+      { index: 3, midi: 63, letterSteps: -1, accidental: "♮", tone: "Wrong" },
+    ]);
+  });
+
+  it("draws one head for a key played wrongly more than once", () => {
+    expect(
+      PieceReview.wrongHeads(review([wrongKeysAt(3, [65, 65])])),
+    ).toHaveLength(1);
+  });
+
+  it("draws a head for each wrong key at a step", () => {
+    expect(
+      PieceReview.wrongHeads(review([wrongKeysAt(3, [65, 58])])),
+    ).toHaveLength(2);
+  });
+
+  it("measures a wrong key from the step's note nearest to it", () => {
+    expect(
+      PieceReview.wrongHeads({
+        hands: "Both",
+        steps: [step(0, 0, [note("LeftHand", 48), note("RightHand", 72)])],
+        mistakes: [wrongKeysAt(0, [71])],
+      }),
+    ).toEqual([{ index: 0, midi: 72, letterSteps: -1, tone: "Wrong" }]);
+  });
+
+  it("leaves out steps the review does not hold", () => {
+    expect(PieceReview.wrongHeads(review([wrongKeysAt(40, [65])]))).toEqual([]);
   });
 });

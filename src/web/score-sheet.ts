@@ -9,6 +9,7 @@ import type { NoteColoring } from "#state/score/noteColoring.ts";
 import { safely } from "#web/safely.ts";
 import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
+import { ghostBox, ghostCenters } from "#web/score-ghost-place.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
@@ -32,20 +33,23 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 /** A color for one note head, by the cursor index of its step and its key. */
 type NoteFill = { index: number; midi: number; fill: string };
 /**
- * A faint note head drawn at the step with cursor index `atIndex`, as many letter names above (or, if negative, below) a head already drawn,
- * named by the cursor index of its step and its key, with the accidental written before it, if any. Only a score on a single line draws them.
+ * A note head drawn as many letter names above (or, if negative, below) a head already drawn,
+ * named by the cursor index of its step and its key, with the accidental written before it, if any.
+ * It is drawn faint at the step with cursor index `atIndex`, which only a score on a single line can place,
+ * or, without `atIndex`, at its own step, in line with the step's heads where it clears them and otherwise just after them. A `tone` of `"Wrong"` draws it in the color of wrong notes.
  */
 type Ghost = {
   index: number;
   midi: number;
   letterSteps: number;
   accidental?: string;
-  atIndex: number;
+  atIndex?: number;
+  tone?: "Wrong";
 };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`, `noteColoring`, the colors notes are drawn in when note colors are on, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, faint note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * Properties: `xml`, `marks`, `noteColoring`, the colors notes are drawn in when note colors are on, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, extra note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
@@ -142,6 +146,7 @@ export class ScoreSheet extends HTMLElement {
       this.overlay.className = "score-sheet-overlay";
       this.ghostLayer = document.createElement("div");
       this.ghostLayer.className = "score-sheet-ghosts";
+      this.ghostLayer.setAttribute("aria-hidden", "true");
       this.append(this.container, this.overlay, this.ghostLayer);
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
@@ -670,28 +675,46 @@ export class ScoreSheet extends HTMLElement {
     this.ghostLayer.replaceChildren();
     if (!osmd) return;
     const halfSpace = (PIXELS_PER_UNIT * osmd.Zoom) / 2;
-    const top = this.getBoundingClientRect().top;
-    for (const ghost of this.ghostsValue) {
-      const head = this.headsAt(ghost.index).find(
-        ([midi]) => midi === ghost.midi,
-      )?.[1];
-      const left = this.stepLefts[ghost.atIndex];
-      if (!head || left === undefined) continue;
+    const indexes = new Set(this.ghostsValue.map((ghost) => ghost.index));
+    for (const index of indexes) this.drawStepGhosts(index, halfSpace);
+  }
+
+  /** Draws the ghosts measured from the heads of one step. */
+  private drawStepGhosts(index: number, halfSpace: number) {
+    const origin = this.getBoundingClientRect();
+    const heads = this.headsAt(index).map(([midi, head]) => {
       const rect = head.getBoundingClientRect();
-      const element = document.createElement("div");
-      element.className = "score-sheet-ghost";
-      element.style.left = `${left - rect.width / 2}px`;
-      element.style.top = `${rect.top - top - ghost.letterSteps * halfSpace}px`;
-      element.style.width = `${rect.width}px`;
-      element.style.height = `${rect.height}px`;
-      if (ghost.accidental !== undefined) {
-        const accidental = document.createElement("span");
-        accidental.className = "score-sheet-ghost-accidental";
-        accidental.textContent = ghost.accidental;
-        accidental.style.fontSize = `${rect.height * 2.2}px`;
-        element.append(accidental);
-      }
-      this.ghostLayer.append(element);
+      const box = {
+        left: rect.left - origin.left,
+        top: rect.top - origin.top,
+        width: rect.width,
+        height: rect.height,
+      };
+      return [midi, box] as const;
+    });
+    const placed = this.ghostsValue.flatMap((ghost) => {
+      const head = heads.find(([midi]) => midi === ghost.midi)?.[1];
+      if (ghost.index !== index || !head) return [];
+      const center = head.left + head.width / 2;
+      const box = ghostBox(head, ghost.letterSteps, halfSpace, center);
+      return [{ ghost, box, hasAccidental: ghost.accidental !== undefined }];
+    });
+    const besideHeads = placed.filter(
+      ({ ghost }) => ghost.atIndex === undefined,
+    );
+    const centers = ghostCenters(
+      heads.map(([, box]) => box),
+      besideHeads,
+      halfSpace,
+    );
+    for (const { ghost, box } of placed) {
+      const center =
+        ghost.atIndex === undefined
+          ? centers[besideHeads.findIndex((each) => each.ghost === ghost)]
+          : this.stepLefts[ghost.atIndex];
+      if (center === undefined) continue;
+      const moved = { ...box, left: center - box.width / 2 };
+      this.ghostLayer.append(ghostElement(moved, ghost));
     }
   }
 
@@ -702,6 +725,27 @@ export class ScoreSheet extends HTMLElement {
     element.classList.add("note-marked");
     showGlow(element, false);
   }
+}
+
+function ghostElement(
+  box: { left: number; top: number; width: number; height: number },
+  ghost: Ghost,
+): HTMLDivElement {
+  const element = document.createElement("div");
+  element.className = "score-sheet-ghost";
+  element.classList.toggle("is-wrong", ghost.tone === "Wrong");
+  element.style.left = `${box.left}px`;
+  element.style.top = `${box.top}px`;
+  element.style.width = `${box.width}px`;
+  element.style.height = `${box.height}px`;
+  if (ghost.accidental !== undefined) {
+    const accidental = document.createElement("span");
+    accidental.className = "score-sheet-ghost-accidental";
+    accidental.textContent = ghost.accidental;
+    accidental.style.fontSize = `${box.height * 2.2}px`;
+    element.append(accidental);
+  }
+  return element;
 }
 
 /**
