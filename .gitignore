@@ -7,8 +7,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
-ios/
-android/
 benchmarks/reference-scores/
 .claude/worktrees/
 .cache/
