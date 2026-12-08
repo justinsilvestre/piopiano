@@ -159,7 +159,9 @@ In development builds, `/dev/scales` shows every scale and arpeggio of a level w
 
 ## Desktop and mobile apps
 
-The web app will be wrapped with Tauri, which builds desktop apps for macOS, Windows, and Linux and mobile apps for iOS and Android from one project. Tauri shows the app in the operating system's own web view, so only the parts that web views do not all offer are replaced. They are isolated now:
+The web app is wrapped with Tauri, which builds desktop apps for macOS, Windows, and Linux and mobile apps for iOS and Android from one project. The project is in `src-tauri/`. So far it builds the desktop apps, which show the built site unchanged; the mobile apps and the native parts below are still to come.
+
+Tauri shows the app in the operating system's own web view, so only the parts that web views do not all offer will be replaced. They are isolated now:
 
 - **MIDI**: a native implementation of `MidiBackend`, used on every platform Tauri builds for, since the web views of macOS, iOS, and Linux offer no Web MIDI. On the desktop it is written in Rust with the `midir` crate, over CoreMIDI, Windows MIDI, and ALSA. On mobile it is a Tauri plugin over CoreMIDI (Swift) and the Android MIDI API (Kotlin). Note-on and note-off events carry the operating system's arrival time, converted to the page's clock, so that the delay of passing an event from the native side to the page does not shift the user's presses against playback. The native side also keeps the screen awake while the user plays.
 - **Assistant requests**: sent through Tauri's HTTP plugin rather than `fetch`, as described above. The app's permissions must allow any address, since the user enters the server's.

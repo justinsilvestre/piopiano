@@ -10,7 +10,9 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 - `src/view/` — the React components that draw the state.
 - `src/core/` — general helpers on lists, maps, sets, JSON decoding, time, and random numbers.
 - `src/web/` — the entry point, the browser side of the app's effects (MIDI, audio, storage, files, assistant, and more, in `src/web/effects/`), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
+- `src-tauri/` — the Tauri project that wraps the built site as a desktop app: its settings, icons, and Rust entry point.
 - `e2e/` — Playwright end-to-end tests and score fixtures.
+- `e2e-desktop/` — a smoke test of the built desktop app.
 - `scripts/` — the build script for the built-in pieces' analyses, and the code that runs parts of the app in Node.
 - `benchmarks/` — measurements of key finding and section suggestions against local reference scores.
 - `public/built-in/` — the built-in pieces, their manifest, their grades, and their exercise index.
@@ -18,7 +20,7 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 
 ## Setup
 
-Requires [Mise](https://mise.jdx.dev/), which installs the pinned Node version.
+Requires [Mise](https://mise.jdx.dev/), which installs the pinned versions of Node and Rust. Rust is needed only for the desktop app, as are the [system packages Tauri lists for your platform](https://tauri.app/start/prerequisites/).
 
 ```bash
 mise install && npm install
@@ -31,6 +33,12 @@ npm run dev
 ```
 
 Serves on all interfaces, so another device on the LAN can open the app at `http://<your-ip>:5173`. MIDI access in the browser needs a secure context: `localhost` works directly; for another device use HTTPS or a browser flag that treats the LAN origin as secure.
+
+```bash
+npm run dev:desktop
+```
+
+Opens the desktop app on the same development server, which it starts itself, so stop `npm run dev` first. The app reloads as the web code changes and is rebuilt when the Rust code does.
 
 In development, a **Feedback** button in the bottom-left corner sends a note together with a log of recent MIDI activity and of the app's actions and effects to the dev server, which saves it as `docs/feedback-<time>.tmp.md`. This is meant for testing on a device without developer tools, such as a tablet.
 
@@ -53,10 +61,13 @@ npm run lint        # Biome
 npm run typecheck   # TypeScript
 npm test            # Vitest
 npm run test:e2e    # Playwright (builds and serves the app first)
+npm run test:desktop  # smoke test of the desktop app (build it first)
 npm run format      # fix formatting
 ```
 
-Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
+Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push, apart from the desktop smoke test.
+
+The desktop smoke test launches the app that `npm run build:desktop` built and checks that it opens and draws a score. It runs on Linux only, and needs [`tauri-driver`](https://tauri.app/develop/tests/webdriver/) (`cargo install tauri-driver --locked`) and `WebKitWebDriver` (the `webkit2gtk-driver` package on Debian and Ubuntu). Without a display, run it as `xvfb-run npm run test:desktop`. The Desktop workflow runs it whenever a pull request changes `src-tauri/`, `e2e-desktop/`, or the dependencies.
 
 The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing either version in the code (`version` in `src/state/sightReading/analysis.ts` for how pieces are segmented and their candidate excerpts described, `indexingVersion` in `src/state/sightReading/pieceIndex.ts` for what is worked out from the candidates, such as the levels' fits and the grades), rebuild these files and commit them. Only new and changed pieces are analysed:
 
@@ -106,4 +117,17 @@ This reads each score with the app's own code in Node, reports the shares of key
 npm run build
 ```
 
-The output in `dist/` is a static site. Desktop and mobile apps built with Tauri are planned; see the architecture document.
+The output in `dist/` is a static site.
+
+```bash
+npm run build:desktop
+```
+
+Builds the site and then the desktop app for the platform you are on, and writes its installers to `src-tauri/target/release/bundle/`: a `.dmg` on macOS, `.msi` and `.exe` installers on Windows, and `.deb`, `.rpm`, and AppImage packages on Linux. The desktop app cannot yet receive notes from a MIDI keyboard on macOS and Linux, whose web views offer no Web MIDI. Mobile apps are planned; see the architecture document.
+
+## Releases
+
+1. Set the new version in `package.json` and in `src-tauri/Cargo.toml`.
+2. Tag that commit `v<version>` and push the tag.
+
+The Desktop workflow then builds the app on macOS (for both Apple silicon and Intel), Windows, and Linux, and attaches the installers to a draft release on GitHub, to be reviewed and published by hand. The installers are not signed, so macOS and Windows warn before opening them.
