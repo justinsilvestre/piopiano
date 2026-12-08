@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { range } from "#core/basics.ts";
-import { note, step } from "#state/fixtures.ts";
+import { chord, note, step } from "#state/fixtures.ts";
 import type { Review } from "#state/page/pieceReview.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
@@ -152,5 +152,82 @@ describe("PieceReview.wrongHeads", () => {
 
   it("leaves out steps the review does not hold", () => {
     expect(PieceReview.wrongHeads(review([wrongKeysAt(40, [65])]))).toEqual([]);
+  });
+});
+
+/** A measure in which the left hand holds a chord struck on the first beat while the right hand goes on alone. */
+const heldChord = [
+  step(0, 0, [note("RightHand", 72), ...chord("LeftHand", [43, 50, 55])]),
+  step(1, 0.25, [note("RightHand", 71)]),
+  step(2, 0.5, [note("RightHand", 69)]),
+];
+
+describe("PieceReview.wrongHeads for a hand without a note at the step", () => {
+  it("draws the key on its hand's staff, measured from the staff's top line", () => {
+    expect(
+      PieceReview.wrongHeads({
+        hands: "Both",
+        steps: heldChord,
+        mistakes: [wrongKeysAt(2, [51])],
+      }),
+    ).toEqual([
+      {
+        index: 2,
+        staff: "lower",
+        letterSteps: -3,
+        accidental: "♭",
+        tone: "Wrong",
+      },
+    ]);
+  });
+
+  it("measures the key from the step's nearest note when the hand's staff has no treble or bass clef", () => {
+    const otherClef = heldChord.map((each) => ({
+      ...each,
+      clefs: { upper: "Treble", lower: "OtherClef" } as const,
+    }));
+    expect(
+      PieceReview.wrongHeads({
+        hands: "Both",
+        steps: otherClef,
+        mistakes: [wrongKeysAt(2, [51])],
+      }),
+    ).toEqual([
+      {
+        index: 2,
+        midi: 69,
+        letterSteps: -10,
+        accidental: "♭",
+        tone: "Wrong",
+      },
+    ]);
+  });
+});
+
+describe("PieceReview.wrongHeads under an octave sign", () => {
+  it("draws the key on its hand's staff as written under the sign its hand last played under", () => {
+    const shifted = heldChord.map((each) => ({
+      ...each,
+      notes: each.notes.map((eachNote) =>
+        eachNote.hand === "LeftHand"
+          ? { ...eachNote, octaveShift: -1 }
+          : eachNote,
+      ),
+    }));
+    expect(
+      PieceReview.wrongHeads({
+        hands: "Both",
+        steps: shifted,
+        mistakes: [wrongKeysAt(2, [51])],
+      }),
+    ).toEqual([
+      {
+        index: 2,
+        staff: "lower",
+        letterSteps: 4,
+        accidental: "♭",
+        tone: "Wrong",
+      },
+    ]);
   });
 });

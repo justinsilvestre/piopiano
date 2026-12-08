@@ -48,12 +48,12 @@ describe("Progress.handAtFault", () => {
     ).toBeUndefined();
   });
 
-  it("is the only hand with notes at the step of a wrong key", () => {
+  it("is the hand whose first notes lie nearest to a wrong key played before that hand begins", () => {
     expect(
       handAtFault("Both", rightFirst, measure1, [
         { step: 0, wrong: [40], missed: [] },
       ]),
-    ).toBe("RightHand");
+    ).toBe("LeftHand");
   });
 
   it("is undefined when only one hand has notes in the measures", () => {
@@ -75,5 +75,20 @@ describe("Progress.handAtFault", () => {
 
   it("is undefined when there are no mistakes in the measures", () => {
     expect(handAtFault("Both", steps, measure1, [])).toBeUndefined();
+  });
+});
+
+describe("Progress.handAtFault with a hand holding a note", () => {
+  it("is the hand whose last notes lie nearest to a wrong key at a step where it does not strike", () => {
+    const held = [
+      step(0, 0, [note("RightHand", 72), note("LeftHand", 50)]),
+      step(1, 0.25, [note("RightHand", 71)]),
+      step(2, 0.5, [note("RightHand", 69), note("LeftHand", 50)]),
+    ];
+    expect(
+      handAtFault("Both", held, measure1, [
+        { step: 1, wrong: [51], missed: [] },
+      ]),
+    ).toBe("LeftHand");
   });
 });

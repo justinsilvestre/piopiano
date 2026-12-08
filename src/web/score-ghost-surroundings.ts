@@ -1,4 +1,4 @@
-import type { GraphicalNote } from "opensheetmusicdisplay";
+import type { GraphicalMeasure, GraphicalNote } from "opensheetmusicdisplay";
 import { safely } from "#web/safely.ts";
 import type { DrawnNote } from "#web/score-drawn-note.ts";
 
@@ -34,16 +34,22 @@ export function chordGroups(notes: readonly GraphicalNote[]): Element[] {
 
 /**
  * Everything drawn near a step that its ghosts must not cover, in pixels from the top left of `origin`:
- * the accidentals before the step's own heads, and the parts of the notes of the steps on either side.
+ * the accidentals before the step's own heads, the step's rests, and the parts of the notes of the steps on either side.
  */
 export function obstaclesNear(
   index: number,
   notesByIndex: ReadonlyMap<number, readonly GraphicalNote[]>,
   origin: DOMRect,
 ): Box[] {
-  const own = chordGroups(notesByIndex.get(index) ?? []).flatMap((group) => [
-    ...group.querySelectorAll(".vf-modifiers > *"),
-  ]);
+  const ownNotes = notesByIndex.get(index) ?? [];
+  const own = [
+    ...chordGroups(ownNotes).flatMap((group) => [
+      ...group.querySelectorAll(".vf-modifiers > *"),
+    ]),
+    ...chordGroups(ownNotes.filter((note) => note.sourceNote.isRest())).flatMap(
+      (group) => [...group.querySelectorAll(PART_SELECTOR)],
+    ),
+  ];
   const others: Element[] = [];
   for (
     let step = index - NEIGHBOR_STEPS;
@@ -86,14 +92,13 @@ export function columnOf(
 }
 
 /**
- * The measure a note is drawn in, in pixels from the top left of the score sheet, given the pixels per layout unit:
- * the top line of the note's staff, the measure's left and right edges, and where any clef, key, or time signature at its start ends.
+ * Where a measure of one staff is drawn, in pixels from the top left of the score sheet, given the pixels per layout unit:
+ * the staff's top line, the measure's left and right edges, and where any clef, key, or time signature at its start ends.
  */
 export function measurePlaceOf(
-  note: GraphicalNote,
+  measure: GraphicalMeasure,
   scale: number,
 ): { staffTop: number; left: number; right: number; signsEnd: number } {
-  const measure = note.parentVoiceEntry.parentStaffEntry.parentMeasure;
   const position = measure.PositionAndShape.AbsolutePosition;
   return {
     staffTop: position.y * scale,
@@ -101,4 +106,15 @@ export function measurePlaceOf(
     right: (position.x + measure.PositionAndShape.Size.width) * scale,
     signsEnd: (position.x + (measure.beginInstructionsWidth ?? 0)) * scale,
   };
+}
+
+/** The measure a note is drawn in, or, given the position of another staff among all the sheet's staves, the same measure on that staff. */
+export function graphicalMeasureOf(
+  note: GraphicalNote,
+  staffIndex?: number,
+): GraphicalMeasure | undefined {
+  const measure = note.parentVoiceEntry.parentStaffEntry.parentMeasure;
+  return staffIndex === undefined
+    ? measure
+    : measure.parentSourceMeasure.VerticalMeasureList[staffIndex];
 }

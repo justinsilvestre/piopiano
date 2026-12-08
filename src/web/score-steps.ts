@@ -140,6 +140,15 @@ export function midiOf(note: Note): number | null {
   return note.halfTone + MIDI_OFFSET;
 }
 
+/** The position among all the sheet's staves of the piano's upper or lower staff, or -1 when it has none. */
+export function pianoStaffIndexOf(
+  sheet: MusicSheet,
+  staff: keyof Clefs,
+): number {
+  const staves = pianoStavesOf(sheet);
+  return staff === "upper" ? staves.upperIndex : staves.lowerIndex;
+}
+
 function pianoStavesOf(sheet: MusicSheet): PianoStaves {
   const ids = pianoStaffIds(
     sheet.Instruments.map((instrument) => ({

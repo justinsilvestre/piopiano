@@ -44,12 +44,19 @@ export function measureMistakeCounts(
   steps: readonly Step.Step[],
   mistakes: readonly StepMistakes[],
 ): ReadonlyMap<number, number> {
-  const stepsByIndex = new Map(steps.map((step) => [step.index, step]));
+  const positions = new Map(
+    steps.map((step, position) => [step.index, position]),
+  );
   const counts = new Map<number, number>();
   for (const stepMistakes of mistakes) {
-    const step = stepsByIndex.get(stepMistakes.step);
-    if (step === undefined) continue;
-    const count = mistakeCount(hands, step, stepMistakes);
+    const position = positions.get(stepMistakes.step);
+    const step = position === undefined ? undefined : steps[position];
+    if (position === undefined || step === undefined) continue;
+    const count = mistakeCount(
+      requiredNotes(hands, step),
+      handReferenceNotes(hands, steps, position),
+      stepMistakes,
+    );
     if (count > 0)
       counts.set(
         step.measureNumber,
@@ -65,13 +72,12 @@ export function measureMistakeCounts(
  * where a hand that missed all its notes at the step has missed one.
  */
 function mistakeCount(
-  hands: Hands,
-  step: Step.Step,
+  notes: readonly Step.Note[],
+  referenceNotes: readonly Step.Note[],
   stepMistakes: StepMistakes,
 ): number {
-  const notes = requiredNotes(hands, step);
   const wrongHands = [...new Set(stepMistakes.wrong)].map((midi) =>
-    handOfKey(midi, notes),
+    handOfKey(midi, referenceNotes),
   );
   const countedHands = new Set<Hand | undefined>([
     ...wrongHands,
@@ -119,4 +125,27 @@ export function handOfKey(
   notes: readonly Step.Note[],
 ): Hand | undefined {
   return sortBy((note) => Math.abs(note.midi - midi), notes)[0]?.hand;
+}
+
+/**
+ * The notes that tell where each of the given hands is at the step at `position` among `steps`, for finding the hand a wrong key belongs to:
+ * the hand's notes at the step, or, for a hand without notes there, the notes it played last before it, such as a chord it still holds,
+ * or, when it has not played yet, the notes it plays first after it.
+ */
+export function handReferenceNotes(
+  hands: Hands,
+  steps: readonly Step.Step[],
+  position: number,
+): readonly Step.Note[] {
+  return (["RightHand", "LeftHand"] as const).flatMap((hand) => {
+    const handNotes = (step: Step.Step) =>
+      Step.notesFor(hands, step).filter((note) => note.hand === hand);
+    const nearest =
+      steps
+        .slice(0, position + 1)
+        .reverse()
+        .find((step) => handNotes(step).length > 0) ??
+      steps.slice(position + 1).find((step) => handNotes(step).length > 0);
+    return nearest === undefined ? [] : handNotes(nearest);
+  });
 }

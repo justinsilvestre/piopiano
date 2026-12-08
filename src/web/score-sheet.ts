@@ -20,6 +20,7 @@ import {
   type Box,
   boxOf,
   columnOf,
+  graphicalMeasureOf,
   measurePlaceOf,
   obstaclesNear,
 } from "#web/score-ghost-surroundings.ts";
@@ -35,7 +36,12 @@ import {
   scrollDistance,
   sidewaysScroll,
 } from "#web/score-scroll.ts";
-import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
+import {
+  extractSteps,
+  firstStaffIndexOf,
+  midiOf,
+  pianoStaffIndexOf,
+} from "#web/score-steps.ts";
 import { extentsBySystem } from "#web/score-system-extents.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
@@ -53,12 +59,14 @@ type NoteFill = { index: number; midi: number; fill: string };
 /**
  * A note head drawn as many letter names above (or, if negative, below) a head already drawn,
  * named by the cursor index of its step and its key, with the accidental written before it, if any.
+ * Given a `staff` instead of a key, it is measured from the top line of that staff of the piano, at its step.
  * It is drawn faint at the step with cursor index `atIndex`, which only a score on a single line can place,
  * or, without `atIndex`, at its own step, in line with the step's heads where it clears them and otherwise just before them, clear of the notes of other steps, with ledger lines off the staff. A `tone` of `"Wrong"` draws it in the color of wrong notes.
  */
 type Ghost = {
   index: number;
-  midi: number;
+  midi?: number;
+  staff?: "upper" | "lower";
   letterSteps: number;
   accidental?: string;
   atIndex?: number;
@@ -773,14 +781,16 @@ export class ScoreSheet extends HTMLElement {
     );
     const notes = this.notesByIndex.get(index) ?? [];
     const placed = this.ghostsValue.flatMap((ghost) => {
-      const head = heads.find(([midi]) => midi === ghost.midi)?.[1];
-      const note = notes.find((each) => midiOf(each.sourceNote) === ghost.midi);
-      if (ghost.index !== index || !head || !note) return [];
+      const anchor =
+        ghost.index === index
+          ? this.ghostAnchor(ghost, heads, notes, scale)
+          : undefined;
+      if (!anchor) return [];
+      const { head, measure } = anchor;
       const center = head.left + head.width / 2;
       const box = ghostBox(head, ghost.letterSteps, halfSpace, center);
       const accidentalWidth =
         ghost.accidental === undefined ? 0 : head.height * ACCIDENTAL_SHARE;
-      const measure = measurePlaceOf(note, scale);
       return [{ ghost, box, accidentalWidth, measure }];
     });
     const besideHeads = placed.filter(
@@ -858,6 +868,38 @@ export class ScoreSheet extends HTMLElement {
         });
       }
     }
+  }
+
+  /**
+   * The head a ghost is measured from and the measure it is drawn in: the head of the ghost's key at its step,
+   * or for a ghost given a staff, the step's first head moved to sit on that staff's top line.
+   */
+  private ghostAnchor(
+    ghost: Ghost,
+    heads: readonly (readonly [number, Box])[],
+    notes: readonly GraphicalNote[],
+    scale: number,
+  ): { head: Box; measure: ReturnType<typeof measurePlaceOf> } | undefined {
+    if (ghost.staff === undefined) {
+      const head = heads.find(([midi]) => midi === ghost.midi)?.[1];
+      const note = notes.find((each) => midiOf(each.sourceNote) === ghost.midi);
+      const measure = note && graphicalMeasureOf(note);
+      return head && measure
+        ? { head, measure: measurePlaceOf(measure, scale) }
+        : undefined;
+    }
+    const head = heads[0]?.[1];
+    const note = notes[0];
+    const measure =
+      this.osmd &&
+      note &&
+      graphicalMeasureOf(note, pianoStaffIndexOf(this.osmd.Sheet, ghost.staff));
+    if (!head || !measure) return undefined;
+    const place = measurePlaceOf(measure, scale);
+    return {
+      head: { ...head, top: place.staffTop - head.height / 2 },
+      measure: place,
+    };
   }
 
   /** The note heads of the steps near a step, in pixels from the top left of `origin`. */

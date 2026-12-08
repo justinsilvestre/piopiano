@@ -7,7 +7,8 @@ import type { Json } from "#core/json.ts";
 import * as Mistakes from "#state/progress/mistakes.ts";
 import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import * as Pitch from "#state/scales/pitch.ts";
-import type { Hands } from "#state/score/hand.ts";
+import type { Hand, Hands } from "#state/score/hand.ts";
+import type { Clef } from "#state/score/notation.ts";
 import {
   spellPlayedKey,
   writtenPitch,
@@ -102,45 +103,95 @@ export function marks(review: Review): Json[] {
 
 /**
  * A note head for each key played wrongly at a step, once however often it was played, in the form of the score sheet's `ghosts`.
- * Each is placed by how many letter names it lies above (or, if negative, below) the step's note nearest to it,
- * and carries the accidental it would be written with, if any.
+ * Each is drawn on the staff of the hand it belongs to, and carries the accidental it would be written with, if any.
+ * It is placed by how many letter names it lies above (or, if negative, below) the nearest note of that hand at the step,
+ * or, where that hand has no note there, the top line of its staff.
  */
 export function wrongHeads(review: Review): Json[] {
   const stepsByIndex = new Map(review.steps.map((step) => [step.index, step]));
   return review.mistakes.flatMap((stepMistakes) => {
-    const step = stepsByIndex.get(stepMistakes.step);
-    if (step === undefined) return [];
-    return [...new Set(stepMistakes.wrong)].flatMap((midi) =>
-      wrongHead(stepsByIndex, step, midi),
+    const position = review.steps.findIndex(
+      (step) => step.index === stepMistakes.step,
     );
+    const step = review.steps[position];
+    if (step === undefined) return [];
+    const referenceNotes = Mistakes.handReferenceNotes(
+      review.hands,
+      review.steps,
+      position,
+    );
+    return [...new Set(stepMistakes.wrong)].flatMap((midi) => {
+      const hand = Mistakes.handOfKey(midi, referenceNotes) ?? "RightHand";
+      const earlierNotes = notesUpTo(stepsByIndex, step).filter(
+        (note) => note.hand === hand,
+      );
+      const written = spellPlayedKey(
+        midi,
+        step.keySignature.fifths,
+        earlierNotes,
+      );
+      const octaveShift =
+        referenceNotes.find((note) => note.hand === hand)?.octaveShift ?? 0;
+      const place = wrongHeadPlace(step, hand, written.pitch, octaveShift);
+      return place === undefined
+        ? []
+        : [
+            {
+              index: step.index,
+              ...place,
+              ...(written.accidental === undefined
+                ? {}
+                : { accidental: accidentalSign(written.accidental) }),
+              tone: "Wrong",
+            },
+          ];
+    });
   });
 }
 
-function wrongHead(
-  stepsByIndex: ReadonlyMap<number, Step>,
+/** The written pitch of the top line of a staff with each clef the app reads. */
+const TOP_LINES: Readonly<Partial<Record<Clef, Pitch.Pitch>>> = {
+  Treble: { spelling: { letter: "F", alteration: 0 }, octave: 5 },
+  Bass: { spelling: { letter: "A", alteration: 0 }, octave: 3 },
+};
+
+/**
+ * Where to draw a head of the given pitch for a hand at a step: from the hand's note there nearest to it,
+ * or else from the top line of the hand's staff, written `octaveShift` octaves lower as under an octave sign,
+ * or, under a clef the app does not read, from the step's note nearest to it.
+ */
+function wrongHeadPlace(
   step: Step,
-  midi: number,
-): Json[] {
-  const anchor = nearestNote(step.notes, midi);
+  hand: Hand,
+  pitch: Pitch.Pitch,
+  octaveShift: number,
+):
+  | Readonly<{ midi: number; letterSteps: number }>
+  | Readonly<{ staff: "upper" | "lower"; letterSteps: number }>
+  | undefined {
+  const midi = Pitch.midi(pitch);
+  const staff = hand === "RightHand" ? "upper" : "lower";
+  const topLine = TOP_LINES[step.clefs[staff]];
+  const handNotes = step.notes.filter((note) => note.hand === hand);
+  const anchor = nearestNote(
+    handNotes.length === 0 && topLine === undefined ? step.notes : handNotes,
+    midi,
+  );
   const anchorPitch =
     anchor === undefined ? undefined : writtenPitch(anchor)[0];
-  if (anchor === undefined || anchorPitch === undefined) return [];
-  const earlierNotes = notesUpTo(stepsByIndex, step).filter(
-    (note) => note.hand === anchor.hand,
-  );
-  const written = spellPlayedKey(midi, step.keySignature.fifths, earlierNotes);
-  return [
-    {
-      index: step.index,
+  if (anchor !== undefined && anchorPitch !== undefined)
+    return {
       midi: anchor.midi,
       letterSteps:
-        Pitch.staffPosition(written.pitch) - Pitch.staffPosition(anchorPitch),
-      ...(written.accidental === undefined
-        ? {}
-        : { accidental: accidentalSign(written.accidental) }),
-      tone: "Wrong",
-    },
-  ];
+        Pitch.staffPosition(pitch) - Pitch.staffPosition(anchorPitch),
+    };
+  if (topLine === undefined) return undefined;
+  return {
+    staff,
+    letterSteps:
+      Pitch.staffPosition(Pitch.transpose(-octaveShift, pitch)) -
+      Pitch.staffPosition(topLine),
+  };
 }
 
 function nearestNote(notes: readonly Note[], midi: number): Note | undefined {

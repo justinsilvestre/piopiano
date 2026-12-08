@@ -122,3 +122,44 @@ describe("Progress.Mistakes.handOfKey", () => {
     expect(Mistakes.handOfKey(52, [])).toBeUndefined();
   });
 });
+
+/** A measure in which the left hand holds a chord struck on the first beat while the right hand goes on alone. */
+const heldChord = [
+  step(0, 0, [note("RightHand", 72), ...chord("LeftHand", [43, 50, 55])]),
+  step(1, 0.25, [note("RightHand", 71)]),
+  step(2, 0.5, [note("RightHand", 69)]),
+];
+
+describe("Progress.Mistakes.handReferenceNotes", () => {
+  it("takes the notes of each hand at the step", () => {
+    expect(Mistakes.handReferenceNotes("Both", heldChord, 0)).toEqual(
+      heldChord[0]?.notes,
+    );
+  });
+
+  it("takes, for a hand without notes at the step, the notes it played last before it", () => {
+    expect(Mistakes.handReferenceNotes("Both", heldChord, 2)).toEqual([
+      note("RightHand", 69),
+      ...chord("LeftHand", [43, 50, 55]),
+    ]);
+  });
+
+  it("leaves out the hands the run does not play", () => {
+    expect(Mistakes.handReferenceNotes("RightOnly", heldChord, 2)).toEqual([
+      note("RightHand", 69),
+    ]);
+  });
+});
+
+describe("Progress.Mistakes.handReferenceNotes before a hand's first notes", () => {
+  it("takes, for a hand that has not yet played, the notes it plays first after the step", () => {
+    const pickup = [
+      step(0, 0, [note("RightHand", 74)]),
+      step(1, 0.25, [note("RightHand", 67), note("LeftHand", 43)]),
+    ];
+    expect(Mistakes.handReferenceNotes("Both", pickup, 0)).toEqual([
+      note("RightHand", 74),
+      note("LeftHand", 43),
+    ]);
+  });
+});
