@@ -106,4 +106,4 @@ This reads each score with the app's own code in Node, reports the shares of key
 npm run build
 ```
 
-The output in `dist/` is a static site. Mobile builds (Capacitor) are planned; see the architecture document.
+The output in `dist/` is a static site. Desktop and mobile apps built with Tauri are planned; see the architecture document.

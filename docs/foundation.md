@@ -52,6 +52,7 @@ Finally, the library and all progress can be exported as a single **data bundle*
 
 ## Platforms
 
-- **Web first.** The app is a single-page web app that can be served on a local network and opened in a desktop browser with MIDI support.
-- **Mobile later.** The same app will be packaged for iOS and Android. iOS browsers do not offer MIDI access, so the mobile builds use a native MIDI bridge instead of the browser's.
+- **Web.** The app is a single-page web app that can be served on a local network and opened in a desktop browser with MIDI support.
+- **Desktop.** The same app will be packaged as a desktop app for macOS, Windows, and Linux, so that it works with a MIDI keyboard without the user choosing a browser that supports MIDI.
+- **Mobile later.** The same app will also be packaged for iOS and Android. Like the desktop app, the mobile apps reach the MIDI keyboard through the operating system rather than through a browser.
 - **Offline and local.** The app does not need a network connection once loaded. All data stays on the device until the user exports it. The one exception is the assistant: when the user sets it up, the text a score file declares about itself, such as its title and credits, is sent to the server they chose, and only then.

@@ -78,7 +78,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Note-off, sustain pedal, and velocity-zero note-on messages are all understood as the key being released. **(technical)**
 - [x] Stuck notes (a note-on without a note-off) do not block practice from advancing, and count only towards the step at which they were struck.
 - [x] Playback through MIDI output sends note-off for every note-on, including when playback is stopped early.
-- [x] The MIDI layer sits behind one interface so that the native mobile bridge can replace the browser's without touching the rest of the app. **(technical)**
+- [x] The MIDI layer sits behind one interface so that the native backend of the desktop and mobile apps can replace the browser's without touching the rest of the app. **(technical)**
 
 ## Presentation
 

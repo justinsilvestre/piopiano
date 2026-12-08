@@ -58,7 +58,7 @@ Pure logic is tested with Vitest, in a test file beside each module. Views are t
 
 Each module under `src/web/effects/` implements one part of the `Effects` interface, such as `StorageEffects`, and `src/web/webEffects.ts` puts them together with navigation, timers, and the page's events. An update asks for something by returning an effect; the effect's runner calls the matching method and reports the answer, or the reason it failed, as an action. Events that arrive on their own, such as notes played on the instrument, reach the app through listeners subscribed when the store is created. These modules take and give the app's own types, so only what they read from outside the app, the stored records and the files shipped with the built-in pieces, is checked against a schema before the app uses it.
 
-- **midi**: lists inputs and outputs, reports connection changes, forwards note-on and note-off with the time they arrived, sends notes to the chosen output. The app decides which input is active; the module only listens to the one it is told to. Each note-on also holds a screen wake lock for a couple of minutes, since browsers do not count MIDI input as user activity. It implements a `MidiBackend` interface. The browser implementation uses the Web MIDI API; the mobile builds will provide a native implementation behind the same interface.
+- **midi**: lists inputs and outputs, reports connection changes, forwards note-on and note-off with the time they arrived, sends notes to the chosen output. The app decides which input is active; the module only listens to the one it is told to. Each note-on also holds a screen wake lock for a couple of minutes, since browsers do not count MIDI input as user activity. It implements a `MidiBackend` interface. The browser implementation uses the Web MIDI API; the desktop and mobile apps will provide a native implementation behind the same interface.
 - **audio**: a built-in synthesizer on the Web Audio API, used for playback and for sounding the user's notes when wanted. Playback of a scheduled sequence runs on the audio clock with a look-ahead scheduler that hands sounds to the audio system about a second early, so they stay on time while the page is busy, and reports the current step index back to the app as each step is heard. When playback starts, it also reports the wall-clock time at which the start of the sequence reaches the speakers, allowing for output latency. The MIDI module stamps key presses with the time the browser received them, on the same clock, so the app can line up the user's presses with the steps.
 - **storage**: IndexedDB, through a small set of stores (pieces, sections, attempts, exercises, exercise attempts, analyses, and settings). The settings store also holds the sight-reading record and the assistant's password. The app sends a full record on each change; the module writes it and reports only a failure.
 - **analysis**: reads a piece's MusicXML with OSMD, without displaying it, and returns the piece's step model and measures. It handles one piece at a time, so that pieces can be analysed for sight-reading without the user opening them.
@@ -73,7 +73,7 @@ The assistant is an Ollama server, or any server with Ollama's HTTP API, at an a
 
 ### Reaching the server from a browser
 
-A browser page may call another origin only if that server answers the CORS preflight request. Ollama does this for the origins listed in its `OLLAMA_ORIGINS` setting. A server behind a reverse proxy that requires a password must let the preflight `OPTIONS` request through without one, since browsers send it without credentials. In development, Vite's proxy can forward requests instead, which avoids CORS altogether. The mobile builds can use Capacitor's native HTTP, which is not subject to CORS.
+A browser page may call another origin only if that server answers the CORS preflight request. Ollama does this for the origins listed in its `OLLAMA_ORIGINS` setting. A server behind a reverse proxy that requires a password must let the preflight `OPTIONS` request through without one, since browsers send it without credentials. In development, Vite's proxy can forward requests instead, which avoids CORS altogether. The desktop and mobile apps send these requests through Tauri's HTTP plugin, which runs outside the web view and is not subject to CORS.
 
 Browsers refuse to send requests to addresses with a username and password written into them, so they are passed separately and sent in an `Authorization` header.
 
@@ -157,12 +157,13 @@ A generated score is shown, played, and judged by the same score view and engine
 
 In development builds, `/dev/scales` shows every scale and arpeggio of a level with its score. An end-to-end test uses it to check, for every item of every level, that the notes read from the score are the notes the item should have.
 
-## Mobile plan
+## Desktop and mobile apps
 
-The web app will be wrapped with Capacitor for iOS and Android. Three things change for mobile and are isolated now:
+The web app will be wrapped with Tauri, which builds desktop apps for macOS, Windows, and Linux and mobile apps for iOS and Android from one project. Tauri shows the app in the operating system's own web view, so only the parts that web views do not all offer are replaced. They are isolated now:
 
-- **MIDI**: a Capacitor plugin implementing `MidiBackend` over CoreMIDI (iOS) and the Android MIDI API, chosen at startup based on the platform.
-- **Files**: the file picker and bundle download go through the platform's share and document-picker APIs instead of `<input type="file">` and `<a download>`.
-- **Audio**: the Web Audio API is available in both platforms' web views; MIDI output through the plugin is the preferred sound source on mobile.
+- **MIDI**: a native implementation of `MidiBackend`, used on every platform Tauri builds for, since the web views of macOS, iOS, and Linux offer no Web MIDI. On the desktop it is written in Rust with the `midir` crate, over CoreMIDI, Windows MIDI, and ALSA. On mobile it is a Tauri plugin over CoreMIDI (Swift) and the Android MIDI API (Kotlin). Note-on and note-off events carry the operating system's arrival time, converted to the page's clock, so that the delay of passing an event from the native side to the page does not shift the user's presses against playback. The native side also keeps the screen awake while the user plays.
+- **Assistant requests**: sent through Tauri's HTTP plugin rather than `fetch`, as described above. The app's permissions must allow any address, since the user enters the server's.
+- **Files**: the file picker and bundle download go through Tauri's dialog and file system plugins instead of `<input type="file">` and `<a download>`.
+- **Audio**: the Web Audio API is available in every platform's web view. MIDI output through the native backend is the preferred sound source where the instrument can play sounds.
 
-Everything else, including storage, is unchanged, because IndexedDB is available in the web views.
+Everything else, including storage, is unchanged, because IndexedDB is available in the web views. The platform is detected at startup, and `src/web/webEffects.ts` puts together the matching implementations.
