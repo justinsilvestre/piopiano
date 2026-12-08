@@ -1945,7 +1945,7 @@ score-sheet {
 }
 
 .summary .button-row .button {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .summary .button-row .button-quiet {

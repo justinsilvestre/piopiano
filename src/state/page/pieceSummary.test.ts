@@ -1,0 +1,161 @@
+import { range } from "#core/basics.ts";
+import { utc } from "#core/time.ts";
+import { note, step } from "#state/fixtures.ts";
+import * as PieceFixtures from "#state/library/pieceFixtures.ts";
+import * as Section from "#state/library/section.ts";
+import * as Midi from "#state/midi.ts";
+import type { LastRun, Model } from "#state/page/piece.ts";
+import * as Piece from "#state/page/piece.ts";
+import * as PieceSummary from "#state/page/pieceSummary.ts";
+import * as AttemptFixtures from "#state/progress/attemptFixtures.ts";
+import type { Hands } from "#state/score/hand.ts";
+import type { Session } from "#state/session.ts";
+import * as Settings from "#state/settings.ts";
+
+const piece = PieceFixtures.piece("Piece");
+
+/** "Part A", measures 1–6, and "Part B", measures 7–12. */
+const parts: readonly Section.Section[] = [
+  { ...Section.wholePiece("piece", 1, 6), id: "A", name: "Part A" },
+  { ...Section.wholePiece("piece", 7, 12), id: "B", name: "Part B" },
+];
+
+const session: Session = {
+  data: {
+    pieces: [piece],
+    builtInChoices: [],
+    sections: parts,
+    attempts: [],
+    exercises: [],
+    exerciseAttempts: [],
+    scaleAttempts: [],
+    sightReading: undefined,
+    scales: undefined,
+    settings: Settings.default_,
+  },
+  midi: Midi.unavailable,
+  now: 1000000,
+  zone: utc,
+  heldKeys: [],
+  assistantPassword: undefined,
+  assistant: new Map(),
+  deviceAnalyses: new Map(),
+  builtIns: [],
+  collections: [],
+  shippedAnalysed: new Set(),
+  builtInGrades: new Map(),
+  deviceGrades: new Map(),
+  builtInIndex: { kind: "NotRead" },
+};
+
+const steps = range(0, 47).map((index) =>
+  step(index, index * 0.25, [note("RightHand", 72), note("LeftHand", 48)]),
+);
+
+/** A run with the given hands and accuracy. */
+function run(accuracy: number, hands: Hands = "Both"): LastRun {
+  return {
+    attempt: { ...AttemptFixtures.learn("piece", accuracy), hands },
+    previousBest: undefined,
+  };
+}
+
+/** The twelve-measure piece after a run over "Part A" with two wrong keys in each of measures 4 and 5. */
+function afterPartA(): Model {
+  return {
+    ...Piece.init(piece),
+    score: {
+      kind: "Loaded",
+      steps,
+      measures: [],
+      firstMeasure: 1,
+      lastMeasure: 12,
+    },
+    selectedSectionId: "A",
+    review: {
+      hands: "Both",
+      steps: steps.slice(0, 24),
+      mistakes: [
+        { step: 12, wrong: [73, 73], missed: [] },
+        { step: 16, wrong: [73, 73], missed: [] },
+      ],
+    },
+  };
+}
+
+/** The trouble spot of "Part A" being practiced, measures 3–5, found in the given section. */
+function practicing(sectionId: string | undefined): Model {
+  return {
+    ...afterPartA(),
+    selectedSectionId: undefined,
+    temporaryRange: [3, 5],
+    troubleSpot: {
+      range: { first: 3, last: 5 },
+      sectionId,
+      mode: "Perform",
+      hands: "Both",
+      tempoPercent: 100,
+    },
+  };
+}
+
+function labels(model: Model, lastRun: LastRun): string[] {
+  return PieceSummary.summaryActions(session, model, lastRun).map(
+    PieceSummary.summaryActionLabel,
+  );
+}
+
+describe("PieceSummary.summaryActions", () => {
+  describe("after a run below Gold with a trouble spot", () => {
+    it("offers the trouble spot first", () => {
+      expect(labels(afterPartA(), run(0.8))).toEqual([
+        "Practice measures 3–5",
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run at Gold with a trouble spot", () => {
+    it("offers the trouble spot beside the next section", () => {
+      expect(labels(afterPartA(), run(0.96))).toEqual([
+        "Next: Part B ›",
+        "Practice measures 3–5",
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run over a trouble spot below Gold", () => {
+    it("offers to go again first", () => {
+      expect(labels(practicing("A"), run(0.8, "LeftOnly"))).toEqual([
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run over a trouble spot with one hand at Gold", () => {
+    it("offers both hands first", () => {
+      expect(labels(practicing("A"), run(0.96, "LeftOnly"))).toEqual([
+        "Play with both hands",
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run over a trouble spot with both hands at Gold", () => {
+    it("offers to go back to the section first", () => {
+      expect(labels(practicing("A"), run(0.96))).toEqual([
+        "Back to Part A",
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run over a trouble spot found in the whole piece", () => {
+    it("offers to go back to the whole piece", () => {
+      expect(labels(practicing(undefined), run(0.96))[0]).toBe(
+        "Back to the whole piece",
+      );
+    });
+  });
+});

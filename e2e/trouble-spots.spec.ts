@@ -9,6 +9,12 @@ const littleStudy = path.join(
   "little-study.musicxml",
 );
 
+const eightBars = path.join(
+  import.meta.dirname,
+  "fixtures",
+  "eight-bars.musicxml",
+);
+
 /** The keys of "Little Study" in step order, for both hands, with a wrong key before the first step of measures 1 and 3. */
 const keysWithMistakes = [
   [61],
@@ -59,4 +65,71 @@ test("a Learn run with wrong notes names their measures and outlines them on the
   await openSectionDetails(page, "Whole piece");
   await page.getByRole("button", { name: /^Show mistakes from / }).click();
   await expect(outlinedMeasures(page)).toHaveCount(2);
+});
+
+/** The keys of each measure of "Eight Bars", for both hands: a left-hand note with the first of four right-hand notes. */
+function eightBarsMeasure(measure: number): number[][] {
+  return measure % 2 === 1
+    ? [[60, 48], [62], [64], [65]]
+    : [[67, 43], [65], [64], [62]];
+}
+
+/** The keys of the given measures of "Eight Bars" with the chosen hands, one list per step. */
+function eightBarsKeys(measures: readonly number[], hands: "Both" | "Right") {
+  return measures
+    .flatMap(eightBarsMeasure)
+    .map((step) => (hands === "Both" ? step : step.slice(0, 1)));
+}
+
+async function playSteps(page: Page, steps: readonly (readonly number[])[]) {
+  for (const step of steps) for (const midi of step) await play(page, midi);
+}
+
+test("a trouble spot is practiced with the hand that stumbled, then both hands, and put back into its section", async ({
+  page,
+}) => {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, eightBarsKeys([1, 2, 3, 4], "Both"));
+  await playSteps(page, [
+    [61, 63],
+    ...eightBarsKeys([5], "Both"),
+    [61, 63],
+    ...eightBarsKeys([6, 7, 8], "Both"),
+  ]);
+
+  const summary = page.getByRole("dialog", { name: "Learn summary" });
+  await expect(summary.getByText("Mistakes in measures 5 and 6")).toBeVisible();
+  await summary.getByRole("button", { name: "Practice measures 4–6" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Measures 4–6" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Play: G4")).toBeVisible();
+  await playSteps(page, [
+    ...eightBarsKeys([4, 5, 6], "Right"),
+    ...eightBarsKeys([7], "Right").slice(0, 1),
+  ]);
+  await summary.getByRole("button", { name: "Play with both hands" }).click();
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Play: G2 G4")).toBeVisible();
+  await playSteps(page, [
+    ...eightBarsKeys([4, 5, 6], "Both"),
+    ...eightBarsKeys([7], "Both").slice(0, 1),
+  ]);
+  await summary
+    .getByRole("button", { name: "Back to the whole piece" })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Whole piece" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Play: G2 G4")).toBeVisible();
+  await playSteps(page, eightBarsKeys([4, 5, 6, 7, 8], "Both"));
+  await expect(summary.getByText("Learn · Whole piece")).toBeVisible();
 });

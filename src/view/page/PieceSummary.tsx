@@ -3,11 +3,13 @@ import type { LastRun, Model } from "#state/page/piece.ts";
 import { measuresSentence } from "#state/page/pieceReview.ts";
 import {
   learnBreakdown,
-  nextSection,
   note,
   performBreakdown,
   progress,
   rangeName,
+  type SummaryAction,
+  summaryActionLabel,
+  summaryActions,
   target,
 } from "#state/page/pieceSummary.ts";
 import * as Attempt from "#state/progress/attempt.ts";
@@ -70,10 +72,6 @@ function Card({
   const score = Score.ofAttempt(lastRun.attempt);
   const mistakes =
     model.review === undefined ? undefined : measuresSentence(model.review);
-  const next =
-    score.percent >= Score.goldThreshold && model.origin === "FromLibrary"
-      ? nextSection(session, model)
-      : undefined;
   return (
     <div
       className="summary"
@@ -94,24 +92,16 @@ function Card({
       <p className="summary-breakdown">{breakdown}</p>
       <p className="summary-note">{note(model)}</p>
       <div className="button-row">
-        {next === undefined ? null : (
+        {summaryActions(session, model, lastRun).map((action, position) => (
           // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
           <button
-            className="button button-primary"
-            onClick={() => dispatch(actions.pieceNextSectionPressed(next.id))}
+            key={action.kind}
+            className={position === 0 ? "button button-primary" : "button"}
+            onClick={() => dispatch(actionFor(action))}
           >
-            {next.id === next.pieceId
-              ? "Play the whole piece ›"
-              : `Next: ${next.name} ›`}
+            {summaryActionLabel(action)}
           </button>
-        )}
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className={next === undefined ? "button button-primary" : "button"}
-          onClick={() => dispatch(actions.pieceAgainPressed())}
-        >
-          Go again
-        </button>
+        ))}
         {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
         <button
           className="button button-quiet"
@@ -122,4 +112,19 @@ function Card({
       </div>
     </div>
   );
+}
+
+function actionFor(action: SummaryAction) {
+  switch (action.kind) {
+    case "NextSection":
+      return actions.pieceNextSectionPressed(action.section.id);
+    case "PracticeTroubleSpot":
+      return actions.pieceTroubleSpotChosen();
+    case "BothHands":
+      return actions.pieceBothHandsPressed();
+    case "BackToSection":
+      return actions.pieceBackToSectionPressed();
+    case "Again":
+      return actions.pieceAgainPressed();
+  }
 }

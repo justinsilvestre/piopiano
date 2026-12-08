@@ -8,9 +8,92 @@ import * as Piece from "#state/page/piece.ts";
 import type { Summary as PerformSummary } from "#state/play/engine.ts";
 import type { Summary as LearnSummary } from "#state/practice/engine.ts";
 import * as Score from "#state/progress/score.ts";
+import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import * as Hand from "#state/score/hand.ts";
-import type { Session } from "#state/session.ts";
+import { type Session, sectionsForPiece } from "#state/session.ts";
 import * as Format from "#state/ui/format.ts";
+
+/** An action the summary offers besides returning to the score. */
+export type SummaryAction =
+  | Readonly<{ kind: "NextSection"; section: Section }>
+  | Readonly<{ kind: "PracticeTroubleSpot"; range: MeasureRange }>
+  | Readonly<{ kind: "BothHands" }>
+  | Readonly<{ kind: "BackToSection"; name: string | undefined }>
+  | Readonly<{ kind: "Again" }>;
+
+/**
+ * The actions the summary offers besides returning to the score, the main one first.
+ * After a run over a trouble spot, the main action leads on once the run reaches Gold: to both hands, then back to the section.
+ * After any other run, the next section leads when the run reached Gold, and otherwise the trouble spot, if one is offered.
+ */
+export function summaryActions(
+  session: Session,
+  model: Model,
+  lastRun: LastRun,
+): readonly SummaryAction[] {
+  const again = { kind: "Again" } as const;
+  const isGold =
+    Score.ofAttempt(lastRun.attempt).percent >= Score.goldThreshold;
+  const practice = model.troubleSpot;
+  if (practice !== undefined) {
+    if (!isGold) return [again];
+    return lastRun.attempt.hands !== "Both" && practice.hands === "Both"
+      ? [{ kind: "BothHands" }, again]
+      : [
+          {
+            kind: "BackToSection",
+            name: originName(session, model, practice.sectionId),
+          },
+          again,
+        ];
+  }
+  const next =
+    isGold && model.origin === "FromLibrary"
+      ? nextSection(session, model)
+      : undefined;
+  const offer = Piece.troubleSpotOffer(model);
+  return [
+    ...(next === undefined
+      ? []
+      : [{ kind: "NextSection", section: next } as const]),
+    ...(offer === undefined
+      ? []
+      : [{ kind: "PracticeTroubleSpot", range: offer.range } as const]),
+    again,
+  ];
+}
+
+/** The name of the saved section a trouble spot was found in, or `undefined` for the whole piece. */
+function originName(
+  session: Session,
+  model: Model,
+  sectionId: string | undefined,
+): string | undefined {
+  return sectionsForPiece(model.piece.id, session).find(
+    (section) => section.id === sectionId,
+  )?.name;
+}
+
+export function summaryActionLabel(action: SummaryAction): string {
+  switch (action.kind) {
+    case "NextSection":
+      return action.section.id === action.section.pieceId
+        ? "Play the whole piece ›"
+        : `Next: ${action.section.name} ›`;
+    case "PracticeTroubleSpot": {
+      const { first, last } = action.range;
+      return `Practice ${Section_.rangeName(first, last).toLowerCase()}`;
+    }
+    case "BothHands":
+      return "Play with both hands";
+    case "BackToSection":
+      return action.name === undefined
+        ? "Back to the whole piece"
+        : `Back to ${action.name}`;
+    case "Again":
+      return "Go again";
+  }
+}
 
 /** Whether the run beat the best score with the same hands, and the medal it reached, such as "New best · Silver". */
 export function progress(lastRun: LastRun, score: Score.Score): string {
