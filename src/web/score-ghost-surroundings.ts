@@ -8,6 +8,9 @@ export type Box = { left: number; top: number; width: number; height: number };
 /** How many steps on either side of a step are looked at for notes its ghosts must not cover. */
 const NEIGHBOR_STEPS = 4;
 
+/** The width given to a stem, in pixels, since a thin line is measured with no width at all. */
+const STEM_WIDTH = 1.5;
+
 /** The drawn parts of a note's chord that ghosts must keep clear of: heads, stem, flag, accidentals and dots. */
 const PART_SELECTOR = ".vf-notehead, .vf-stem, .vf-flag, .vf-modifiers > *";
 
@@ -61,7 +64,8 @@ export function obstaclesNear(
         others.push(...group.querySelectorAll(PART_SELECTOR));
   return [...own, ...others]
     .map((element) => boxOf(element, origin))
-    .filter((box) => box.width > 0 && box.height > 0);
+    .filter((box) => box.height > 0)
+    .map((box) => ({ ...box, width: Math.max(box.width, STEM_WIDTH) }));
 }
 
 /**
@@ -91,20 +95,34 @@ export function columnOf(
   };
 }
 
+/** The drawn signs that may open a measure: clefs, key signatures, and time signatures. */
+const SIGN_SELECTOR = ".vf-clef, .vf-keysignature, .vf-timesignature";
+
 /**
- * Where a measure of one staff is drawn, in pixels from the top left of the score sheet, given the pixels per layout unit:
- * the staff's top line, the measure's left and right edges, and where any clef, key, or time signature at its start ends.
+ * Where a measure of one staff is drawn, in pixels from the top left of `origin`, given the pixels per layout unit:
+ * the staff's top line, the measure's left and right edges, and where any clef, key, or time signature drawn at its start in `root` ends.
  */
 export function measurePlaceOf(
   measure: GraphicalMeasure,
   scale: number,
+  drawing: Readonly<{ root: ParentNode; origin: DOMRect }>,
 ): { staffTop: number; left: number; right: number; signsEnd: number } {
   const position = measure.PositionAndShape.AbsolutePosition;
+  const left = position.x * scale;
+  const right = (position.x + measure.PositionAndShape.Size.width) * scale;
+  const number = measure.parentSourceMeasure?.MeasureNumber;
+  const signRights = [
+    ...drawing.root.querySelectorAll(`.vf-measure[id="${number}"]`),
+  ]
+    .flatMap((group) => [...group.querySelectorAll(SIGN_SELECTOR)])
+    .map((sign) => boxOf(sign, drawing.origin))
+    .filter((box) => box.width > 0 && box.left >= left && box.left < right)
+    .map((box) => box.left + box.width);
   return {
     staffTop: position.y * scale,
-    left: position.x * scale,
-    right: (position.x + measure.PositionAndShape.Size.width) * scale,
-    signsEnd: (position.x + (measure.beginInstructionsWidth ?? 0)) * scale,
+    left,
+    right,
+    signsEnd: Math.max(left, ...signRights),
   };
 }
 

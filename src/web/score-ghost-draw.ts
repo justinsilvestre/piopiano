@@ -1,7 +1,7 @@
 import type { Box } from "#web/score-ghost-surroundings.ts";
 
-/** An accidental drawn before a ghost: its sign, the width it takes, and the gap left between it and the head. */
-type GhostAccidental = Readonly<{ sign: string; width: number; gap: number }>;
+/** An accidental drawn before a ghost: its sign, and where it begins and how wide it is, in pixels. */
+type GhostAccidental = Readonly<{ sign: string; left: number; width: number }>;
 
 /**
  * The elements that draw one ghost note head in `box`: the head, its accidental, if any, and its ledger lines,
@@ -26,7 +26,7 @@ export function ghostElements(
 
 function accidentalElement(box: Box, accidental: GhostAccidental): HTMLElement {
   const element = placed(document.createElement("span"), {
-    left: box.left - accidental.gap - accidental.width,
+    left: accidental.left,
     top: box.top,
     width: accidental.width,
     height: box.height,

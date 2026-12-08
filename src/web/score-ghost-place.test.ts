@@ -7,8 +7,8 @@ import {
 
 const head = { left: 100, top: 50, width: 12, height: 10 };
 const halfSpace = 5;
-/** The gap left between a ghost and what it stands beside: under a third of half a staff space. */
-const gap = 1.5;
+/** The gap left between a ghost and the step's heads: about half of half a staff space. */
+const gap = 3;
 
 describe("ghostBox", () => {
   it("raises a ghost half a staff space for each letter name above its head", () => {
@@ -67,6 +67,16 @@ function centersOf(
   );
 }
 
+/** Where the accidentals of a step's ghosts begin. */
+function accidentalLeftsOf(
+  ghosts: ReturnType<typeof ghost>[],
+  surroundings: ReturnType<typeof around>,
+) {
+  return ghostPlaces(ghosts, surroundings, halfSpace).map(
+    ({ accidentalLeft }) => accidentalLeft,
+  );
+}
+
 describe("ghostPlaces", () => {
   it("lines a ghost up with its step's heads when it is a third or more from them", () => {
     expect(centersOf([ghost(2)], around())).toEqual([106]);
@@ -80,20 +90,26 @@ describe("ghostPlaces", () => {
     expect(centersOf([ghost(0, 8)], around())).toEqual([100 - gap - 6]);
   });
 
+  it("puts a ghost's accidental just before it", () => {
+    expect(accidentalLeftsOf([ghost(0, 8)], around())).toEqual([
+      100 - gap - 12 - 1.5 - 8,
+    ]);
+  });
+
   it("moves a ghost further back past an accidental written before the step's heads", () => {
     const accidental = { left: 88, top: 42, width: 8, height: 16 };
     const [center = 0] = centersOf([ghost(1)], around([accidental]));
     expect(center + 6).toBeLessThanOrEqual(88 + halfSpace / 4);
   });
 
-  it("puts a ghost after the step's heads when a barline leaves no room before them", () => {
+  it("puts a ghost after the step's heads when the start of its measure leaves no room before them", () => {
     const [center = 0] = centersOf([ghost(1)], atBarline(96));
     expect(center - 6).toBeGreaterThanOrEqual(112);
   });
 
   it("leaves room after the step's heads for a ghost's accidental", () => {
-    const [center = 0] = centersOf([ghost(0, 8)], atBarline(96));
-    expect(center - 6 - gap - 8).toBeGreaterThanOrEqual(112);
+    const [left = 0] = accidentalLeftsOf([ghost(0, 8)], atBarline(96));
+    expect(left).toBeGreaterThanOrEqual(112);
   });
 
   it("reaches past the column before the step's heads rather than cover the next step's note", () => {
@@ -119,17 +135,21 @@ describe("ghostPlaces", () => {
     expect(center).toBeLessThan(100);
   });
 
-  it("puts a second ghost after the step's heads rather than over the first, when only one fits before them", () => {
-    const [first = 0, second = 0] = centersOf(
-      [ghost(0, 8), ghost(1, 8)],
-      around([], 76),
-    );
-    expect(second).toBeGreaterThan(first);
+  it("draws a ghost smaller where only a smaller one clears the note before it", () => {
+    const before = { left: 70, top: 45, width: 15, height: 10 };
+    const [place] = ghostPlaces([ghost(1)], around([before], 85), halfSpace);
+    expect(place?.size).toBe(0.85);
   });
 
-  it("draws a ghost smaller where only a smaller one fits before the step's heads", () => {
-    const [place] = ghostPlaces([ghost(1)], around([], 88), halfSpace);
-    expect(place?.size).toBe(0.85);
+  it("never draws a ghost smaller than 0.85 of its full size, however little room there is", () => {
+    const before = { left: 70, top: 45, width: 28, height: 10 };
+    const [place] = ghostPlaces([ghost(1)], around([before], 98), halfSpace);
+    expect(place?.size).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("keeps a ghost's accidental clear of the signs at the start of its measure", () => {
+    const [left = 0] = accidentalLeftsOf([ghost(1, 8)], atBarline(84));
+    expect(left).toBeGreaterThanOrEqual(84);
   });
 
   it("keeps a ghost lined up with the step clear of another step's notes", () => {
@@ -143,12 +163,34 @@ describe("ghostPlaces", () => {
     expect(second).toBe(first);
   });
 
-  it("moves a ghost a second from another ghost before the step further back", () => {
+  it("sets a ghost a second from another ghost in the next column before the step's heads, as in a chord", () => {
     const [first = 0, second = 0] = centersOf(
-      [ghost(1), ghost(0, 8)],
+      [ghost(0, 8), ghost(1, 8)],
       around(),
     );
-    expect(second).toBeLessThan(first - 6);
+    expect(second).toBe(first - 12);
+  });
+
+  it("sets apart the accidentals of ghosts a third apart", () => {
+    const [first = 0, second = 0] = accidentalLeftsOf(
+      [ghost(1, 8), ghost(-1, 8)],
+      around(),
+    );
+    expect(Math.abs(first - second)).toBeGreaterThanOrEqual(8);
+  });
+
+  it("puts every accidental before all the ghosts of the step", () => {
+    const [first = 0, second = 0] = ghostPlaces(
+      [ghost(0, 8), ghost(1, 8)],
+      around(),
+      halfSpace,
+    ).map(({ accidentalLeft }) => accidentalLeft ?? 0);
+    expect(Math.max(first, second) + 8).toBeLessThanOrEqual(100 - gap - 24);
+  });
+
+  it("sets a ghost a second from one lined up with the step's heads beside it", () => {
+    const [inLine = 0, beside = 0] = centersOf([ghost(2), ghost(3)], around());
+    expect(beside).toBe(inLine - 6 - gap - 6);
   });
 });
 

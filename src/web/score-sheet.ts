@@ -11,11 +11,12 @@ import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { ghostElements } from "#web/score-ghost-draw.ts";
 import {
-  GHOST_GAP,
+  type GhostPlace,
   ghostBox,
   ghostPlaces,
   ledgerLineOffsets,
 } from "#web/score-ghost-place.ts";
+import { GHOST_GAP } from "#web/score-ghost-stack.ts";
 import {
   type Box,
   boxOf,
@@ -76,6 +77,17 @@ type Ghost = {
   accidental?: string;
   atIndex?: number;
   tone?: "Wrong";
+};
+
+/**
+ * What drawing a ghost needs and adds to: the pixels per layout unit, the line of music its step is in,
+ * the boxes of the ghosts drawn so far, and how far they reach on each line of music, by the line's top.
+ */
+type GhostsDrawn = {
+  scale: number;
+  line: Extent;
+  drawn: Box[];
+  reach: Map<number, Extent>;
 };
 
 /**
@@ -573,7 +585,7 @@ export class ScoreSheet extends HTMLElement {
       measureRows.flat(),
       staffHeight,
       this.notesByIndex.values(),
-      { origin: this.getBoundingClientRect(), scale },
+      { root: this.container, origin: this.getBoundingClientRect(), scale },
     );
     this.systemBoxes = [...systemExtents.values()]
       .map((extent) => ({
@@ -778,7 +790,7 @@ export class ScoreSheet extends HTMLElement {
   }
 
   /**
-   * Draws the ghosts measured from the heads of one step, clear of the notes around it and of the ghosts already `drawn`, which it adds to,
+   * Draws the ghosts measured from the heads of one step, staff by staff, clear of the notes around it and of the ghosts already `drawn`, which it adds to,
    * with ledger lines where they lie off the staff. Notes in `reach` how far the ghosts reach above and below their line of music.
    */
   private drawStepGhosts(
@@ -787,99 +799,152 @@ export class ScoreSheet extends HTMLElement {
     drawn: Box[],
     reach: Map<number, Extent>,
   ) {
-    const halfSpace = scale / 2;
     const origin = this.getBoundingClientRect();
-    const heads = this.headsAt(index).map(
-      ([midi, head]) => [midi, boxOf(head, origin)] as const,
-    );
     const notes = this.notesByIndex.get(index) ?? [];
+    const heads = this.headsAt(index).map(([midi, head]) => {
+      const note = notes.find((each) => midiOf(each.sourceNote) === midi);
+      const measure = note && graphicalMeasureOf(note);
+      return {
+        midi,
+        box: boxOf(head, origin),
+        staffTop:
+          measure &&
+          measurePlaceOf(measure, scale, { root: this.container, origin })
+            .staffTop,
+      };
+    });
     const placed = this.ghostsValue.flatMap((ghost) => {
       const anchor =
         ghost.index === index
-          ? this.ghostAnchor(ghost, heads, notes, scale)
+          ? this.ghostAnchor(
+              ghost,
+              heads.map(({ midi, box }) => [midi, box] as const),
+              notes,
+              scale,
+            )
           : undefined;
       if (!anchor) return [];
       const { head, measure } = anchor;
       const center = head.left + head.width / 2;
-      const box = ghostBox(head, ghost.letterSteps, halfSpace, center);
+      const box = ghostBox(head, ghost.letterSteps, scale / 2, center);
       const accidentalWidth =
         ghost.accidental === undefined ? 0 : head.height * ACCIDENTAL_SHARE;
       return [{ ghost, box, accidentalWidth, measure }];
     });
-    const besideHeads = placed.filter(
-      ({ ghost }) => ghost.atIndex === undefined,
+    const line = this.lineAround(heads.map(({ box }) => box));
+    const atOtherSteps = placed.filter(
+      ({ ghost }) => ghost.atIndex !== undefined,
     );
-    const first = besideHeads[0];
-    const headBoxes = heads.map(([, box]) => box);
-    const places =
-      first === undefined || headBoxes.length === 0
-        ? []
-        : ghostPlaces(
-            besideHeads,
-            {
-              heads: headBoxes,
-              obstacles: obstaclesNear(index, this.notesByIndex, origin),
-              ghosts: drawn,
-              column: columnOf(
-                headBoxes,
-                this.neighborHeads(index, origin),
-                { left: first.measure.signsEnd, right: first.measure.right },
-                this.lineAround(headBoxes),
-              ),
-              measure: first.measure,
-            },
-            halfSpace,
-          );
-    for (const { ghost, box, accidentalWidth, measure } of placed) {
-      const { center, size } =
-        ghost.atIndex === undefined
-          ? (places[besideHeads.findIndex((each) => each.ghost === ghost)] ??
-            {})
-          : { center: this.stepLefts[ghost.atIndex], size: 1 };
-      if (center === undefined || size === undefined) continue;
-      const moved = {
-        left: center - (box.width * size) / 2,
-        top: box.top + (box.height * (1 - size)) / 2,
-        width: box.width * size,
-        height: box.height * size,
+    for (const { ghost, box, measure } of atOtherSteps) {
+      const center = this.stepLefts[ghost.atIndex ?? 0];
+      if (center !== undefined)
+        this.drawGhost(
+          ghost,
+          { box, measure },
+          { center, size: 1, accidentalLeft: undefined },
+          { scale, line, drawn, reach },
+        );
+    }
+    const staffTops = new Set(
+      placed
+        .filter(({ ghost }) => ghost.atIndex === undefined)
+        .map(({ measure }) => measure.staffTop),
+    );
+    for (const staffTop of staffTops) {
+      const onStaff = placed.filter(
+        (each) =>
+          each.ghost.atIndex === undefined &&
+          each.measure.staffTop === staffTop,
+      );
+      const staffHeads = heads.filter((head) => head.staffTop === staffTop);
+      const headBoxes = (staffHeads.length > 0 ? staffHeads : heads).map(
+        ({ box }) => box,
+      );
+      const measure = onStaff[0]?.measure;
+      if (!measure || headBoxes.length === 0) continue;
+      const halfSpace = scale / 2;
+      const surroundings = {
+        heads: headBoxes,
+        obstacles: obstaclesNear(index, this.notesByIndex, origin),
+        ghosts: drawn,
+        column: columnOf(
+          headBoxes,
+          this.neighborHeads(index, origin),
+          { left: measure.signsEnd, right: measure.right },
+          {
+            top: staffTop - 6 * halfSpace,
+            bottom: staffTop + 14 * halfSpace,
+          },
+        ),
+        measure: { left: measure.signsEnd, right: measure.right },
       };
-      const place = Math.round(
-        (moved.top + moved.height / 2 - measure.staffTop) / halfSpace,
-      );
-      const elements = ghostElements(
-        moved,
-        ghost.tone === "Wrong",
-        ghost.accidental === undefined
-          ? undefined
-          : {
-              sign: ghost.accidental,
-              width: accidentalWidth * size,
-              gap: halfSpace * GHOST_GAP,
-            },
-        {
-          middles: ledgerLineOffsets(place).map(
-            (offset) => measure.staffTop + offset * halfSpace,
-          ),
-          thickness: Math.max(1, halfSpace * 0.25),
-        },
-      );
-      this.ghostLayer.append(...elements);
-      const line = this.lineAround(headBoxes);
-      for (const element of elements) {
-        const box = styledBox(element);
-        // Ghosts of later steps keep half a staff space from these, so that each is seen to belong to its own step.
-        if (!element.classList.contains("score-sheet-ghost-ledger"))
-          drawn.push({
-            ...box,
-            left: box.left - halfSpace,
-            width: box.width + 2 * halfSpace,
+      const places = ghostPlaces(onStaff, surroundings, halfSpace);
+      onStaff.forEach((each, position) => {
+        const place = places[position];
+        if (place)
+          this.drawGhost(each.ghost, each, place, {
+            scale,
+            line,
+            drawn,
+            reach,
           });
-        const known = reach.get(line.top);
-        reach.set(line.top, {
-          top: Math.min(known?.top ?? box.top, box.top),
-          bottom: Math.max(known?.bottom ?? box.top, box.top + box.height),
-        });
-      }
+      });
+    }
+  }
+
+  /**
+   * Draws one ghost, first placed in `box` and drawn in `measure`, at its place, with its accidental and ledger lines,
+   * adding its boxes to `drawn` and how far it reaches to `reach`.
+   */
+  private drawGhost(
+    ghost: Ghost,
+    { box, measure }: { box: Box; measure: ReturnType<typeof measurePlaceOf> },
+    { center, size, accidentalLeft }: GhostPlace,
+    { scale, line, drawn, reach }: GhostsDrawn,
+  ) {
+    const halfSpace = scale / 2;
+    const moved = {
+      left: center - (box.width * size) / 2,
+      top: box.top + (box.height * (1 - size)) / 2,
+      width: box.width * size,
+      height: box.height * size,
+    };
+    const place = Math.round(
+      (moved.top + moved.height / 2 - measure.staffTop) / halfSpace,
+    );
+    const accidentalWidth = box.height * size * ACCIDENTAL_SHARE;
+    const elements = ghostElements(
+      moved,
+      ghost.tone === "Wrong",
+      ghost.accidental === undefined
+        ? undefined
+        : {
+            sign: ghost.accidental,
+            left:
+              accidentalLeft ??
+              moved.left - GHOST_GAP * halfSpace - accidentalWidth,
+            width: accidentalWidth,
+          },
+      {
+        middles: ledgerLineOffsets(place).map(
+          (offset) => measure.staffTop + offset * halfSpace,
+        ),
+        thickness: Math.max(1, halfSpace * 0.25),
+      },
+    );
+    this.ghostLayer.append(...elements);
+    for (const element of elements) {
+      const drawnBox = styledBox(element);
+      if (!element.classList.contains("score-sheet-ghost-ledger"))
+        drawn.push(drawnBox);
+      const known = reach.get(line.top);
+      reach.set(line.top, {
+        top: Math.min(known?.top ?? drawnBox.top, drawnBox.top),
+        bottom: Math.max(
+          known?.bottom ?? drawnBox.top,
+          drawnBox.top + drawnBox.height,
+        ),
+      });
     }
   }
 
@@ -898,7 +963,13 @@ export class ScoreSheet extends HTMLElement {
       const note = notes.find((each) => midiOf(each.sourceNote) === ghost.midi);
       const measure = note && graphicalMeasureOf(note);
       return head && measure
-        ? { head, measure: measurePlaceOf(measure, scale) }
+        ? {
+            head,
+            measure: measurePlaceOf(measure, scale, {
+              root: this.container,
+              origin: this.getBoundingClientRect(),
+            }),
+          }
         : undefined;
     }
     const head = heads[0]?.[1];
@@ -908,7 +979,10 @@ export class ScoreSheet extends HTMLElement {
       note &&
       graphicalMeasureOf(note, pianoStaffIndexOf(this.osmd.Sheet, ghost.staff));
     if (!head || !measure) return undefined;
-    const place = measurePlaceOf(measure, scale);
+    const place = measurePlaceOf(measure, scale, {
+      root: this.container,
+      origin: this.getBoundingClientRect(),
+    });
     return {
       head: { ...head, top: place.staffTop - head.height / 2 },
       measure: place,
