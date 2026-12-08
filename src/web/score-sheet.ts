@@ -30,7 +30,12 @@ import { extractMeasures } from "#web/score-measures.ts";
 import { parseMistakeMeasures } from "#web/score-mistake-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
 import { colorNotes } from "#web/score-note-colors.ts";
-import { revealedMeasureNumber } from "#web/score-reveal-measure.ts";
+import {
+  revealedExtent,
+  revealedMeasureNumber,
+  stuckHeaderBottom,
+  uncoveredArea,
+} from "#web/score-reveal-measure.ts";
 import {
   type Extent,
   scrollDistance,
@@ -136,6 +141,8 @@ export class ScoreSheet extends HTMLElement {
   /** The vertical extent of each line of music, in pixels from the top of the element. */
   private systemBoxes: Extent[] = [];
   private isRevealPending = false;
+  /** Whether the range changed since the last scroll to reveal something. */
+  private isRangeChanged = false;
   /** The last value of `reveal-measure` whose measure was scrolled into view. */
   private revealedValue = "";
   /** Whether a single line was too narrow to scroll the cursor into view when it last tried. */
@@ -198,7 +205,8 @@ export class ScoreSheet extends HTMLElement {
     if (name === "cursor-index")
       this.moveCursor(this.integerAttribute("cursor-index", 0));
     if (name === "zoom") this.scheduleRerender();
-    if (name === "range-start" || name === "range-end") this.scheduleReveal();
+    if (name === "range-start" || name === "range-end")
+      this.scheduleReveal(true);
     if (
       name === "range-start" ||
       name === "range-end" ||
@@ -213,7 +221,7 @@ export class ScoreSheet extends HTMLElement {
       this.paintCursorState();
       this.scrollAhead();
     }
-    if (name === "reveal-measure") this.revealMeasure();
+    if (name === "reveal-measure") this.scheduleReveal(false);
   }
 
   private isSingleLine(): boolean {
@@ -502,14 +510,18 @@ export class ScoreSheet extends HTMLElement {
   }
 
   /**
-   * Scrolls the cursor's line into view after the attributes set along with the range have been applied,
-   * so that the cursor has reached its new place.
+   * Scrolls once every attribute set along with this one has been applied, and the page around the score has been updated:
+   * to the measure named by `reveal-measure` when that is new, and otherwise, when the range changed, to the cursor's line in its new place.
    */
-  private scheduleReveal() {
+  private scheduleReveal(isRangeChanged: boolean) {
+    this.isRangeChanged ||= isRangeChanged;
     if (this.isRevealPending) return;
     this.isRevealPending = true;
     queueMicrotask(() => {
       this.isRevealPending = false;
+      const showsCursor = this.isRangeChanged;
+      this.isRangeChanged = false;
+      if (this.revealMeasure() || !showsCursor) return;
       const current = this.cursorLine();
       if (current) this.scrollToShow([current]);
     });
@@ -610,21 +622,22 @@ export class ScoreSheet extends HTMLElement {
   }
 
   /**
-   * Scrolls the page so that the measure named by `reveal-measure` is fully in view below any sticky header, unless it is already,
-   * once for each new value of the attribute.
+   * Scrolls the page so that the measure named by `reveal-measure`, with its count of mistakes, is fully in view between the sticky headers and footers, unless it is already,
+   * once for each new value of the attribute. Tells whether it dealt with a new value.
    */
-  private revealMeasure() {
+  private revealMeasure(): boolean {
     const value = this.getAttribute("reveal-measure") ?? "";
     const number = revealedMeasureNumber(value);
-    if (number === undefined || value === this.revealedValue) return;
+    if (number === undefined || value === this.revealedValue) return false;
     const element = this.overlay.querySelector(
       `.score-sheet-measure[data-measure="${number}"]`,
     );
-    if (!element) return;
+    if (!element) return false;
     this.revealedValue = value;
-    const { top, bottom } = element.getBoundingClientRect();
-    const distance = scrollDistance([{ top, bottom }], visibleArea());
+    const extent = revealedExtent(element.getBoundingClientRect());
+    const distance = scrollDistance([extent], visibleArea());
     if (distance !== 0) window.scrollBy({ top: distance, behavior: "smooth" });
+    return true;
   }
 
   private paintRange() {
@@ -975,14 +988,20 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   return labels;
 }
 
-/** The part of the window not covered by sticky headers or footers, in viewport pixels. */
+/** The part of the window not covered by sticky headers, once they stick, or by sticky footers, in viewport pixels. */
 function visibleArea(): Extent {
-  const header = document.querySelector("[data-sticky-header]");
-  const footer = document.querySelector("[data-sticky-footer]");
-  return {
-    top: header?.getBoundingClientRect().bottom ?? 0,
-    bottom: footer?.getBoundingClientRect().top ?? window.innerHeight,
-  };
+  const headerBottoms = [
+    ...document.querySelectorAll("[data-sticky-header]"),
+  ].map((header) =>
+    stuckHeaderBottom(
+      header.getBoundingClientRect(),
+      Number.parseFloat(getComputedStyle(header).top) || 0,
+    ),
+  );
+  const footerTops = [...document.querySelectorAll("[data-sticky-footer]")].map(
+    (footer) => footer.getBoundingClientRect().top,
+  );
+  return uncoveredArea(headerBottoms, footerTops, window.innerHeight);
 }
 
 /**
