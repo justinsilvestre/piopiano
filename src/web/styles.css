@@ -1002,6 +1002,7 @@ score-sheet {
 .section-range {
   color: var(--color-muted);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .suggestions {
@@ -2030,9 +2031,11 @@ score-sheet {
     center / contain no-repeat;
 }
 
+/* Phones leave out the key, as the section outline does, and move the buttons beside the section bar below it when the name would be squeezed. */
 @media (max-width: 600px) {
   .section-bar-button {
-    grid-template-columns: minmax(0, 1fr) auto 4.5rem 4.5rem 2rem;
+    grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem 2rem;
+    min-width: min(100%, 20rem);
   }
 }
 
