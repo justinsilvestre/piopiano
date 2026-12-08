@@ -1,6 +1,6 @@
 import path from "node:path";
 import { addPieces } from "./add-pieces";
-import { openSectionDetails, startMode } from "./piece-page";
+import { chooseMode, openSectionDetails, startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const littleStudy = path.join(
@@ -139,6 +139,89 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
     summary.getByText("Learn · Whole piece, from measure 4"),
   ).toBeVisible();
   await expect(summary.getByText("New medal")).toHaveCount(0);
+
+  await page.keyboard.press(" ");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+});
+
+/** "Eight Bars" open after a Learn run with a wrong chord in each of measures 5 and 6, its summary closed. */
+async function afterStumbleInFiveAndSix(page: Page) {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, eightBarsKeys([1, 2, 3, 4], "Both"));
+  await playSteps(page, [
+    [61, 63],
+    ...eightBarsKeys([5], "Both"),
+    [61, 63],
+    ...eightBarsKeys([6, 7, 8], "Both"),
+  ]);
+  await page
+    .getByRole("dialog", { name: "Learn summary" })
+    .getByRole("button", { name: "Close" })
+    .click();
+}
+
+/** Whether a measure lies fully between the section bar and the dock. */
+function isInView(page: Page, measure: number) {
+  return page.evaluate((number) => {
+    const bar = document.querySelector("[data-sticky-header]");
+    const dock = document.querySelector(".piece-dock-area");
+    const box = document
+      .querySelector(`.score-sheet-measure[data-measure="${number}"]`)
+      ?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      box.top >= (bar?.getBoundingClientRect().bottom ?? 0) &&
+      box.bottom <= (dock?.getBoundingClientRect().top ?? window.innerHeight)
+    );
+  }, measure);
+}
+
+test("clearing a trouble spot brings back the mistakes and the offer", async ({
+  page,
+}) => {
+  await afterStumbleInFiveAndSix(page);
+  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page.getByRole("button", { name: "Clear" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Whole piece" }),
+  ).toBeVisible();
+  await expect(outlinedMeasures(page)).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Practice measures 4–6" }),
+  ).toBeVisible();
+});
+
+test("showing an attempt's mistakes from a trouble spot scrolls them into view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 420 });
+  await afterStumbleInFiveAndSix(page);
+  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  await openSectionDetails(page, "Whole piece");
+  await page.getByRole("button", { name: /^Show mistakes from / }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Whole piece" }),
+  ).toBeVisible();
+  await expect.poll(() => isInView(page, 5)).toBe(true);
+});
+
+test("Space starts a run after the tempo was changed with the mouse", async ({
+  page,
+}) => {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await chooseMode(page, "Learn");
+  await page.getByRole("button", { name: "Slower" }).click();
+  await page.keyboard.press(" ");
+
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
 });
 
 test("a run stopped partway marks its mistakes so far and records nothing", async ({

@@ -49,7 +49,7 @@ export function best(
           (attempt) =>
             attempt.mode === mode &&
             attempt.hands === hands &&
-            attempt.partial === undefined,
+            attempt.partialFrom === undefined,
         )
         .map(ofAttempt),
     ),

@@ -3,7 +3,7 @@
  * `accuracy` is the share of notes played correctly. `timing`, recorded only in Perform mode, is the share of those that were in time.
  * It is `undefined` in Perform mode when no note was played correctly.
  * `mistakes` are the mistakes made at each step, or `undefined` for attempts recorded before they were kept.
- * `partial` is `true` for a run that did not go through every step of its section, such as one begun partway through.
+ * `partialFrom` is the printed number of the measure a run began at, for a run that did not go through every step of its section, such as one begun partway through.
  * Such a run is kept in the history but sets no best score or medal. Attempts recorded before this was kept count as whole.
  */
 
@@ -29,7 +29,7 @@ export type Attempt = Readonly<{
   startedAt: Posix;
   durationMs: number;
   mistakes: readonly Mistakes.StepMistakes[] | undefined;
-  partial: true | undefined;
+  partialFrom: number | undefined;
 }>;
 
 export type Mode = "LearnMode" | "PerformMode";
@@ -70,7 +70,9 @@ export function encode(attempt: Attempt): Json {
     ...(attempt.mistakes === undefined
       ? {}
       : { mistakes: attempt.mistakes.map(Mistakes.encode) }),
-    ...(attempt.partial === undefined ? {} : { partial: true }),
+    ...(attempt.partialFrom === undefined
+      ? {}
+      : { partialFrom: attempt.partialFrom }),
   };
 }
 
@@ -90,7 +92,7 @@ export const schema = z
     startedAt: z.int(),
     durationMs: z.int(),
     mistakes: maybe(z.array(Mistakes.schema)),
-    partial: maybe(z.literal(true)),
+    partialFrom: maybe(z.int()),
   })
   .transform(withoutUnfoundedTiming) satisfies z.ZodType<Attempt>;
 

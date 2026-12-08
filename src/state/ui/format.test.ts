@@ -72,6 +72,17 @@ describe("Ui.Format", () => {
     });
   });
 
+  describe("dateAndTimeWithSeconds", () => {
+    it("gives the date and the time of day to the second", () => {
+      expect(
+        Format.dateAndTimeWithSeconds(
+          Time.utc,
+          at(2026, 12, 8, 7) + 5 * 60000 + 9000,
+        ),
+      ).toEqual("2026-12-08 07:05:09");
+    });
+  });
+
   describe("calendarDay", () => {
     it("gives the weekday, month, day, and year", () => {
       expect(Format.calendarDay([2026, 11, 9])).toEqual("Mon, Nov 9, 2026");

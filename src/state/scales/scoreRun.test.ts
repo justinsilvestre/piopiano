@@ -34,7 +34,7 @@ function run(item: ItemType, hands: Hands): ProgressAttempt {
     startedAt: 5000,
     durationMs: 9000,
     mistakes: undefined,
-    partial: undefined,
+    partialFrom: undefined,
   };
 }
 

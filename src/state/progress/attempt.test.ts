@@ -21,7 +21,7 @@ function attempt(
     startedAt: 99,
     durationMs: 12000,
     mistakes: undefined,
-    partial: undefined,
+    partialFrom: undefined,
   };
 }
 
@@ -74,17 +74,17 @@ describe("Progress.Attempt", () => {
     it("returns a partial attempt", () => {
       const partial = {
         ...attempt("LearnMode", undefined),
-        partial: true,
+        partialFrom: 3,
       } as const;
       expect(roundTrip(partial)).toEqual(ok(partial));
     });
   });
 
   describe("when encoded as covering its whole section", () => {
-    it("leaves the partial field out", () => {
+    it("leaves the partialFrom field out", () => {
       expect(
         Object.keys(Attempt.encode(attempt("LearnMode", undefined)) as object),
-      ).not.toContain("partial");
+      ).not.toContain("partialFrom");
     });
   });
 

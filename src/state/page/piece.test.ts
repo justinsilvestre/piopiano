@@ -1,6 +1,7 @@
 import { range } from "#core/basics.ts";
 import { utc } from "#core/time.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
+import { focus } from "#state/app/effect.ts";
 import { note, step } from "#state/fixtures.ts";
 import type { Piece as PieceRecord } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
@@ -489,9 +490,11 @@ describe("Piece.update", () => {
         );
       expect(
         requests.map((request) =>
-          request.kind === "RecordAttempt" ? request.attempt.partial : "none",
+          request.kind === "RecordAttempt"
+            ? request.attempt.partialFrom
+            : "none",
         ),
-      ).toEqual([true]);
+      ).toEqual([2]);
     });
   });
 
@@ -542,7 +545,7 @@ const pastAttempt: Attempt = {
   startedAt: 0,
   durationMs: 1000,
   mistakes: [{ step: 5, wrong: [50], missed: [] }],
-  partial: undefined,
+  partialFrom: undefined,
 };
 
 describe("Piece.update reviewing mistakes", () => {
@@ -582,6 +585,18 @@ describe("Piece.update reviewing mistakes", () => {
   describe("when the summary of a run with mistakes opens", () => {
     it("scrolls the first measure with mistakes into view beside it", () => {
       expect(learnedWithMistakes(loaded(Piece.init)).reveal?.measure).toBe(1);
+    });
+  });
+
+  describe("when the summary of a Perform run opens", () => {
+    it("moves focus to its main action", () => {
+      const [playing] = Piece.update(session, actions.pieceStartPressed(), {
+        ...loaded(Piece.init),
+        mode: "Perform",
+      });
+      expect(Piece.onPlaybackEnded(session, playing)[1]).toContainEqual(
+        focus(Piece.summaryMainActionId),
+      );
     });
   });
 
@@ -788,6 +803,17 @@ function modelAfter12(actionsToSend: readonly AppAction[], model: Model) {
  * after a wrong key twice at each of the given step indices, near the left hand's note.
  */
 function learnedWith(wrongSteps: readonly number[], model: Model): Model {
+  return learnedWithKeys(
+    new Map(wrongSteps.map((index) => [index, [40, 41]])),
+    model,
+  );
+}
+
+/** A Learn run from the cursor to the end of the active range that strikes each step's notes, after the given wrong keys at each step index. */
+function learnedWithKeys(
+  wrongKeys: ReadonlyMap<number, readonly number[]>,
+  model: Model,
+): Model {
   let current = modelAfter12([actions.pieceStartPressed()], {
     ...model,
     mode: "Learn",
@@ -800,7 +826,7 @@ function learnedWith(wrongSteps: readonly number[], model: Model): Model {
   ) {
     const at = steps[current.cursor];
     if (at === undefined) break;
-    const wrong = wrongSteps.includes(at.index) ? [40, 41] : [];
+    const wrong = wrongKeys.get(at.index) ?? [];
     for (const midi of [...wrong, ...Step.requiredMidis(current.hands, at)])
       [current] = Piece.onNoteOn(withPartB, { kind: "Untimed" }, midi, current);
   }
@@ -880,6 +906,21 @@ describe("Piece.update practicing a trouble spot", () => {
           ([measure]) => measure,
         ),
       ).toEqual([8, 9]);
+    });
+  });
+
+  describe("when the summary offers a trouble spot after an earlier stray mistake", () => {
+    it("scrolls the trouble spot into view", () => {
+      expect(
+        learnedWithKeys(
+          new Map([
+            [20, [40]],
+            [28, [40, 41]],
+            [32, [40, 41]],
+          ]),
+          { ...twelveMeasures(), hands: "Both" },
+        ).reveal?.measure,
+      ).toBe(8);
     });
   });
 
@@ -978,6 +1019,40 @@ describe("Piece.update practicing a trouble spot", () => {
     });
   });
 
+  describe("when they go again after the run back in the section", () => {
+    it("starts from the section's start", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceAgainPressed()],
+          learnedWith(
+            [],
+            modelAfter12(
+              [actions.pieceBackToSectionPressed()],
+              learnedWith([], practicing()),
+            ),
+          ),
+        ).cursor,
+      ).toBe(16);
+    });
+  });
+
+  describe("when they close the summary of the run back in the section", () => {
+    it("places the cursor at the section's start", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceSummaryDismissed()],
+          learnedWith(
+            [],
+            modelAfter12(
+              [actions.pieceBackToSectionPressed()],
+              learnedWith([], practicing()),
+            ),
+          ),
+        ).cursor,
+      ).toBe(16);
+    });
+  });
+
   describe("when they go back from a trouble spot at the start of the section", () => {
     it("places the cursor at the section's start", () => {
       expect(
@@ -1017,6 +1092,19 @@ describe("Piece.update practicing a trouble spot", () => {
 
     it("restores the tempo of the run that found the trouble spot", () => {
       expect(cleared().tempoPercent).toBe(80);
+    });
+
+    it("keeps the mistakes of the run that found it marked", () => {
+      expect(reviewedMeasures(cleared())).toBe(
+        reviewedMeasures(stumbledInPartB()),
+      );
+    });
+
+    it("still offers the trouble spot", () => {
+      expect(Piece.troubleSpotOffer(cleared())?.range).toEqual({
+        first: 7,
+        last: 9,
+      });
     });
   });
 

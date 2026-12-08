@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { configureStore } from "@reduxjs/toolkit";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { piece } from "#state/library/pieceFixtures.ts";
 import * as NoteColors from "#state/noteColors.ts";
@@ -36,6 +36,15 @@ describe("Page.PieceDock", () => {
       expect(
         paletteShown({ ...NoteColors.default_, paletteId: "bright" }),
       ).toBe("Bright palette");
+    });
+  });
+
+  describe("when a button is pressed with the mouse", () => {
+    it("keeps the button from taking focus", () => {
+      const button = moreMenuOf(Piece.init(piece("Waltz"))).querySelector(
+        "button",
+      );
+      expect(button && fireEvent.mouseDown(button)).toBe(false);
     });
   });
 });

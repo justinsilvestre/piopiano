@@ -1,12 +1,16 @@
 /** A section's details, shown in the section menu in place of the list: its scores for each hand in each mode, the score needed for the next medal, its attempts, and the means to change it. */
 
-import { stringToInt } from "#core/basics.ts";
+import { idiv, stringToInt } from "#core/basics.ts";
+import type { Posix, Zone } from "#core/time.ts";
+import type { Section } from "#state/library/section.ts";
+import * as Section_ from "#state/library/section.ts";
 import type { Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import type { Attempt, Mode } from "#state/progress/attempt.ts";
 import * as Score from "#state/progress/score.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { Key } from "#state/score/key.ts";
+import * as Format from "#state/ui/format.ts";
 
 /** The best score in a mode. A Learn score counts Perform runs too, since performing a passage shows its notes are learned. */
 export function bestOf(
@@ -44,4 +48,36 @@ export function formRangeKey(
   return start === undefined || end === undefined
     ? undefined
     : Piece.rangeKey(model, [start, end]);
+}
+
+/** The measures a section covers, such as "Measures 5–12", or "Measure 5" for one measure. */
+export function rangeLabel(section: Section): string {
+  return Section_.rangeName(section.startMeasure, section.endMeasure);
+}
+
+/** When an attempt began, to the second when another of the attempts, which include it, began in the same minute, so that the two can be told apart. */
+export function attemptTime(
+  zone: Zone,
+  attempt: Attempt,
+  attempts: readonly Attempt[],
+): string {
+  const sharesMinute =
+    attempts.filter(
+      (other) => minuteOf(other.startedAt) === minuteOf(attempt.startedAt),
+    ).length > 1;
+  return sharesMinute
+    ? Format.dateAndTimeWithSeconds(zone, attempt.startedAt)
+    : Format.dateAndTime(zone, attempt.startedAt);
+}
+
+function minuteOf(time: Posix): number {
+  return idiv(time, 60000);
+}
+
+/** An attempt's score, with the measure it began at when it began partway through its section, as in "90% from m. 10". */
+export function scoreLabel(attempt: Attempt): string {
+  const percent = Score.percentLabel(Score.ofAttempt(attempt).percent);
+  return attempt.partialFrom === undefined
+    ? percent
+    : `${percent} from m. ${attempt.partialFrom}`;
 }

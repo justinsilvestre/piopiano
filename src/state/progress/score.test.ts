@@ -17,7 +17,7 @@ function learn(accuracy: number): Attempt {
     startedAt: 0,
     durationMs: 1000,
     mistakes: undefined,
-    partial: undefined,
+    partialFrom: undefined,
   };
 }
 
@@ -40,7 +40,7 @@ function perform(
     startedAt: 0,
     durationMs: 1000,
     mistakes: undefined,
-    partial: undefined,
+    partialFrom: undefined,
   };
 }
 
@@ -182,7 +182,7 @@ describe("Progress.Score", () => {
       expect(
         Score.best("LearnMode", "Both", [
           learn(0.5),
-          { ...learn(1), partial: true },
+          { ...learn(1), partialFrom: 3 },
         ])?.percent,
       ).toEqual(0.5);
     });

@@ -20,7 +20,7 @@ export function learn(pieceId: string, accuracy: number): Attempt {
     startedAt: 0,
     durationMs: 1000,
     mistakes: undefined,
-    partial: undefined,
+    partialFrom: undefined,
   };
 }
 

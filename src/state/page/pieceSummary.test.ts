@@ -85,8 +85,9 @@ function afterPartA(): Model {
 
 /** The trouble spot of "Part A" being practiced, measures 3–5, found in the given section. */
 function practicing(sectionId: string | undefined): Model {
+  const found = afterPartA();
   return {
-    ...afterPartA(),
+    ...found,
     selectedSectionId: undefined,
     temporaryRange: [3, 5],
     troubleSpot: {
@@ -95,6 +96,7 @@ function practicing(sectionId: string | undefined): Model {
       mode: "Perform",
       hands: "Both",
       tempoPercent: 100,
+      review: found.review ?? { hands: "Both", steps: [], mistakes: [] },
     },
   };
 }
@@ -211,7 +213,7 @@ describe("PieceSummary.progress", () => {
     const partway = run(1);
     expect(
       PieceSummary.progress(
-        { ...partway, attempt: { ...partway.attempt, partial: true } },
+        { ...partway, attempt: { ...partway.attempt, partialFrom: 3 } },
         score,
       ),
     ).toBe("Perfect");
@@ -228,7 +230,10 @@ describe("PieceSummary.note", () => {
     expect(
       PieceSummary.note({
         ...afterPartA(),
-        lastRun: { ...partway, attempt: { ...partway.attempt, partial: true } },
+        lastRun: {
+          ...partway,
+          attempt: { ...partway.attempt, partialFrom: 3 },
+        },
       }),
     ).toBe(
       "Recorded in this section's history. Only runs through the whole section count toward its scores.",
@@ -242,9 +247,53 @@ describe("PieceSummary.rangeName", () => {
     expect(
       PieceSummary.rangeName(session, {
         ...afterPartA(),
-        runStart: 8,
-        lastRun: { ...partway, attempt: { ...partway.attempt, partial: true } },
+        lastRun: {
+          ...partway,
+          attempt: { ...partway.attempt, partialFrom: 3 },
+        },
       }),
     ).toBe("Part A, from measure 3");
+  });
+});
+
+describe("PieceSummary.performBreakdown", () => {
+  const twoSteps = [
+    step(0, 0, [note("RightHand", 60)]),
+    step(1, 0.25, [note("RightHand", 62)]),
+  ];
+  const mistakes = [
+    { step: 0, wrong: [], missed: [60] },
+    { step: 1, wrong: [60, 65], missed: [] },
+  ];
+  const summary = {
+    notes: 0.5,
+    timing: 1,
+    flow: 1,
+    wrongCount: 2,
+    stepsPlayed: 2,
+    hands: "RightOnly",
+    perNote: [],
+    mistakes,
+  } as const;
+  const performed = (tempoPercent: number): LastRun => ({
+    attempt: { ...AttemptFixtures.perform("piece", 0.5), tempoPercent },
+    previousBest: undefined,
+  });
+
+  it("leaves out of the wrong notes those that were missed notes played out of time", () => {
+    expect(
+      PieceSummary.performBreakdown(
+        performed(100),
+        { hands: "RightOnly", steps: twoSteps, mistakes },
+        summary,
+        1000,
+      ),
+    ).toContain("Wrong notes 1");
+  });
+
+  it("gives the tempo the run was played at", () => {
+    expect(
+      PieceSummary.performBreakdown(performed(55), undefined, summary, 1000),
+    ).toContain("Tempo 55%");
   });
 });

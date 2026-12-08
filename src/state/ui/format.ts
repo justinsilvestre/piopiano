@@ -62,6 +62,12 @@ export function dateAndTime(zone: Zone, time: Posix): string {
   return `${date(zone, time)} ${clock}`;
 }
 
+/** A date with the time of day to the second, for example "2026-12-08 18:21:07". */
+export function dateAndTimeWithSeconds(zone: Zone, time: Posix): string {
+  const seconds = modBy(60, idiv(time, 1000));
+  return `${dateAndTime(zone, time)}:${String(seconds).padStart(2, "0")}`;
+}
+
 /** The day of a moment as seen from now: "Today", "Yesterday", or a date such as "Nov 3", with the year when it is another year. */
 export function shortDay(zone: Zone, now: Posix, time: Posix): string {
   const moment = Calendar.dayKey(zone, time);

@@ -1,13 +1,16 @@
 /** What the summary after a Learn or Perform run says and offers. */
 
+import { sum } from "#core/list.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import type { Section } from "#state/library/section.ts";
 import * as Section_ from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import type { LastRun, Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
+import type { Review } from "#state/page/pieceReview.ts";
 import type { Summary as PerformSummary } from "#state/play/engine.ts";
 import type { Summary as LearnSummary } from "#state/practice/engine.ts";
+import { withoutMistimedNotes } from "#state/progress/mistimedNotes.ts";
 import * as Score from "#state/progress/score.ts";
 import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import * as Hand from "#state/score/hand.ts";
@@ -158,7 +161,8 @@ export function progress(
 /** Whether a run can set its section's best score: a run through every step of a saved section or the whole piece. */
 function setsBest(lastRun: LastRun): boolean {
   return (
-    lastRun.attempt.sectionId !== "" && lastRun.attempt.partial === undefined
+    lastRun.attempt.sectionId !== "" &&
+    lastRun.attempt.partialFrom === undefined
   );
 }
 
@@ -191,18 +195,31 @@ export function learnBreakdown(
   ].join(" · ");
 }
 
+/**
+ * The details of a Perform run: its notes, timing, wrong notes, length, hands, and tempo.
+ * Notes counted as played out of time in the run's mistakes are not counted again as wrong notes.
+ */
 export function performBreakdown(
-  model: Model,
+  lastRun: LastRun,
+  review: Review | undefined,
   summary: PerformSummary,
   durationMs: number,
 ): string {
+  const wrongCount =
+    review === undefined
+      ? summary.wrongCount
+      : sum(
+          withoutMistimedNotes(review.hands, review.steps, review.mistakes).map(
+            (stepMistakes) => stepMistakes.wrong.length,
+          ),
+        );
   return [
     `Notes ${Score.percentLabel(summary.notes)}`,
     `In time ${summary.timing === undefined ? "–" : Score.percentLabel(summary.timing)}`,
-    `Wrong notes ${summary.wrongCount}`,
+    `Wrong notes ${wrongCount}`,
     Format.duration(durationMs),
     Hand.handsLabel(summary.hands),
-    `${model.tempoPercent}%`,
+    `Tempo ${lastRun.attempt.tempoPercent}%`,
   ].join(" · ");
 }
 
@@ -213,7 +230,7 @@ export function note(model: Model): string | undefined {
   if (model.troubleSpot !== undefined) return undefined;
   if (Piece.activeSectionId(model) === undefined)
     return "Save this range as a section to track progress on it.";
-  if (model.lastRun?.attempt.partial === true)
+  if (model.lastRun?.attempt.partialFrom !== undefined)
     return "Recorded in this section's history. Only runs through the whole section count toward its scores.";
   return "Recorded in this section's progress.";
 }
@@ -221,10 +238,7 @@ export function note(model: Model): string | undefined {
 /** What the run went over, with the measure it began at when it began partway through. */
 export function rangeName(session: Session, model: Model): string {
   const name = activeRangeName(session, model);
-  const from =
-    model.lastRun?.attempt.partial === true && model.score.kind === "Loaded"
-      ? model.score.steps[model.runStart]?.measureNumber
-      : undefined;
+  const from = model.lastRun?.attempt.partialFrom;
   return from === undefined ? name : `${name}, from measure ${from}`;
 }
 

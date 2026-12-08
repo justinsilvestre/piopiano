@@ -1,5 +1,9 @@
 import { actions } from "#state/app/appAction.ts";
-import type { LastRun, Model } from "#state/page/piece.ts";
+import {
+  type LastRun,
+  type Model,
+  summaryMainActionId,
+} from "#state/page/piece.ts";
 import { measuresSentence } from "#state/page/pieceReview.ts";
 import {
   learnBreakdown,
@@ -45,7 +49,8 @@ export function PieceSummary({
           model={model}
           lastRun={lastRun}
           breakdown={performBreakdown(
-            model,
+            lastRun,
+            model.review,
             activity.summary,
             activity.durationMs,
           )}
@@ -77,6 +82,7 @@ function Card({
   return (
     <div
       className="summary"
+      data-sticky-footer=""
       role="dialog"
       aria-label={`${Attempt.modeLabel(mode)} summary`}
     >
@@ -102,6 +108,7 @@ function Card({
           // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
           <button
             key={action.kind}
+            id={position === 0 ? summaryMainActionId : undefined}
             className={position === 0 ? "button button-primary" : "button"}
             onClick={() => dispatch(summaryActionMessage(action))}
           >

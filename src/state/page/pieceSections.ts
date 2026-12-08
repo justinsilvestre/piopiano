@@ -21,8 +21,9 @@ export function currentName(session: Session.Session, model: Model): string {
   return Piece.selectedSection(session, model)?.name ?? "Whole piece";
 }
 
+/** A short name for a range of measures, such as "m. 5–8", or "m. 5" for one measure. */
 export function rangeLabel(start: number, end: number): string {
-  return `m. ${start}–${end}`;
+  return start === end ? `m. ${start}` : `m. ${start}–${end}`;
 }
 
 export function findSection(
