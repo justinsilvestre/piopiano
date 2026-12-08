@@ -1,0 +1,63 @@
+import { note, step } from "#state/fixtures.ts";
+import { handAtFault } from "#state/progress/handAtFault.ts";
+
+/** Eight steps over two measures, each with a right-hand E and a left-hand C an octave and a third below. */
+const steps = Array.from({ length: 8 }, (_, index) =>
+  step(index, index * 0.25, [note("RightHand", 64), note("LeftHand", 48)]),
+);
+
+/** Steps with only a right-hand note. */
+const rightOnly = Array.from({ length: 4 }, (_, index) =>
+  step(index, index * 0.25, [note("RightHand", 64)]),
+);
+
+const measure1 = { first: 1, last: 1 };
+
+describe("Progress.handAtFault", () => {
+  it("is the hand whose notes lie nearest to every wrong key", () => {
+    expect(
+      handAtFault("Both", steps, measure1, [
+        { step: 0, wrong: [65], missed: [] },
+        { step: 1, wrong: [62], missed: [] },
+      ]),
+    ).toBe("RightHand");
+  });
+
+  it("is the hand of every missed note", () => {
+    expect(
+      handAtFault("Both", steps, measure1, [
+        { step: 2, wrong: [], missed: [48] },
+      ]),
+    ).toBe("LeftHand");
+  });
+
+  it("is undefined when mistakes belong to both hands", () => {
+    expect(
+      handAtFault("Both", steps, measure1, [
+        { step: 0, wrong: [65], missed: [] },
+        { step: 1, wrong: [], missed: [48] },
+      ]),
+    ).toBeUndefined();
+  });
+
+  it("is the only hand with notes at the step of a wrong key", () => {
+    expect(
+      handAtFault("Both", rightOnly, measure1, [
+        { step: 0, wrong: [40], missed: [] },
+      ]),
+    ).toBe("RightHand");
+  });
+
+  it("leaves out mistakes outside the measures", () => {
+    expect(
+      handAtFault("Both", steps, measure1, [
+        { step: 0, wrong: [65], missed: [] },
+        { step: 5, wrong: [], missed: [48] },
+      ]),
+    ).toBe("RightHand");
+  });
+
+  it("is undefined when there are no mistakes in the measures", () => {
+    expect(handAtFault("Both", steps, measure1, [])).toBeUndefined();
+  });
+});
