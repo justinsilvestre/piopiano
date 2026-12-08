@@ -76,8 +76,8 @@ function afterPartA(): Model {
       hands: "Both",
       steps: steps.slice(0, 24),
       mistakes: [
-        { step: 12, wrong: [73, 73], missed: [] },
-        { step: 16, wrong: [73, 73], missed: [] },
+        { step: 12, wrong: [73, 74], missed: [] },
+        { step: 16, wrong: [73, 74], missed: [] },
       ],
     },
   };

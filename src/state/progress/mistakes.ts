@@ -3,8 +3,10 @@
  * A mistake is a wrong key played, or in Perform mode a required note not played in time.
  */
 import { z } from "zod";
+import { sortBy } from "#core/compare.ts";
 import type { Json } from "#core/json.ts";
-import type { Hands } from "#state/score/hand.ts";
+import { sum } from "#core/list.ts";
+import type { Hand, Hands } from "#state/score/hand.ts";
 import * as Step from "#state/score/step.ts";
 
 /**
@@ -58,19 +60,63 @@ export function measureMistakeCounts(
 }
 
 /**
- * The number of mistakes at a step: one for each wrong key, and one for each missed note,
- * except that a step whose required notes were all missed counts as one mistake.
+ * The number of mistakes at a step, added up over the hands.
+ * For each hand it is the number of distinct wrong keys belonging to that hand or the number of its notes missed, whichever is larger,
+ * where a hand that missed all its notes at the step has missed one.
  */
 function mistakeCount(
   hands: Hands,
   step: Step.Step,
   stepMistakes: StepMistakes,
 ): number {
-  const required = Step.requiredMidis(hands, step);
-  const isAllMissed =
-    required.length > 0 &&
-    required.every((midi) => stepMistakes.missed.includes(midi));
-  return (
-    stepMistakes.wrong.length + (isAllMissed ? 1 : stepMistakes.missed.length)
+  const notes = requiredNotes(hands, step);
+  const wrongHands = [...new Set(stepMistakes.wrong)].map((midi) =>
+    handOfKey(midi, notes),
   );
+  const countedHands = new Set<Hand | undefined>([
+    ...wrongHands,
+    "RightHand",
+    "LeftHand",
+  ]);
+  return sum(
+    [...countedHands].map((hand) =>
+      Math.max(
+        wrongHands.filter((wrongHand) => wrongHand === hand).length,
+        missedCount(
+          notes.filter((note) => note.hand === hand),
+          stepMistakes.missed,
+        ),
+      ),
+    ),
+  );
+}
+
+/** The number of a hand's notes missed, counting one when all of them were. */
+function missedCount(
+  handNotes: readonly Step.Note[],
+  missed: readonly number[],
+): number {
+  const missedNotes = handNotes.filter((note) => missed.includes(note.midi));
+  return missedNotes.length > 0 && missedNotes.length === handNotes.length
+    ? 1
+    : missedNotes.length;
+}
+
+/** The notes of the given hands struck at a step rather than held over from an earlier one. */
+export function requiredNotes(
+  hands: Hands,
+  step: Step.Step,
+): readonly Step.Note[] {
+  return Step.notesFor(hands, step).filter((note) => !note.tiedFromPrevious);
+}
+
+/**
+ * The hand a key played at a step belongs to: the hand of the note nearest to it in pitch among the given notes,
+ * or `undefined` when there are none.
+ */
+export function handOfKey(
+  midi: number,
+  notes: readonly Step.Note[],
+): Hand | undefined {
+  return sortBy((note) => Math.abs(note.midi - midi), notes)[0]?.hand;
 }

@@ -9,11 +9,11 @@ function measures(count: number) {
   );
 }
 
-/** The given number of wrong keys on the first step of a measure. */
+/** The given number of distinct wrong keys on the first step of a measure. */
 function wrongIn(measureNumber: number, count: number): StepMistakes {
   return {
     step: (measureNumber - 1) * 4,
-    wrong: Array.from({ length: count }, () => 61),
+    wrong: Array.from({ length: count }, (_, index) => 61 + index),
     missed: [],
   };
 }
@@ -24,7 +24,7 @@ function spotIn(measureCount: number, mistakes: readonly StepMistakes[]) {
 
 describe("Progress.troubleSpot", () => {
   it("is the troubled measure with the most mistakes", () => {
-    expect(spotIn(12, [wrongIn(3, 2), wrongIn(8, 3)])).toEqual({
+    expect(spotIn(12, [wrongIn(3, 2), wrongIn(8, 4)])).toEqual({
       first: 8,
       last: 8,
     });
@@ -75,6 +75,33 @@ describe("Progress.troubleSpot", () => {
       first: 2,
       last: 2,
     });
+  });
+
+  it("is offered when mistakes gather in it with a stray one elsewhere", () => {
+    expect(spotIn(16, [wrongIn(5, 3), wrongIn(6, 2), wrongIn(12, 1)])).toEqual({
+      first: 5,
+      last: 6,
+    });
+  });
+
+  it("is undefined when it holds less than half the run's mistakes", () => {
+    expect(
+      spotIn(16, [
+        wrongIn(2, 2),
+        wrongIn(6, 2),
+        wrongIn(10, 2),
+        wrongIn(14, 2),
+      ]),
+    ).toBeUndefined();
+  });
+
+  it("is undefined when every measure has as many mistakes", () => {
+    expect(
+      spotIn(
+        16,
+        Array.from({ length: 16 }, (_, index) => wrongIn(index + 1, 2)),
+      ),
+    ).toBeUndefined();
   });
 
   it("is undefined when no measure has two mistakes", () => {

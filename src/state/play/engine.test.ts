@@ -579,6 +579,22 @@ describe("Play.Engine", () => {
       ).toEqual([{ step: 1, wrong: [65], missed: [] }]);
     });
 
+    it("reports a note played a step late only as missed", () => {
+      expect(
+        summaryAfter(
+          [
+            [1.5, 60],
+            [2.0, 62],
+          ],
+          [...twoSteps, [step(2, 0.5, [note("RightHand", 64)]), 2.0]],
+        ).mistakes,
+      ).toEqual([
+        { step: 0, wrong: [], missed: [60] },
+        { step: 1, wrong: [], missed: [62] },
+        { step: 2, wrong: [], missed: [64] },
+      ]);
+    });
+
     it("identifies steps by their index", () => {
       const later = twoSteps.map(
         ([given, due]) => [{ ...given, index: given.index + 4 }, due] as const,

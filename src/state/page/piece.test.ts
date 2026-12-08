@@ -670,7 +670,7 @@ function learnedWith(wrongSteps: readonly number[], model: Model): Model {
   ) {
     const at = steps[current.cursor];
     if (at === undefined) break;
-    const wrong = wrongSteps.includes(at.index) ? [40, 40] : [];
+    const wrong = wrongSteps.includes(at.index) ? [40, 41] : [];
     for (const midi of [...wrong, ...Step.requiredMidis(current.hands, at)])
       [current] = Piece.onNoteOn(withPartB, { kind: "Untimed" }, midi, current);
   }

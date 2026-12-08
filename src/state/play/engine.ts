@@ -12,6 +12,7 @@ import { sortBy } from "#core/compare.ts";
 import * as Dict from "#core/dict.ts";
 import * as SetOps from "#core/set.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
+import { withoutMistimedNotes } from "#state/progress/mistimedNotes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
 import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
@@ -82,6 +83,7 @@ export type Marks = Readonly<{
  * `notes` and `flow` are 1 when there is nothing to count, and `timing` is `undefined` when no note was played with the right pitch.
  * `stepsPlayed` is the number of steps with required notes at which any key was struck.
  * `mistakes` holds the wrong keys and missed notes of each step, a wrong key struck outside every window counting at the step due nearest.
+ * A wrong key that is a note of the step before or after, played out of time, is left out, since that note counts as missed.
  */
 export type Summary = Readonly<{
   notes: number;
@@ -196,19 +198,18 @@ function mistakesOf(state: State): StepMistakes[] {
         stray.midi,
       ]);
   }
-  return state.slots
-    .map((slot, position) => ({
+  return withoutMistimedNotes(
+    state.config.hands,
+    state.slots.map((slot) => slot.step),
+    state.slots.map((slot, position) => ({
       step: slot.step.index,
       wrong: [
         ...SetOps.toList(slot.wrong),
         ...(strayByPosition.get(position) ?? []),
       ],
       missed: missedMidis(slot),
-    }))
-    .filter(
-      (stepMistakes) =>
-        stepMistakes.wrong.length > 0 || stepMistakes.missed.length > 0,
-    );
+    })),
+  );
 }
 
 /** The steps with required notes, each with its position. */

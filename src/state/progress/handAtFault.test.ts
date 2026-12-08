@@ -6,7 +6,15 @@ const steps = Array.from({ length: 8 }, (_, index) =>
   step(index, index * 0.25, [note("RightHand", 64), note("LeftHand", 48)]),
 );
 
-/** Steps with only a right-hand note. */
+/** A measure whose first step has only a right-hand note, and whose other steps have both hands. */
+const rightFirst = Array.from({ length: 4 }, (_, index) =>
+  step(index, index * 0.25, [
+    note("RightHand", 64),
+    ...(index === 0 ? [] : [note("LeftHand", 48)]),
+  ]),
+);
+
+/** A measure with only right-hand notes. */
 const rightOnly = Array.from({ length: 4 }, (_, index) =>
   step(index, index * 0.25, [note("RightHand", 64)]),
 );
@@ -42,10 +50,18 @@ describe("Progress.handAtFault", () => {
 
   it("is the only hand with notes at the step of a wrong key", () => {
     expect(
-      handAtFault("Both", rightOnly, measure1, [
+      handAtFault("Both", rightFirst, measure1, [
         { step: 0, wrong: [40], missed: [] },
       ]),
     ).toBe("RightHand");
+  });
+
+  it("is undefined when only one hand has notes in the measures", () => {
+    expect(
+      handAtFault("Both", rightOnly, measure1, [
+        { step: 0, wrong: [65], missed: [] },
+      ]),
+    ).toBeUndefined();
   });
 
   it("leaves out mistakes outside the measures", () => {

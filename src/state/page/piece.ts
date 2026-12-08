@@ -384,7 +384,7 @@ function activeSteps(
   const steps = Step.inSectionOnce(range[0], range[1], model.score.steps);
   return model.troubleSpot === undefined
     ? steps
-    : PieceTroubleSpot.withFollowingStep(steps, model.score.steps);
+    : PieceTroubleSpot.withFollowingStep(model.hands, steps, model.score.steps);
 }
 
 function rangeStartIndex(session: Session.Session, model: Model): number {

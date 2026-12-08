@@ -3,6 +3,7 @@
  * which the app offers to practice on its own.
  */
 import { sortBy } from "#core/compare.ts";
+import { sum } from "#core/list.ts";
 import * as Mistakes from "#state/progress/mistakes.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { Step } from "#state/score/step.ts";
@@ -20,7 +21,8 @@ const longestSpot = 4;
  * The trouble spot of a run with the given hands over the given steps, or `undefined` when there is none to offer.
  * It is the troubled measure with the most mistakes, the earliest of those with as many,
  * joined with the troubled measures beside it in printed numbering, growing first towards the one with more mistakes.
- * It is offered only when it covers, with the measure before it, at most half the distinct measures the run played.
+ * It is offered only when it holds at least half the run's mistakes,
+ * and covers, with the measure before it, at most half the distinct measures the run played.
  */
 export function troubleSpot(
   hands: Hands,
@@ -38,7 +40,24 @@ export function troubleSpot(
   if (worst === undefined) return undefined;
   const spot = grown(troubled, { first: worst[0], last: worst[0] });
   const playedCount = new Set(steps.map((step) => step.measureNumber)).size;
-  return spot.last - spot.first + 2 <= playedCount / 2 ? spot : undefined;
+  return spot.last - spot.first + 2 <= playedCount / 2 &&
+    2 * countWithin(spot, counts) >= countWithin(everyMeasure, counts)
+    ? spot
+    : undefined;
+}
+
+const everyMeasure = { first: -1 / 0, last: 1 / 0 } satisfies MeasureRange;
+
+/** The number of mistakes in the given measures. */
+function countWithin(
+  measures: MeasureRange,
+  counts: ReadonlyMap<number, number>,
+): number {
+  return sum(
+    [...counts]
+      .filter(([number]) => number >= measures.first && number <= measures.last)
+      .map(([, count]) => count),
+  );
 }
 
 /** Joins troubled measures to either end of a spot, one at a time, until none is beside it or it is as long as a spot may be. */

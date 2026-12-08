@@ -10,15 +10,39 @@ const steps = Array.from({ length: 8 }, (_, index) =>
 );
 
 describe("Progress.Mistakes.measureMistakeCounts", () => {
-  it("counts each wrong key as one mistake", () => {
+  it("counts each distinct wrong key of a hand as one mistake", () => {
     expect(
       Mistakes.measureMistakeCounts("Both", steps, [
-        { step: 1, wrong: [61, 61], missed: [] },
+        { step: 1, wrong: [61, 62], missed: [] },
       ]),
     ).toEqual(new Map([[1, 2]]));
   });
 
-  it("counts each missed note as one mistake when others were played", () => {
+  it("counts a wrong key struck twice as one mistake", () => {
+    expect(
+      Mistakes.measureMistakeCounts("Both", steps, [
+        { step: 1, wrong: [61, 61], missed: [] },
+      ]),
+    ).toEqual(new Map([[1, 1]]));
+  });
+
+  it("counts a wrong key played instead of a note as one mistake", () => {
+    expect(
+      Mistakes.measureMistakeCounts("Both", steps, [
+        { step: 1, wrong: [61], missed: [60] },
+      ]),
+    ).toEqual(new Map([[1, 1]]));
+  });
+
+  it("counts the mistakes of each hand separately", () => {
+    expect(
+      Mistakes.measureMistakeCounts("Both", steps, [
+        { step: 1, wrong: [61, 47], missed: [] },
+      ]),
+    ).toEqual(new Map([[1, 2]]));
+  });
+
+  it("counts each missed note of a hand as one mistake when the hand played others", () => {
     expect(
       Mistakes.measureMistakeCounts("Both", steps, [
         { step: 1, wrong: [], missed: [60, 64] },
@@ -26,12 +50,20 @@ describe("Progress.Mistakes.measureMistakeCounts", () => {
     ).toEqual(new Map([[1, 2]]));
   });
 
-  it("counts a step whose notes were all missed as one mistake", () => {
+  it("counts the notes of a hand all missed as one mistake", () => {
+    expect(
+      Mistakes.measureMistakeCounts("Both", steps, [
+        { step: 1, wrong: [], missed: [60, 64, 67] },
+      ]),
+    ).toEqual(new Map([[1, 1]]));
+  });
+
+  it("counts a step whose notes were all missed as one mistake for each hand", () => {
     expect(
       Mistakes.measureMistakeCounts("Both", steps, [
         { step: 1, wrong: [], missed: [48, 60, 64, 67] },
       ]),
-    ).toEqual(new Map([[1, 1]]));
+    ).toEqual(new Map([[1, 2]]));
   });
 
   it("counts a step missed by the hand played as one mistake", () => {
@@ -78,5 +110,15 @@ describe("Progress.Mistakes.measureMistakeCounts", () => {
         { step: 20, wrong: [61], missed: [] },
       ]),
     ).toEqual(new Map());
+  });
+});
+
+describe("Progress.Mistakes.handOfKey", () => {
+  it("is the hand of the note nearest in pitch", () => {
+    expect(Mistakes.handOfKey(52, steps[0]?.notes ?? [])).toBe("LeftHand");
+  });
+
+  it("is undefined when there are no notes", () => {
+    expect(Mistakes.handOfKey(52, [])).toBeUndefined();
   });
 });
