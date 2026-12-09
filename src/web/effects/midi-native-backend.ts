@@ -15,10 +15,12 @@ type Listen = (
 
 type Ports = { inputs: Device[]; outputs: Device[] };
 type Message = { bytes: number[]; atEpochMs: number };
+type SendFailure = { outputId: string; reason: string };
 
 /**
  * Uses the MIDI system of the operating system through the desktop app's native side,
- * for web views without the Web MIDI API. `record` is told of each request that fails.
+ * for web views without the Web MIDI API.
+ * `record` is told of each request that fails, and of each message that could not be sent to its output.
  */
 export function createNativeMidiBackend(
   invoke: Invoke,
@@ -44,6 +46,10 @@ export function createNativeMidiBackend(
           new Uint8Array(bytes),
           performanceMs(atEpochMs, performance.timeOrigin),
         );
+      });
+      await listen("midi-send-failed", (event) => {
+        const { outputId, reason } = event.payload as SendFailure;
+        record("midi error", `midi_send to ${outputId}: ${reason}`);
       });
       ports = (await invoke("midi_ports")) as Ports;
     },

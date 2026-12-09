@@ -30,14 +30,19 @@ function fakeNativeSide(reject = false) {
 }
 
 async function startBackend(native = fakeNativeSide()) {
-  const backend = createNativeMidiBackend(native.invoke, native.listen);
+  const records: string[] = [];
+  const backend = createNativeMidiBackend(
+    native.invoke,
+    native.listen,
+    (kind, detail) => records.push(`${kind}: ${detail}`),
+  );
   const changes: number[] = [];
   const messages: [number[], number][] = [];
   await backend.start(
     () => changes.push(changes.length),
     (bytes, atMs) => messages.push([[...bytes], atMs]),
   );
-  return { backend, native, changes, messages };
+  return { backend, native, changes, messages, records };
 }
 
 describe("performanceMs", () => {
@@ -142,5 +147,16 @@ describe("createNativeMidiBackend", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(records).toEqual(["midi error: midi_select_input: no MIDI system"]);
+  });
+
+  it("records a message the native side could not send to its output", async () => {
+    const { native, records } = await startBackend();
+    native.emit("midi-send-failed", {
+      outputId: "24:0",
+      reason: "MIDI output 24:0 is not connected",
+    });
+    expect(records).toEqual([
+      "midi error: midi_send to 24:0: MIDI output 24:0 is not connected",
+    ]);
   });
 });

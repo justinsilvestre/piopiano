@@ -62,10 +62,11 @@ npm run typecheck   # TypeScript
 npm test            # Vitest
 npm run test:e2e    # Playwright (builds and serves the app first)
 npm run test:desktop  # smoke test of the desktop app (build it first)
+cargo test --manifest-path src-tauri/Cargo.toml  # the desktop app's Rust tests
 npm run format      # fix formatting
 ```
 
-Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push, apart from the desktop smoke test.
+Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push, apart from the Rust tests and the desktop smoke test, which the Desktop workflow runs.
 
 The desktop smoke test launches the app that `npm run build:desktop` built and checks that it opens and draws a score. It runs on Linux only, and needs [`tauri-driver`](https://tauri.app/develop/tests/webdriver/) (`cargo install tauri-driver --locked`) and `WebKitWebDriver` (the `webkit2gtk-driver` package on Debian and Ubuntu). Without a display, run it as `xvfb-run npm run test:desktop`. The Desktop workflow runs it whenever a pull request changes `src-tauri/`, `e2e-desktop/`, or the dependencies.
 
