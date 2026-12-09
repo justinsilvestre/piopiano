@@ -34,8 +34,12 @@ A user,
   - [x] finds the mode they last used still chosen.
 - when they press Space,
   - [x] starts the current mode, or pauses or resumes listening.
+  - [x] takes the highlighted action of a run's summary, when one is shown, since that action has the keyboard focus when the summary opens.
+  - [x] still starts or pauses after they clicked a control in the dock, such as the tempo, since a click leaves the focus where it was.
 - when they press Escape during a run,
   - [x] stops it.
+- when they press Escape on a run's summary,
+  - [x] closes it.
 - when they choose hands,
   - [x] picks Left, Both, or Right from one three-part button, which is hidden for a piece written for one hand only.
 - when they change the tempo,
