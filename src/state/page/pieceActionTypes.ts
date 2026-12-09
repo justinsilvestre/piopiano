@@ -46,6 +46,7 @@ export const pieceActionTypes = {
   PIECE_NEXT_SECTION_PRESSED: "piece/nextSectionPressed",
   PIECE_SUMMARY_DISMISSED: "piece/summaryDismissed",
   PIECE_TROUBLE_SPOT_CHOSEN: "piece/troubleSpotChosen",
+  PIECE_STUMBLE_CHOSEN: "piece/stumbleChosen",
   PIECE_BOTH_HANDS_PRESSED: "piece/bothHandsPressed",
   PIECE_BACK_TO_SECTION_PRESSED: "piece/backToSectionPressed",
   PIECE_SHOW_MISTAKES_PRESSED: "piece/showMistakesPressed",

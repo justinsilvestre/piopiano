@@ -19,6 +19,7 @@ import * as PieceKeys from "#state/page/pieceKeys.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Review } from "#state/page/pieceReview.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
+import * as PieceStumble from "#state/page/pieceStumble.ts";
 import * as PieceSummary from "#state/page/pieceSummary.ts";
 import * as PieceTroubleSpot from "#state/page/pieceTroubleSpot.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
@@ -206,10 +207,12 @@ export type Activity =
       durationMs: number;
     }>;
 
+/** A Learn run under way. `stumbles` watches it for a stumble to offer to practice at once. */
 export type Practice = Readonly<{
   engine: Engine.Engine;
   startedAt: Posix;
   keyPresses: number;
+  stumbles: PieceStumble.Watch;
 }>;
 
 /**
@@ -849,7 +852,9 @@ function respond(
     case ActionType.PIECE_SUMMARY_DISMISSED:
       return pageUpdated(revealMistakes(rewound(model)));
     case ActionType.PIECE_TROUBLE_SPOT_CHOSEN:
-      return practiceTroubleSpot(session, model);
+      return practiceTroubleSpot(session, troubleSpotOffer(model), model);
+    case ActionType.PIECE_STUMBLE_CHOSEN:
+      return practiceStumble(session, model);
     case ActionType.PIECE_BOTH_HANDS_PRESSED:
       return startMode(session, {
         ...model,
@@ -1205,8 +1210,11 @@ function withoutTroubleSpotSection(sectionId: string, model: Model): Model {
  * Selects the offered trouble spot as a temporary range, in Learn mode with the hands that stumbled, ready to run.
  * The mistakes within it stay marked until the run starts.
  */
-function practiceTroubleSpot(session: Session.Session, model: Model): Next {
-  const offer = troubleSpotOffer(model);
+function practiceTroubleSpot(
+  session: Session.Session,
+  offer: PieceTroubleSpot.Offer | undefined,
+  model: Model,
+): Next {
   if (offer === undefined || model.review === undefined)
     return pageUpdated(model);
   const { review } = model;
@@ -1243,6 +1251,44 @@ function practiceTroubleSpot(session: Session.Session, model: Model): Next {
     effects,
     [{ kind: "ModeRemembered", mode: "Learn" }],
   );
+}
+
+/**
+ * Looks for a stumble in a Learn run, once a key has been played in it.
+ * Only a run over a saved section or the whole piece of a library piece is watched, as only those offer a trouble spot.
+ */
+function watchForStumble(model: Model): Model {
+  const { activity } = model;
+  const review = reviewSoFar(model);
+  if (
+    activity.kind !== "Learning" ||
+    review === undefined ||
+    model.origin !== "FromLibrary" ||
+    activeSectionId(model) === undefined
+  )
+    return model;
+  const stumbles = PieceStumble.watched(
+    activity.stumbles,
+    review,
+    activity.engine.steps,
+    model.score.kind === "Loaded" ? model.score.steps : [],
+  );
+  return { ...model, activity: { ...activity, stumbles } };
+}
+
+/** Stops a Learn run, keeping its mistakes so far, and selects the stumble it offers to practice. */
+function practiceStumble(session: Session.Session, model: Model): Next {
+  const { activity } = model;
+  const offer =
+    activity.kind === "Learning" ? activity.stumbles.current?.offer : undefined;
+  if (offer === undefined) return pageUpdated(model);
+  const [stopped, stopEffects] = stop(model);
+  const [practicing, effects, requests] = practiceTroubleSpot(
+    session,
+    offer,
+    stopped,
+  );
+  return pageUpdated(practicing, [...stopEffects, ...effects], requests);
 }
 
 /**
@@ -1583,6 +1629,7 @@ function startPracticing(session: Session.Session, model: Model): Next {
         engine,
         startedAt: session.now,
         keyPresses: 0,
+        stumbles: PieceStumble.unwatched,
       },
       cursor: cursorFor(engine, model.cursor),
       correctMidis: [],
@@ -1633,7 +1680,7 @@ function noteOn(
         activity.startedAt,
       );
       return pageUpdated(
-        applied,
+        watchForStumble(applied),
         [
           ...effects,
           delay(hintIdleMillis, actions.pieceIdleTimeElapsed(keyPresses)),

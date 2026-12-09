@@ -22,6 +22,7 @@ import {
   suggestionStartsAttribute,
 } from "#state/page/pieceView.ts";
 import * as Engine from "#state/practice/engine.ts";
+import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import type { Session } from "#state/session.ts";
 import * as Format from "#state/ui/format.ts";
 import type { State as BadgeState } from "#state/ui/instrumentBadge.ts";
@@ -74,7 +75,7 @@ export function PieceView({
 
 /**
  * A line under the section bar, shown only when there is something to say: what to tap next while picking measures,
- * the notes awaited while learning, the count-in, or the trouble spot of the mistakes on the score.
+ * the notes awaited while learning and any stumble to practice at once, the count-in, or the trouble spot of the mistakes on the score.
  */
 function RunStatus({ session, model }: { session: Session; model: Model }) {
   const content = statusContent(session, model);
@@ -183,6 +184,7 @@ function practiceStatus(
   model: Model,
   practice: Practice,
 ): ReactNode[] {
+  const stumble = practice.stumbles.current;
   const pending = Engine.pendingMidis(practice.engine).map(Note.name).join(" ");
   const wrong =
     model.wrongMidi === undefined
@@ -199,7 +201,25 @@ function practiceStatus(
     <span key="stats" className="practice-stats">
       {`${Format.percentOrDash(Engine.accuracy(practice.engine))} · ${Format.duration(session.now - practice.startedAt)}`}
     </span>,
+    ...(stumble === undefined
+      ? []
+      : [<PracticeStumble key="stumble" range={stumble.offer.range} />]),
   ];
+}
+
+/** Offers to stop a Learn run and practice the measures where it stumbled. */
+function PracticeStumble({ range }: { range: MeasureRange }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button practice-stumble"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => dispatch(actions.pieceStumbleChosen())}
+    >
+      {`Stuck? Practice ${Section.rangeName(range.first, range.last).toLowerCase()}`}
+    </button>
+  );
 }
 
 // SCORE

@@ -241,3 +241,41 @@ test("a run stopped partway marks its mistakes so far and records nothing", asyn
   await openSectionDetails(page, "Whole piece");
   await expect(page.getByText("Not practiced yet.")).toBeVisible();
 });
+
+/** "Eight Bars" in a Learn run that has played measures 1 to 4 and struck three wrong keys at the start of measure 5. */
+async function stumblingInFive(page: Page) {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, eightBarsKeys([1, 2, 3, 4], "Both"));
+  await playSteps(page, [[61, 63, 66]]);
+}
+
+test("a stumble during a Learn run is offered for practice at once", async ({
+  page,
+}) => {
+  await stumblingInFive(page);
+  await page
+    .getByRole("button", { name: "Stuck? Practice measures 4–5" })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Measures 4–5" }),
+  ).toBeVisible();
+  await expect(outlinedMeasures(page)).toHaveCount(1);
+});
+
+test("a stumble's offer goes away once the run plays on past the next measure", async ({
+  page,
+}) => {
+  await stumblingInFive(page);
+  const offer = page.getByRole("button", { name: /^Stuck\?/ });
+  await expect(offer).toBeVisible();
+  const throughSix = eightBarsKeys([5, 6], "Both");
+  await playSteps(page, throughSix.slice(0, -1));
+  await expect(offer).toBeVisible();
+  await playSteps(page, throughSix.slice(-1));
+
+  await expect(offer).toHaveCount(0);
+});

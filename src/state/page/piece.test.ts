@@ -850,6 +850,60 @@ function practicing(): Model {
   return modelAfter12([actions.pieceTroubleSpotChosen()], stumbledInPartB());
 }
 
+/**
+ * A Learn run over "Part B" with both hands that strikes each step's notes until the cursor reaches the given step,
+ * after three wrong keys near the left hand's note at that step.
+ */
+function stumbledAt(stepIndex: number): Model {
+  let current = modelAfter12([actions.pieceStartPressed()], {
+    ...twelveMeasures(),
+    hands: "Both",
+    mode: "Learn",
+  });
+  const steps = current.score.kind === "Loaded" ? current.score.steps : [];
+  for (let guard = 0; current.cursor < stepIndex && guard < 99; guard++) {
+    const at = steps[current.cursor];
+    if (at === undefined) break;
+    for (const midi of Step.requiredMidis(current.hands, at))
+      [current] = Piece.onNoteOn(withPartB, { kind: "Untimed" }, midi, current);
+  }
+  for (const midi of [40, 41, 42])
+    [current] = Piece.onNoteOn(withPartB, { kind: "Untimed" }, midi, current);
+  return current;
+}
+
+describe("Piece.update when a Learn run stumbles", () => {
+  it("offers the measures of the stumble with the measure before them", () => {
+    const { activity } = stumbledAt(33);
+    expect(
+      activity.kind === "Learning"
+        ? activity.stumbles.current?.offer.range
+        : undefined,
+    ).toEqual({ first: 8, last: 9 });
+  });
+
+  describe("when the user takes the offer", () => {
+    const taken = () =>
+      modelAfter12([actions.pieceStumbleChosen()], stumbledAt(33));
+
+    it("stops the run", () => {
+      expect(taken().activity.kind).toBe("Idle");
+    });
+
+    it("selects the stumble's measures", () => {
+      expect(taken().temporaryRange).toEqual([8, 9]);
+    });
+
+    it("chooses the hand that stumbled", () => {
+      expect(taken().hands).toBe("LeftOnly");
+    });
+
+    it("leads back to the section the run was over", () => {
+      expect(taken().troubleSpot?.sectionId).toBe("B");
+    });
+  });
+});
+
 describe("Piece.update practicing a trouble spot", () => {
   describe("when a run over a section ends with mistakes in a few measures", () => {
     it("offers them with the measure before them", () => {

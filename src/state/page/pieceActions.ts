@@ -104,6 +104,8 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_SUMMARY_DISMISSED }) as const,
   pieceTroubleSpotChosen: () =>
     ({ type: ActionType.PIECE_TROUBLE_SPOT_CHOSEN }) as const,
+  pieceStumbleChosen: () =>
+    ({ type: ActionType.PIECE_STUMBLE_CHOSEN }) as const,
   pieceBothHandsPressed: () =>
     ({ type: ActionType.PIECE_BOTH_HANDS_PRESSED }) as const,
   pieceBackToSectionPressed: () =>
