@@ -30,7 +30,8 @@ export const unwatched: Watch = { current: undefined, offered: [] };
 
 /**
  * The watch once a run has reached the last of the review's steps, which is the step it waits at.
- * A stumble stays on offer until the run moves past the measure after it, and the same measures are offered once per run.
+ * A stumble stays on offer until the run moves past the measure after it, or until a new stumble takes its place.
+ * Measures already offered in the run are not offered again, and their mistakes do not count toward a new stumble.
  * `runSteps` are all the steps of the run, and `pieceSteps` those of the piece.
  */
 export function watched(
@@ -41,16 +42,17 @@ export function watched(
 ): Watch {
   const visits = measureVisits(review.steps);
   const position = visits.length - 1;
-  if (watch.current !== undefined)
-    return position > watch.current.measurePosition + 1
-      ? { ...watch, current: undefined }
-      : watch;
-  const spot = stumble(review, visits);
-  if (spot === undefined || watch.offered.some((each) => overlaps(each, spot)))
-    return watch;
-  const offer = PieceTroubleSpot.offerFor(spot, review, runSteps, pieceSteps);
-  return offer === undefined
-    ? watch
+  const current =
+    watch.current !== undefined && position > watch.current.measurePosition + 1
+      ? undefined
+      : watch.current;
+  const spot = stumble(review, visits, watch.offered);
+  const offer =
+    spot === undefined
+      ? undefined
+      : PieceTroubleSpot.offerFor(spot, review, runSteps, pieceSteps);
+  return spot === undefined || offer === undefined
+    ? { ...watch, current }
     : {
         current: { offer, measurePosition: position },
         offered: [...watch.offered, spot],
@@ -58,27 +60,35 @@ export function watched(
 }
 
 /**
- * The measures of a stumble in the last measure reached, alone or with the measure played before it, or `undefined` when there is none.
- * The measure before counts only when it has mistakes too and is the measure written just before.
+ * The measures of a stumble in the last measure reached, alone or with the measure played before it,
+ * or `undefined` when there is none or its last measure was offered already.
+ * The measure before counts only when it has mistakes too, is the measure written just before, and was not offered already.
  */
 function stumble(
   review: Review,
   visits: readonly (readonly Step.Step[])[],
+  offered: readonly MeasureRange[],
 ): MeasureRange | undefined {
   const last = visits.at(-1);
-  if (last === undefined) return undefined;
+  const lastNumber = last?.[0]?.measureNumber;
+  if (last === undefined || lastNumber === undefined) return undefined;
+  if (isOffered(lastNumber, offered)) return undefined;
   const lastCount = mistakeCount(review, last);
   const before = visits.at(-2);
+  const beforeNumber = before?.[0]?.measureNumber;
   const beforeCount =
-    before !== undefined && isWrittenBefore(before, last)
+    before !== undefined &&
+    beforeNumber !== undefined &&
+    isWrittenBefore(before, last) &&
+    !isOffered(beforeNumber, offered)
       ? mistakeCount(review, before)
       : 0;
   if (lastCount === 0 || lastCount + beforeCount < stumbleMistakes)
     return undefined;
-  const lastNumber = last[0]?.measureNumber ?? 0;
-  const first =
-    beforeCount > 0 ? (before?.[0]?.measureNumber ?? lastNumber) : lastNumber;
-  return { first, last: lastNumber };
+  return {
+    first: beforeCount > 0 ? (beforeNumber ?? lastNumber) : lastNumber,
+    last: lastNumber,
+  };
 }
 
 /** The steps grouped by each time the run entered a measure, in the order played. */
@@ -116,6 +126,11 @@ function isWrittenBefore(
   );
 }
 
-function overlaps(one: MeasureRange, other: MeasureRange): boolean {
-  return one.first <= other.last && other.first <= one.last;
+function isOffered(
+  measureNumber: number,
+  offered: readonly MeasureRange[],
+): boolean {
+  return offered.some(
+    (range) => measureNumber >= range.first && measureNumber <= range.last,
+  );
 }

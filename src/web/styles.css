@@ -674,8 +674,19 @@ label.checkbox {
   color: var(--color-wrong);
 }
 
+/* Drawn no taller than the line of text it replaces, so the score does not move when it appears; its touch area reaches past its edges. */
 .practice-stumble {
-  margin-left: auto;
+  position: relative;
+  min-height: 0;
+  margin-block: -1px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.practice-stumble::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
 }
 
 .score-area {

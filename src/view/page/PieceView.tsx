@@ -179,6 +179,10 @@ function CancelPick() {
   );
 }
 
+/**
+ * The notes awaited in a Learn run, with the last wrong key and the run's accuracy and time,
+ * or, while a stumble is on offer, the offer in their place, so that the line keeps to one row.
+ */
 function practiceStatus(
   session: Session,
   model: Model,
@@ -190,20 +194,22 @@ function practiceStatus(
     model.wrongMidi === undefined
       ? ""
       : ` · ✗ wrong: ${Note.name(model.wrongMidi)}`;
+  const pendingSpan = (
+    <span key="pending" className="practice-pending">{`Play: ${pending}`}</span>
+  );
+  if (stumble !== undefined)
+    return [
+      pendingSpan,
+      <PracticeStumble key="stumble" range={stumble.offer.range} />,
+    ];
   return [
-    <span
-      key="pending"
-      className="practice-pending"
-    >{`Play: ${pending}`}</span>,
+    pendingSpan,
     <span key="wrong" className="practice-wrong">
       {wrong}
     </span>,
     <span key="stats" className="practice-stats">
       {`${Format.percentOrDash(Engine.accuracy(practice.engine))} · ${Format.duration(session.now - practice.startedAt)}`}
     </span>,
-    ...(stumble === undefined
-      ? []
-      : [<PracticeStumble key="stumble" range={stumble.offer.range} />]),
   ];
 }
 

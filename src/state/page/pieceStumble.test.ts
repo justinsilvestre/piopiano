@@ -93,12 +93,25 @@ describe("PieceStumble.watched", () => {
     ).toEqual({ first: 7, last: 8 });
   });
 
-  it("does not offer measures that overlap a stumble offered before", () => {
+  it("does not count mistakes in measures offered before toward a new stumble", () => {
     const mistakes = [wrongAt(21, 3)];
-    const withdrawn = {
-      ...watchAt(21, mistakes),
-      current: undefined,
-    };
+    const first = watchAt(21, mistakes);
+    expect(watchAt(25, [...mistakes, wrongAt(25, 2)], first).current).toBe(
+      first.current,
+    );
+  });
+
+  it("moves the offer to a new stumble in the measure after", () => {
+    const mistakes = [wrongAt(21, 3)];
+    const later = [...mistakes, wrongAt(25, 3)];
+    expect(
+      watchAt(25, later, watchAt(21, mistakes)).current?.offer.range,
+    ).toEqual({ first: 6, last: 7 });
+  });
+
+  it("does not offer a measure offered before again", () => {
+    const mistakes = [wrongAt(21, 3)];
+    const withdrawn = { ...watchAt(21, mistakes), current: undefined };
     expect(
       watchAt(22, [wrongAt(21, 3), wrongAt(22, 3)], withdrawn).current,
     ).toBe(undefined);
