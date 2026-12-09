@@ -2,6 +2,9 @@
  * One recorded run through a section in Learn or Perform mode.
  * `accuracy` is the share of notes played correctly. `timing`, recorded only in Perform mode, is the share of those that were in time.
  * It is `undefined` in Perform mode when no note was played correctly.
+ * `mistakes` are the mistakes made at each step, or `undefined` for attempts recorded before they were kept.
+ * `partialFrom` is the printed number of the measure a run began at, for a run that did not go through every step of its section, such as one begun partway through.
+ * Such a run is kept in the history but sets no best score or medal. Attempts recorded before this was kept count as whole.
  */
 
 import { z } from "zod";
@@ -9,6 +12,7 @@ import { sortBy } from "#core/compare.ts";
 import type { Json } from "#core/json.ts";
 import { float, lookup, maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
+import * as Mistakes from "#state/progress/mistakes.ts";
 import * as Hand from "#state/score/hand.ts";
 
 export type Attempt = Readonly<{
@@ -24,6 +28,8 @@ export type Attempt = Readonly<{
   stepsPlayed: number;
   startedAt: Posix;
   durationMs: number;
+  mistakes: readonly Mistakes.StepMistakes[] | undefined;
+  partialFrom: number | undefined;
 }>;
 
 export type Mode = "LearnMode" | "PerformMode";
@@ -61,6 +67,12 @@ export function encode(attempt: Attempt): Json {
     startedAt: attempt.startedAt,
     durationMs: attempt.durationMs,
     ...(attempt.timing === undefined ? {} : { timing: attempt.timing }),
+    ...(attempt.mistakes === undefined
+      ? {}
+      : { mistakes: attempt.mistakes.map(Mistakes.encode) }),
+    ...(attempt.partialFrom === undefined
+      ? {}
+      : { partialFrom: attempt.partialFrom }),
   };
 }
 
@@ -79,6 +91,8 @@ export const schema = z
     stepsPlayed: z.int(),
     startedAt: z.int(),
     durationMs: z.int(),
+    mistakes: maybe(z.array(Mistakes.schema)),
+    partialFrom: maybe(z.int()),
   })
   .transform(withoutUnfoundedTiming) satisfies z.ZodType<Attempt>;
 

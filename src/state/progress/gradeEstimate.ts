@@ -59,6 +59,7 @@ function isWellPerformedWhole(attempt: Attempt): boolean {
     attempt.mode === "PerformMode" &&
     attempt.sectionId === attempt.pieceId &&
     attempt.hands === "Both" &&
+    attempt.partialFrom === undefined &&
     (medal === "Silver" || medal === "Gold" || medal === "Perfect")
   );
 }

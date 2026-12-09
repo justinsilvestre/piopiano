@@ -160,6 +160,35 @@ describe("PiecePlay", () => {
     });
   });
 
+  describe("reviewSoFar", () => {
+    const reviewed = (events: (run: Run) => Run) => {
+      const run = runAfter(events);
+      return run && PiecePlay.reviewSoFar(run, 100);
+    };
+
+    it("covers the steps the cursor has reached", () => {
+      expect(
+        reviewed(then(reach(0), reach(1)))?.steps.map((step) => step.index),
+      ).toEqual([0, 1]);
+    });
+
+    it("counts the unplayed notes of passed steps as missed", () => {
+      expect(reviewed(then(reach(0), reach(1)))?.mistakes).toEqual([
+        { step: 0, wrong: [], missed: [60, 48] },
+      ]);
+    });
+
+    it("keeps a wrong key struck at the step the cursor is at", () => {
+      expect(reviewed(then(playedWithDelay(0), at(3, 65)))?.mistakes).toEqual([
+        { step: 2, wrong: [65], missed: [] },
+      ]);
+    });
+
+    it("has nothing during the count-in", () => {
+      expect(reviewed((started) => started)?.steps).toEqual([]);
+    });
+  });
+
   describe("closed", () => {
     it("marks as missed the notes of the last step reached, which nothing was struck for", () => {
       const run = runAfter(then(reach(0), reach(1), reach(2)));

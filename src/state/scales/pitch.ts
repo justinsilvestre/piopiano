@@ -50,6 +50,18 @@ export function spelled(position: number, midiNumber: number): Pitch {
   };
 }
 
+/** The note with a given spelling that sounds a MIDI note number. */
+export function withSpelling(spelling: Spelling, midiNumber: number): Pitch {
+  return {
+    spelling,
+    octave:
+      floorDiv(
+        midiNumber - spelling.alteration - letterSemitones(spelling.letter),
+        12,
+      ) - 1,
+  };
+}
+
 /** A MIDI note number spelled with no accidental when it is a white key, and otherwise with a sharp going up or a flat going down. */
 export function plainSpelling(direction: Direction, midiNumber: number): Pitch {
   const neighbor = direction === "Up" ? midiNumber - 1 : midiNumber + 1;

@@ -30,6 +30,9 @@ A user,
   - [x] sees a summary leading with the run's Perform score and medal, followed by a small line with the share of notes played, the share in time, the wrong notes, the time taken, the hands, and the tempo (see [progress](progress.md)).
 - when they started partway through the section and reach its end,
   - [x] sees the attempt's score count only the steps the cursor passed.
+  - [x] sees the summary name the measure they began at, as in "Perform · Part A, from measure 5".
+  - [x] finds the attempt in the section's history, though it sets none of the section's scores or medals, which only runs through the whole section do.
 - when they stop early,
   - [x] returns to the normal score view, and no attempt is recorded.
+  - [x] sees the mistakes they made in the measures the cursor reached marked on the score, and no notes marked as missed after that (see [trouble spots](trouble-spots.md)).
   - [x] sees the cursor back where the run began.

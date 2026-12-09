@@ -17,7 +17,7 @@ async function practiceLittleStudy(page: Page) {
       await page.evaluate((note) => window.piopiano.noteOn(note), midi);
       await page.evaluate((note) => window.piopiano.noteOff(note), midi);
     }
-  await page.getByRole("button", { name: "Back to score" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "‹ Home" }).click();
 }
 

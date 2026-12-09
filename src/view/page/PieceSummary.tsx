@@ -1,12 +1,19 @@
 import { actions } from "#state/app/appAction.ts";
-import type { LastRun, Model } from "#state/page/piece.ts";
+import {
+  type LastRun,
+  type Model,
+  summaryMainActionId,
+} from "#state/page/piece.ts";
+import { measuresSentence } from "#state/page/pieceReview.ts";
 import {
   learnBreakdown,
-  nextSection,
   note,
   performBreakdown,
   progress,
   rangeName,
+  summaryActionLabel,
+  summaryActionMessage,
+  summaryActions,
   target,
 } from "#state/page/pieceSummary.ts";
 import * as Attempt from "#state/progress/attempt.ts";
@@ -42,7 +49,8 @@ export function PieceSummary({
           model={model}
           lastRun={lastRun}
           breakdown={performBreakdown(
-            model,
+            lastRun,
+            model.review,
             activity.summary,
             activity.durationMs,
           )}
@@ -67,13 +75,14 @@ function Card({
   const dispatch = useAppDispatch();
   const { mode } = lastRun.attempt;
   const score = Score.ofAttempt(lastRun.attempt);
-  const next =
-    score.percent >= Score.goldThreshold && model.origin === "FromLibrary"
-      ? nextSection(session, model)
-      : undefined;
+  const mistakes =
+    model.review === undefined ? undefined : measuresSentence(model.review);
+  const progressLine = progress(lastRun, score);
+  const noteLine = note(model);
   return (
     <div
       className="summary"
+      data-sticky-footer=""
       role="dialog"
       aria-label={`${Attempt.modeLabel(mode)} summary`}
     >
@@ -81,35 +90,37 @@ function Card({
       <div className="summary-score">
         <Medal mode={mode} score={score} />
         <div>
-          <p className="summary-progress">{progress(lastRun, score)}</p>
+          {progressLine === undefined ? null : (
+            <p className="summary-progress">{progressLine}</p>
+          )}
           <p className="medal-target">{target(score)}</p>
         </div>
       </div>
+      {mistakes === undefined ? null : (
+        <p className="summary-mistakes">{mistakes}</p>
+      )}
       <p className="summary-breakdown">{breakdown}</p>
-      <p className="summary-note">{note(model)}</p>
+      {noteLine === undefined ? null : (
+        <p className="summary-note">{noteLine}</p>
+      )}
       <div className="button-row">
-        {next === undefined ? null : (
+        {summaryActions(session, model, lastRun).map((action, position) => (
           // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
           <button
-            className="button button-primary"
-            onClick={() => dispatch(actions.pieceNextSectionPressed(next.id))}
+            key={action.kind}
+            id={position === 0 ? summaryMainActionId : undefined}
+            className={position === 0 ? "button button-primary" : "button"}
+            onClick={() => dispatch(summaryActionMessage(action))}
           >
-            {`Next: ${next.name} ›`}
+            {summaryActionLabel(action)}
           </button>
-        )}
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className={next === undefined ? "button button-primary" : "button"}
-          onClick={() => dispatch(actions.pieceAgainPressed())}
-        >
-          Go again
-        </button>
+        ))}
         {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
         <button
           className="button button-quiet"
           onClick={() => dispatch(actions.pieceSummaryDismissed())}
         >
-          Back to score
+          Close
         </button>
       </div>
     </div>

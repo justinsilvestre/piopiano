@@ -6,6 +6,7 @@ import { zip } from "#core/list.ts";
 import type { Posix } from "#core/time.ts";
 import type { Effect } from "#state/app/effect.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
+import type { Review } from "#state/page/pieceReview.ts";
 import * as Engine from "#state/play/engine.ts";
 import * as Timing from "#state/play/timing.ts";
 import type { Timing as InputTiming } from "#state/practice/engine.ts";
@@ -137,6 +138,31 @@ function secondsFor(timing: InputTiming, run: State): number | undefined {
 
 export function finish(run: Run): Engine.Summary {
   return Engine.finish(Engine.passed(run.steps.length, run.engine)[0]);
+}
+
+/**
+ * The mistakes of a run stopped early, over the steps the cursor has reached.
+ * Notes of the step the cursor is at, whose time has not passed, are not counted as missed.
+ */
+export function reviewSoFar(run: Run, tempoPercent: number): Review {
+  const hands = run.engine.config.hands;
+  if (run.position === undefined)
+    return { hands, tempoPercent, steps: [], mistakes: [] };
+  const steps = run.steps.slice(0, run.position + 1);
+  const reached = new Set(steps.map((step) => step.index));
+  const current = steps.at(-1)?.index;
+  const mistakes = Engine.finish(run.engine)
+    .mistakes.filter((stepMistakes) => reached.has(stepMistakes.step))
+    .map((stepMistakes) =>
+      stepMistakes.step === current
+        ? { ...stepMistakes, missed: [] }
+        : stepMistakes,
+    )
+    .filter(
+      (stepMistakes) =>
+        stepMistakes.wrong.length > 0 || stepMistakes.missed.length > 0,
+    );
+  return { hands, tempoPercent, steps, mistakes };
 }
 
 /** The run with every step's window closed, so that the notes of the steps reached last that were never struck show as missed. */

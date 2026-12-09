@@ -114,6 +114,7 @@ describe("Practice.Engine", () => {
         wrongCount: 0,
         stepsCompleted: 2,
         hands: "RightOnly",
+        mistakes: [],
       });
     });
 
@@ -175,6 +176,37 @@ describe("Practice.Engine", () => {
       expect(Engine.accuracy(engine)).toEqual(0.5);
     });
 
+    it("reports the run's wrong keys by step when finished", () => {
+      const engine = pressed(
+        untimed,
+        63,
+        pressed(
+          untimed,
+          60,
+          pressed(
+            untimed,
+            61,
+            pressed(untimed, 61, Engine.start("RightOnly", twoSteps)),
+          ),
+        ),
+      );
+      expect(Engine.mistakes(engine)).toEqual([
+        { step: 0, wrong: [61, 61], missed: [] },
+        { step: 1, wrong: [63], missed: [] },
+      ]);
+    });
+
+    it("identifies the step by its index", () => {
+      const later = twoSteps.map((given) => ({
+        ...given,
+        index: given.index + 4,
+      }));
+      const engine = pressed(untimed, 61, Engine.start("RightOnly", later));
+      expect(Engine.mistakes(engine)).toEqual([
+        { step: 4, wrong: [61], missed: [] },
+      ]);
+    });
+
     it("ignores a repeated correct key within a chord", () => {
       const engine = pressed(untimed, 60, Engine.start("Both", twoSteps));
       expect(eventOf(untimed, 60, engine)).toEqual({ kind: "ChordInProgress" });
@@ -188,6 +220,7 @@ describe("Practice.Engine", () => {
       wrongCount: 0,
       stepsCompleted: 1,
       hands: "RightOnly",
+      mistakes: [],
     };
 
     it("completes a chord whose keys arrive close together", () => {
@@ -292,6 +325,7 @@ describe("Practice.Engine", () => {
         wrongCount: 1,
         stepsCompleted: 1,
         hands: "RightOnly",
+        mistakes: [{ step: 0, wrong: [61], missed: [] }],
       });
     });
   });
@@ -476,6 +510,7 @@ describe("Practice.Engine", () => {
         wrongCount: 0,
         stepsCompleted: 2,
         hands: "Both",
+        mistakes: [],
       });
     });
   });
@@ -609,6 +644,7 @@ describe("Practice.Engine", () => {
         wrongCount: 0,
         stepsCompleted: 1,
         hands: "LeftOnly",
+        mistakes: [],
       });
     });
   });

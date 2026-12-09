@@ -8,6 +8,7 @@ import { sort, sortBy } from "#core/compare.ts";
 import * as Dict from "#core/dict.ts";
 import * as SetOps from "#core/set.ts";
 import type { Posix } from "#core/time.ts";
+import type { StepMistakes } from "#state/progress/mistakes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
 import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
@@ -37,6 +38,7 @@ type State = Readonly<{
   wrongNear: Readonly<{ right: number; left: number }>;
   correctCount: number;
   wrongCount: number;
+  wrongByStep: ReadonlyMap<number, readonly number[]>;
   completed: number;
 }>;
 
@@ -66,11 +68,13 @@ export type Event =
   | Readonly<{ kind: "Finished" } & Summary>
   | Readonly<{ kind: "Ignored" }>;
 
+/** The result of a run. `mistakes` holds the wrong keys played at each step. */
 export type Summary = Readonly<{
   accuracy: number;
   wrongCount: number;
   stepsCompleted: number;
   hands: Hands;
+  mistakes: readonly StepMistakes[];
 }>;
 
 /**
@@ -94,6 +98,7 @@ export function start(hands: Hands, steps: readonly Step.Step[]): Engine {
     wrongNear: noWrongNotes,
     correctCount: 0,
     wrongCount: 0,
+    wrongByStep: new Map(),
     completed: 0,
   });
 }
@@ -194,6 +199,7 @@ function countWrongNote(midi: number, state: State): State {
   return {
     ...state,
     wrongCount: state.wrongCount + 1,
+    wrongByStep: withWrongKey(midi, state),
     wrongNear:
       hand === "RightHand"
         ? { ...wrongNear, right: wrongNear.right + 1 }
@@ -201,6 +207,17 @@ function countWrongNote(midi: number, state: State): State {
           ? { ...wrongNear, left: wrongNear.left + 1 }
           : wrongNear,
   };
+}
+
+/** Records a wrong key against the step the cursor waits at. */
+function withWrongKey(
+  midi: number,
+  state: State,
+): ReadonlyMap<number, readonly number[]> {
+  const step = state.steps[state.position];
+  if (step === undefined) return state.wrongByStep;
+  const earlier = state.wrongByStep.get(step.index) ?? [];
+  return Dict.insert(step.index, [...earlier, midi], state.wrongByStep);
 }
 
 /**
@@ -327,7 +344,17 @@ function summary(state: State): Summary {
     wrongCount: state.wrongCount,
     stepsCompleted: state.completed,
     hands: state.hands,
+    mistakes: mistakes(state),
   };
+}
+
+/** The wrong keys played so far at each step, in the order of the steps' indices. */
+export function mistakes(engine: Engine): StepMistakes[] {
+  return Dict.toList(engine.wrongByStep).map(([step, wrong]) => ({
+    step,
+    wrong,
+    missed: [],
+  }));
 }
 
 function accuracyOf(state: State): number {

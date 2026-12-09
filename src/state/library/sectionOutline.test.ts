@@ -60,16 +60,17 @@ describe("Library.SectionOutline", () => {
       ).toEqual("nine");
     });
 
-    it("gives the next section at the level above after the last one at its level", () => {
+    it("gives the section it lies within after the last one at its level", () => {
       expect(
         SectionOutline.next("nine", SectionOutline.build(whole, sections))?.id,
-      ).toEqual("bridge");
+      ).toEqual("first");
     });
 
-    it("gives nothing after the last section of the piece", () => {
+    it("gives the whole piece after the last top-level section", () => {
       expect(
-        SectionOutline.next("middle", SectionOutline.build(whole, sections)),
-      ).toBeUndefined();
+        SectionOutline.next("second", SectionOutline.build(whole, sections))
+          ?.id,
+      ).toEqual("p");
     });
 
     it("gives nothing after the whole piece", () => {

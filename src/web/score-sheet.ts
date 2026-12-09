@@ -9,20 +9,55 @@ import type { NoteColoring } from "#state/score/noteColoring.ts";
 import { safely } from "#web/safely.ts";
 import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
+import { ghostElements } from "#web/score-ghost-draw.ts";
+import {
+  type GhostPlace,
+  ghostBox,
+  ghostPlaces,
+  ledgerLineOffsets,
+} from "#web/score-ghost-place.ts";
+import { stepShare } from "#web/score-ghost-share.ts";
+import { GHOST_GAP } from "#web/score-ghost-stack.ts";
+import {
+  type Box,
+  beamBoxesNear,
+  boxOf,
+  graphicalMeasureOf,
+  measurePlaceOf,
+  neighborPartBoxes,
+  obstaclesNear,
+  stepPartBoxes,
+} from "#web/score-ghost-surroundings.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
+import { parseMistakeMeasures } from "#web/score-mistake-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
 import { colorNotes } from "#web/score-note-colors.ts";
+import {
+  revealedExtent,
+  revealedMeasureNumber,
+  stuckHeaderBottom,
+  uncoveredArea,
+} from "#web/score-reveal-measure.ts";
 import {
   type Extent,
   scrollDistance,
   sidewaysScroll,
 } from "#web/score-scroll.ts";
-import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
+import {
+  extractSteps,
+  firstStaffIndexOf,
+  midiOf,
+  pianoStaffIndexOf,
+} from "#web/score-steps.ts";
+import { extentsBySystem } from "#web/score-system-extents.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
+
+/** How wide a ghost's accidental is drawn, as a share of the height of its head. */
+const ACCIDENTAL_SHARE = 0.8;
 
 /** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
 type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
@@ -31,23 +66,41 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 /** A color for one note head, by the cursor index of its step and its key. */
 type NoteFill = { index: number; midi: number; fill: string };
 /**
- * A faint note head drawn at the step with cursor index `atIndex`, as many letter names above (or, if negative, below) a head already drawn,
- * named by the cursor index of its step and its key, with the accidental written before it, if any. Only a score on a single line draws them.
+ * A note head drawn as many letter names above (or, if negative, below) a head already drawn,
+ * named by the cursor index of its step and its key, with the accidental written before it, if any.
+ * Given a `staff` instead of a key, it is measured from the top line of that staff of the piano, at its step.
+ * It is drawn faint at the step with cursor index `atIndex`, which only a score on a single line can place,
+ * or, without `atIndex`, at its own step, in line with the step's heads where it clears them and otherwise just before them, clear of the notes of other steps, with ledger lines off the staff. A `tone` of `"Wrong"` draws it in the color of wrong notes.
  */
 type Ghost = {
   index: number;
-  midi: number;
+  midi?: number;
+  staff?: "upper" | "lower";
   letterSteps: number;
   accidental?: string;
-  atIndex: number;
+  atIndex?: number;
+  tone?: "Wrong";
+};
+
+/**
+ * What drawing a ghost needs and adds to: the pixels per layout unit, the line of music its step is in,
+ * the boxes of the ghosts drawn so far, and how far they reach on each line of music, by the line's top.
+ */
+type GhostsDrawn = {
+  scale: number;
+  line: Extent;
+  drawn: Box[];
+  reach: Map<number, Extent>;
 };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`, `noteColoring`, the colors notes are drawn in when note colors are on, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, faint note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * Properties: `xml`, `marks`, `noteColoring`, the colors notes are drawn in when note colors are on, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, extra note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
+ * `mistake-measures` (comma-separated `number:count` pairs for measures to outline with their number of mistakes, such as `5:2`),
+ * `reveal-measure` (a measure number and a serial, such as `5@2`: whenever it changes, the page is scrolled to bring that measure fully into view),
  * `no-cursor`, which, when present as the score is drawn, leaves the cursor out, and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
@@ -71,6 +124,8 @@ export class ScoreSheet extends HTMLElement {
     "suggestion-starts",
     "highlight-measures",
     "tapped-measure",
+    "mistake-measures",
+    "reveal-measure",
   ];
 
   private xmlValue = "";
@@ -91,7 +146,7 @@ export class ScoreSheet extends HTMLElement {
   private places: CursorPlace[] = [];
   /** The first cursor index the cursor reached by a jump, such as at a repeat sign, since the last render. */
   private firstJumpIndex = Number.POSITIVE_INFINITY;
-  /** The notes at each cursor index the cursor has visited since the last render. */
+  /** The notes at each cursor index, as found when the score was last rendered. */
   private notesByIndex = new Map<number, GraphicalNote[]>();
   /** The note heads drawn for the notes at each cursor index, by key, as far as they have been looked up since the music drawn last changed. */
   private headsByIndex = new Map<number, [number, Element][]>();
@@ -101,6 +156,10 @@ export class ScoreSheet extends HTMLElement {
   /** The vertical extent of each line of music, in pixels from the top of the element. */
   private systemBoxes: Extent[] = [];
   private isRevealPending = false;
+  /** Whether the range changed since the last scroll to reveal something. */
+  private isRangeChanged = false;
+  /** The last value of `reveal-measure` whose measure was scrolled into view. */
+  private revealedValue = "";
   /** Whether a single line was too narrow to scroll the cursor into view when it last tried. */
   private isScrollAlongPending = false;
 
@@ -139,6 +198,7 @@ export class ScoreSheet extends HTMLElement {
       this.overlay.className = "score-sheet-overlay";
       this.ghostLayer = document.createElement("div");
       this.ghostLayer.className = "score-sheet-ghosts";
+      this.ghostLayer.setAttribute("aria-hidden", "true");
       this.append(this.container, this.overlay, this.ghostLayer);
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
@@ -160,20 +220,23 @@ export class ScoreSheet extends HTMLElement {
     if (name === "cursor-index")
       this.moveCursor(this.integerAttribute("cursor-index", 0));
     if (name === "zoom") this.scheduleRerender();
-    if (name === "range-start" || name === "range-end") this.scheduleReveal();
+    if (name === "range-start" || name === "range-end")
+      this.scheduleReveal(true);
     if (
       name === "range-start" ||
       name === "range-end" ||
       name === "divisions" ||
       name === "suggestion-starts" ||
       name === "highlight-measures" ||
-      name === "tapped-measure"
+      name === "tapped-measure" ||
+      name === "mistake-measures"
     )
       this.paintRange();
     if (name === "cursor-state") {
       this.paintCursorState();
       this.scrollAhead();
     }
+    if (name === "reveal-measure") this.scheduleReveal(false);
   }
 
   private isSingleLine(): boolean {
@@ -261,6 +324,7 @@ export class ScoreSheet extends HTMLElement {
     osmd.cursor.SkipInvisibleNotes = false;
     if (!this.hasAttribute("no-cursor")) osmd.cursor.show();
     osmd.cursor.reset();
+    this.rememberEveryStepsNotes(osmd.cursor);
     if (this.isSingleLine()) this.reportSteps(osmd.cursor);
     this.moveCursor(this.integerAttribute("cursor-index", 0));
     this.buildOverlay();
@@ -461,14 +525,18 @@ export class ScoreSheet extends HTMLElement {
   }
 
   /**
-   * Scrolls the cursor's line into view after the attributes set along with the range have been applied,
-   * so that the cursor has reached its new place.
+   * Scrolls once every attribute set along with this one has been applied, and the page around the score has been updated:
+   * to the measure named by `reveal-measure` when that is new, and otherwise, when the range changed, to the cursor's line in its new place.
    */
-  private scheduleReveal() {
+  private scheduleReveal(isRangeChanged: boolean) {
+    this.isRangeChanged ||= isRangeChanged;
     if (this.isRevealPending) return;
     this.isRevealPending = true;
     queueMicrotask(() => {
       this.isRevealPending = false;
+      const showsCursor = this.isRangeChanged;
+      this.isRangeChanged = false;
+      if (this.revealMeasure() || !showsCursor) return;
       const current = this.cursorLine();
       if (current) this.scrollToShow([current]);
     });
@@ -504,7 +572,7 @@ export class ScoreSheet extends HTMLElement {
 
   /**
    * Lays transparent, clickable boxes over every measure, used for tapping and for dimming measures outside the range.
-   * Every box in a line of music spans the same height, from above the top staff to below the bottom one.
+   * Every box in a line of music spans the same height, from above the top staff to below the bottom one, taking in the measure numbers and any notes drawn beyond the staves.
    */
   private buildOverlay() {
     const osmd = this.osmd;
@@ -516,7 +584,12 @@ export class ScoreSheet extends HTMLElement {
         Boolean(measure),
       ),
     );
-    const systemExtents = extentsBySystem(measureRows.flat(), staffHeight);
+    const systemExtents = extentsBySystem(
+      measureRows.flat(),
+      staffHeight,
+      this.notesByIndex.values(),
+      { root: this.container, origin: this.getBoundingClientRect(), scale },
+    );
     this.systemBoxes = [...systemExtents.values()]
       .map((extent) => ({
         top: extent.top * scale,
@@ -537,6 +610,8 @@ export class ScoreSheet extends HTMLElement {
       element.setAttribute("aria-label", `Measure ${source.MeasureNumber}`);
       element.style.left = `${box.left * scale}px`;
       element.style.top = `${extent.top * scale}px`;
+      element.dataset.lineTop = String(extent.top * scale);
+      element.dataset.lineBottom = String(extent.bottom * scale);
       element.style.width = `${(box.right - box.left) * scale}px`;
       element.style.height = `${(extent.bottom - extent.top) * scale}px`;
       element.addEventListener("click", () =>
@@ -557,6 +632,27 @@ export class ScoreSheet extends HTMLElement {
       this.overlay.append(element);
     }
     this.paintRange();
+    this.drawGhosts();
+    this.revealMeasure();
+  }
+
+  /**
+   * Scrolls the page so that the measure named by `reveal-measure`, with its count of mistakes, is fully in view between the sticky headers and footers, unless it is already,
+   * once for each new value of the attribute. Tells whether it dealt with a new value.
+   */
+  private revealMeasure(): boolean {
+    const value = this.getAttribute("reveal-measure") ?? "";
+    const number = revealedMeasureNumber(value);
+    if (number === undefined || value === this.revealedValue) return false;
+    const element = this.overlay.querySelector(
+      `.score-sheet-measure[data-measure="${number}"]`,
+    );
+    if (!element) return false;
+    this.revealedValue = value;
+    const extent = revealedExtent(element.getBoundingClientRect());
+    const distance = scrollDistance([extent], visibleArea());
+    if (distance !== 0) window.scrollBy({ top: distance, behavior: "smooth" });
+    return true;
   }
 
   private paintRange() {
@@ -578,6 +674,9 @@ export class ScoreSheet extends HTMLElement {
       this.getAttribute("suggestion-starts") ?? "",
     );
     const tapped = this.integerAttribute("tapped-measure", Number.NaN);
+    const mistakeCounts = parseMistakeMeasures(
+      this.getAttribute("mistake-measures") ?? "",
+    );
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
@@ -590,6 +689,7 @@ export class ScoreSheet extends HTMLElement {
       element.classList.toggle("suggestion-start", label !== undefined);
       if (label === undefined) delete element.dataset.suggestion;
       else element.dataset.suggestion = label;
+      showMistakeCount(element, number, mistakeCounts.get(number));
     }
   }
 
@@ -601,6 +701,20 @@ export class ScoreSheet extends HTMLElement {
     cursor.CursorOptions.color = look.color;
     cursor.CursorOptions.alpha = look.alpha;
     cursor.update();
+  }
+
+  /**
+   * Walks the cursor over every step to note the notes at each one, then puts it back at the start,
+   * so that any step can be marked, not only those the cursor has visited.
+   */
+  private rememberEveryStepsNotes(cursor: Cursor) {
+    while (!cursor.iterator.EndReached) {
+      this.rememberHeads(cursor);
+      cursor.next();
+      this.cursorIndex += 1;
+    }
+    cursor.reset();
+    this.cursorIndex = 0;
   }
 
   private rememberHeads(cursor: Cursor) {
@@ -646,30 +760,261 @@ export class ScoreSheet extends HTMLElement {
     if (!this.ghostLayer) return;
     this.ghostLayer.replaceChildren();
     if (!osmd) return;
-    const halfSpace = (PIXELS_PER_UNIT * osmd.Zoom) / 2;
-    const top = this.getBoundingClientRect().top;
-    for (const ghost of this.ghostsValue) {
-      const head = this.headsAt(ghost.index).find(
-        ([midi]) => midi === ghost.midi,
-      )?.[1];
-      const left = this.stepLefts[ghost.atIndex];
-      if (!head || left === undefined) continue;
-      const rect = head.getBoundingClientRect();
-      const element = document.createElement("div");
-      element.className = "score-sheet-ghost";
-      element.style.left = `${left - rect.width / 2}px`;
-      element.style.top = `${rect.top - top - ghost.letterSteps * halfSpace}px`;
-      element.style.width = `${rect.width}px`;
-      element.style.height = `${rect.height}px`;
-      if (ghost.accidental !== undefined) {
-        const accidental = document.createElement("span");
-        accidental.className = "score-sheet-ghost-accidental";
-        accidental.textContent = ghost.accidental;
-        accidental.style.fontSize = `${rect.height * 2.2}px`;
-        element.append(accidental);
-      }
-      this.ghostLayer.append(element);
+    const scale = PIXELS_PER_UNIT * osmd.Zoom;
+    const indexes = new Set(this.ghostsValue.map((ghost) => ghost.index));
+    const drawn: Box[] = [];
+    const reach = new Map<number, Extent>();
+    for (const index of [...indexes].sort((a, b) => a - b))
+      this.drawStepGhosts(index, scale, drawn, reach);
+    this.fitOverlayToGhosts(reach, scale / 2);
+  }
+
+  /**
+   * Stretches the measure boxes of each line of music to take in the ghosts drawn beyond them,
+   * given how far the ghosts reach on each line, by the line's top, in pixels.
+   */
+  private fitOverlayToGhosts(
+    reach: ReadonlyMap<number, Extent>,
+    margin: number,
+  ) {
+    for (const element of this.overlay.querySelectorAll<HTMLElement>(
+      ".score-sheet-measure",
+    )) {
+      const top = Number(element.dataset.lineTop);
+      const bottom = Number(element.dataset.lineBottom);
+      const ghosts = reach.get(top);
+      const fitted = {
+        top: Math.min(top, (ghosts?.top ?? top) - margin),
+        bottom: Math.max(bottom, (ghosts?.bottom ?? bottom) + margin),
+      };
+      element.style.top = `${fitted.top}px`;
+      element.style.height = `${fitted.bottom - fitted.top}px`;
     }
+  }
+
+  /**
+   * Draws the ghosts measured from the heads of one step, staff by staff, clear of the notes around it and of the ghosts already `drawn`, which it adds to,
+   * with ledger lines where they lie off the staff. Notes in `reach` how far the ghosts reach above and below their line of music.
+   */
+  private drawStepGhosts(
+    index: number,
+    scale: number,
+    drawn: Box[],
+    reach: Map<number, Extent>,
+  ) {
+    const origin = this.getBoundingClientRect();
+    const notes = this.notesByIndex.get(index) ?? [];
+    const heads = this.headsAt(index).map(([midi, head]) => {
+      const note = notes.find((each) => midiOf(each.sourceNote) === midi);
+      const measure = note && graphicalMeasureOf(note);
+      return {
+        midi,
+        box: boxOf(head, origin),
+        staffTop:
+          measure &&
+          measurePlaceOf(measure, scale, { root: this.container, origin })
+            .staffTop,
+      };
+    });
+    const placed = this.ghostsValue.flatMap((ghost) => {
+      const anchor =
+        ghost.index === index
+          ? this.ghostAnchor(
+              ghost,
+              heads.map(({ midi, box }) => [midi, box] as const),
+              notes,
+              scale,
+            )
+          : undefined;
+      if (!anchor) return [];
+      const { head, measure } = anchor;
+      const center = head.left + head.width / 2;
+      const box = ghostBox(head, ghost.letterSteps, scale / 2, center);
+      const accidentalWidth =
+        ghost.accidental === undefined ? 0 : head.height * ACCIDENTAL_SHARE;
+      return [{ ghost, box, accidentalWidth, measure }];
+    });
+    const line = this.lineAround(heads.map(({ box }) => box));
+    const atOtherSteps = placed.filter(
+      ({ ghost }) => ghost.atIndex !== undefined,
+    );
+    for (const { ghost, box, measure } of atOtherSteps) {
+      const center = this.stepLefts[ghost.atIndex ?? 0];
+      if (center !== undefined)
+        this.drawGhost(
+          ghost,
+          { box, measure },
+          {
+            center,
+            size: 1,
+            isOverNote: false,
+            showsAccidental: true,
+            accidentalLeft: undefined,
+            accidentalWidth: undefined,
+          },
+          { scale, line, drawn, reach },
+        );
+    }
+    const staffTops = new Set(
+      placed
+        .filter(({ ghost }) => ghost.atIndex === undefined)
+        .map(({ measure }) => measure.staffTop),
+    );
+    for (const staffTop of staffTops) {
+      const onStaff = placed.filter(
+        (each) =>
+          each.ghost.atIndex === undefined &&
+          each.measure.staffTop === staffTop,
+      );
+      const staffHeads = heads.filter((head) => head.staffTop === staffTop);
+      const headBoxes = (staffHeads.length > 0 ? staffHeads : heads).map(
+        ({ box }) => box,
+      );
+      const measure = onStaff[0]?.measure;
+      if (!measure || headBoxes.length === 0) continue;
+      const halfSpace = scale / 2;
+      const measureSpan = { left: measure.signsEnd, right: measure.right };
+      const own = [...headBoxes, ...stepPartBoxes(notes, origin)];
+      const share = stepShare(
+        own,
+        neighborPartBoxes(index, this.notesByIndex, own, { origin, line }),
+        measureSpan,
+      );
+      const surroundings = {
+        heads: headBoxes,
+        obstacles: [
+          ...obstaclesNear(index, this.notesByIndex, origin),
+          ...beamBoxesNear(this.container, share, {
+            origin,
+            line,
+            sliceWidth: halfSpace,
+          }),
+        ],
+        ghosts: drawn,
+        share,
+        measure: measureSpan,
+      };
+      const places = ghostPlaces(onStaff, surroundings, halfSpace);
+      onStaff.forEach((each, position) => {
+        const place = places[position];
+        if (place)
+          this.drawGhost(each.ghost, each, place, {
+            scale,
+            line,
+            drawn,
+            reach,
+          });
+      });
+    }
+  }
+
+  /**
+   * Draws one ghost, first placed in `box` and drawn in `measure`, at its place, with its accidental and ledger lines,
+   * adding its boxes to `drawn` and how far it reaches to `reach`.
+   */
+  private drawGhost(
+    ghost: Ghost,
+    { box, measure }: { box: Box; measure: ReturnType<typeof measurePlaceOf> },
+    place: GhostPlace,
+    { scale, line, drawn, reach }: GhostsDrawn,
+  ) {
+    const halfSpace = scale / 2;
+    const { center, size, accidentalLeft } = place;
+    const moved = {
+      left: center - (box.width * size) / 2,
+      top: box.top + (box.height * (1 - size)) / 2,
+      width: box.width * size,
+      height: box.height * size,
+    };
+    const staffPlace = Math.round(
+      (moved.top + moved.height / 2 - measure.staffTop) / halfSpace,
+    );
+    const accidentalWidth =
+      place.accidentalWidth ?? box.height * size * ACCIDENTAL_SHARE;
+    const elements = ghostElements(
+      moved,
+      ghost.tone === "Wrong",
+      ghost.accidental === undefined || !place.showsAccidental
+        ? undefined
+        : {
+            sign: ghost.accidental,
+            left:
+              accidentalLeft ??
+              moved.left - GHOST_GAP * halfSpace - accidentalWidth,
+            width: accidentalWidth,
+          },
+      {
+        middles: ledgerLineOffsets(staffPlace).map(
+          (offset) => measure.staffTop + offset * halfSpace,
+        ),
+        thickness: Math.max(1, halfSpace * 0.25),
+      },
+    );
+    this.ghostLayer.append(...elements);
+    for (const element of elements) {
+      const drawnBox = styledBox(element);
+      if (!element.classList.contains("score-sheet-ghost-ledger"))
+        drawn.push(drawnBox);
+      const known = reach.get(line.top);
+      reach.set(line.top, {
+        top: Math.min(known?.top ?? drawnBox.top, drawnBox.top),
+        bottom: Math.max(
+          known?.bottom ?? drawnBox.top,
+          drawnBox.top + drawnBox.height,
+        ),
+      });
+    }
+  }
+
+  /**
+   * The head a ghost is measured from and the measure it is drawn in: the head of the ghost's key at its step,
+   * or for a ghost given a staff, the step's first head moved to sit on that staff's top line.
+   */
+  private ghostAnchor(
+    ghost: Ghost,
+    heads: readonly (readonly [number, Box])[],
+    notes: readonly GraphicalNote[],
+    scale: number,
+  ): { head: Box; measure: ReturnType<typeof measurePlaceOf> } | undefined {
+    if (ghost.staff === undefined) {
+      const head = heads.find(([midi]) => midi === ghost.midi)?.[1];
+      const note = notes.find((each) => midiOf(each.sourceNote) === ghost.midi);
+      const measure = note && graphicalMeasureOf(note);
+      return head && measure
+        ? {
+            head,
+            measure: measurePlaceOf(measure, scale, {
+              root: this.container,
+              origin: this.getBoundingClientRect(),
+            }),
+          }
+        : undefined;
+    }
+    const head = heads[0]?.[1];
+    const note = notes[0];
+    const measure =
+      this.osmd &&
+      note &&
+      graphicalMeasureOf(note, pianoStaffIndexOf(this.osmd.Sheet, ghost.staff));
+    if (!head || !measure) return undefined;
+    const place = measurePlaceOf(measure, scale, {
+      root: this.container,
+      origin: this.getBoundingClientRect(),
+    });
+    return {
+      head: { ...head, top: place.staffTop - head.height / 2 },
+      measure: place,
+    };
+  }
+
+  /** The vertical extent of the line of music the given heads are in, in pixels from the top of the element. */
+  private lineAround(heads: readonly Box[]): Extent {
+    const middle = (heads[0]?.top ?? 0) + (heads[0]?.height ?? 0) / 2;
+    return (
+      this.systemBoxes.find(
+        (box) => middle >= box.top && middle <= box.bottom,
+      ) ?? { top: Number.NEGATIVE_INFINITY, bottom: Number.POSITIVE_INFINITY }
+    );
   }
 
   private paint(element: Element, fill: string) {
@@ -679,6 +1024,40 @@ export class ScoreSheet extends HTMLElement {
     element.classList.add("note-marked");
     showGlow(element, false);
   }
+}
+
+/** The box an element was placed in by its inline style. */
+function styledBox(element: HTMLElement): Box {
+  return {
+    left: Number.parseFloat(element.style.left),
+    top: Number.parseFloat(element.style.top),
+    width: Number.parseFloat(element.style.width),
+    height: Number.parseFloat(element.style.height),
+  };
+}
+
+/**
+ * Outlines a measure's box when it has mistakes and shows their count in it.
+ * The count is also put in the box's accessible name, so that it is not given by color alone.
+ */
+function showMistakeCount(
+  element: HTMLElement,
+  measure: number,
+  count: number | undefined,
+) {
+  element.classList.toggle("has-mistakes", count !== undefined);
+  element.querySelector(".score-sheet-mistake-count")?.remove();
+  if (count === undefined) {
+    element.setAttribute("aria-label", `Measure ${measure}`);
+    return;
+  }
+  const mistakes = `${count} ${count === 1 ? "mistake" : "mistakes"}`;
+  element.setAttribute("aria-label", `Measure ${measure}, ${mistakes}`);
+  const badge = document.createElement("span");
+  badge.className = "score-sheet-mistake-count";
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = String(count);
+  element.append(badge);
 }
 
 /** Reads `number=label` pairs into the label for each measure number. */
@@ -691,17 +1070,20 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   return labels;
 }
 
-/** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
-const STAFF_PADDING_UNITS = 2;
-
-/** The part of the window not covered by sticky headers or footers, in viewport pixels. */
+/** The part of the window not covered by sticky headers, once they stick, or by sticky footers, in viewport pixels. */
 function visibleArea(): Extent {
-  const header = document.querySelector("[data-sticky-header]");
-  const footer = document.querySelector("[data-sticky-footer]");
-  return {
-    top: header?.getBoundingClientRect().bottom ?? 0,
-    bottom: footer?.getBoundingClientRect().top ?? window.innerHeight,
-  };
+  const headerBottoms = [
+    ...document.querySelectorAll("[data-sticky-header]"),
+  ].map((header) =>
+    stuckHeaderBottom(
+      header.getBoundingClientRect(),
+      Number.parseFloat(getComputedStyle(header).top) || 0,
+    ),
+  );
+  const footerTops = [...document.querySelectorAll("[data-sticky-footer]")].map(
+    (footer) => footer.getBoundingClientRect().top,
+  );
+  return uncoveredArea(headerBottoms, footerTops, window.innerHeight);
 }
 
 /**
@@ -780,26 +1162,6 @@ function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
 function centerY(element: Element): number {
   const rect = element.getBoundingClientRect();
   return rect.top + rect.height / 2;
-}
-
-/** The top of the highest staff and the bottom of the lowest staff in each line of music, in OSMD units. */
-function extentsBySystem(
-  measures: GraphicalMeasure[],
-  staffHeight: number,
-): Map<unknown, { top: number; bottom: number }> {
-  const extents = new Map<unknown, { top: number; bottom: number }>();
-  for (const measure of measures) {
-    const staffTop = measure.PositionAndShape.AbsolutePosition.y;
-    const known = extents.get(measure.ParentMusicSystem);
-    extents.set(measure.ParentMusicSystem, {
-      top: Math.min(known?.top ?? staffTop, staffTop - STAFF_PADDING_UNITS),
-      bottom: Math.max(
-        known?.bottom ?? staffTop,
-        staffTop + staffHeight + STAFF_PADDING_UNITS,
-      ),
-    });
-  }
-  return extents;
 }
 
 function horizontalExtent(measures: GraphicalMeasure[]) {

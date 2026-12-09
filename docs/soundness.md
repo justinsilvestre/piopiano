@@ -121,6 +121,11 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The explanation of the key and grade reads like a person talking, in a sentence or two each.
 - [x] A scale or arpeggio shows no section menu, details, key, grade, or scores; a piece for one hand shows no hands control.
 - [x] The score looks the same as elsewhere in the app, in both light and dark themes.
+- [x] On a phone, the section bar gives the section's name a line of its own, with the medals below it, so that a long name never runs under the medals or breaks after each word.
+- [x] A key and its "Key change" tag stay on one line in the section bar and the section menu.
+- [x] A range of one measure is named as one measure, as in "m. 5" or "Measure 5", never "m. 5–5".
+- [x] When a run's summary opens, its main action takes the keyboard focus, so that Space takes that action and not a control clicked earlier. A control in the dock clicked with the mouse does not keep the focus, so that Space goes on starting runs.
+- [x] In a section's history, two attempts that began in the same minute are given to the second, so that their rows can be told apart.
 
 ## Progress
 
@@ -129,6 +134,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Perfect is earned only by a run with no wrong or missed notes, and in Perform every note in time at full tempo or faster; a score that rounds to 100% is not enough.
 - [x] Scores are rounded down for display, so a medal is never shown beside a score that seems to fall short of it, or missing beside one that seems to reach it.
 - [x] Attempts recorded before medals existed keep counting towards the scores, with no change to what is stored. **(technical)**
+- [x] Only a run through every step of a section sets its scores and medals, so that a run begun partway through cannot earn a medal from a few measures. Such runs are still kept in the history with their own scores. Attempts recorded before this was tracked count as whole runs. **(technical)**
+- [x] Only a run that sets a section's scores is called a new best or a new medal in its summary.
 - [ ] A section's first run is never celebrated as a new best, since there was nothing to beat; it earns its medal as usual.
 - [ ] A celebration lasts about a second, never covers or delays "Go again", and is kept still when the device asks for reduced motion.
 - [ ] Improvements are measured against earlier runs of the same section in the same mode and with the same hands, so a run with both hands is never praised for beating a run with one.
@@ -142,6 +149,45 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A hint sits to the left of the cursor, over music already played: the right hand's in the upper half of the line, the left hand's in the lower half. At the start of a line, where there is no room, it sits above the music for the right hand and below it for the left.
 - [x] A hint widens for held keys outside its range without moving: its own keys stay where they were, and beside the cursor it widens only away from the music.
 - [ ] Text uses real labels and controls have accessible names, so the app can be operated with a screen reader.
+
+## Trouble spots
+
+- [ ] Each mistake belongs to one step: a wrong note in Learn mode to the step the cursor was waiting at, and in Perform mode to the step it was matched to, or else the step due nearest in time. A measure's mistakes are those of its steps.
+- [x] Mistakes are counted for each hand at each step. A hand's count is the number of different wrong keys it played there or the number of its notes it missed, whichever is larger, and a hand that missed every one of its notes there counts one. So a wrong key played in place of the right note is one mistake, the same wrong key struck twice is one mistake, and a missed left-hand chord is one mistake even when the right hand played its notes.
+- [x] A wrong key an exact number of octaves from a note that only one hand strikes at its step belongs to that hand, as a slip of an octave. So a G struck an octave too low while the right hand plays a G over a held left-hand chord belongs to the right hand.
+- [x] Any other wrong key belongs to the hand whose notes are nearest to it in pitch. A hand that strikes nothing at the key's step is taken to be where it last played, such as on a chord it still holds, or, before it first plays, where it begins. So a low key struck while the right hand plays alone over a held left-hand chord belongs to the left hand.
+- [x] In Perform mode, a wrong key that has the pitch of a note missed at the step just before or just after is that note played too late or too early, whichever hand missed it. It counts only as the missed note, and is not drawn as a wrong note. So a right-hand note played so late that it lands next to a left-hand note of the following beat is still that missed right-hand note, not a left-hand wrong key.
+- [x] A measure is troubled when it has at least two mistakes. A trouble spot is the stretch of up to four troubled measures side by side that holds the most mistakes, and the earliest of those that hold as many. These numbers are to be tuned on real runs.
+- [x] A trouble spot is offered only when it holds at least a third of the run's mistakes. So a run with two clear clusters of mistakes is still offered one of them, while mistakes spread evenly across the run do not single out one place.
+- [x] Practicing a trouble spot starts one measure before it, as piano teachers commonly advise, so that the user comes into it as they would in the piece. That measure is the one played just before the spot, and only when it is also the measure printed just before it. A trouble spot reached by a jump, such as a second ending, starts at its own first measure. A trouble spot at the start of the run's range takes the measure before that range when the piece has one.
+- [x] The app chooses one hand for a trouble spot only when the spot's music has notes in both hands. A spot where only one hand plays, including any spot of a piece written on one staff, keeps the hands of the run.
+- [x] A trouble spot is offered only when it covers at most half the measures the run played, counting its lead-in measure when it has one, since practicing most of a section on its own is no different from going again.
+- [x] A summary offers at most one trouble spot, so that the user works on one precise place at a time. Practicing the place where errors occurred, slowly, until it is right is what distinguished the best practicers in Duke, Simmons, and Cash, "It's Not How Much; It's How" (_Journal of Research in Music Education_, 2009).
+- [x] A run over a trouble spot ends after the first step of the measure that follows it in which the practiced hands play, following the "continuity rule" of Chuan C. Chang's _Fundamentals of Piano Practice_: a segment practiced alone includes the start of the next one, so that the two join once each is learned. A trouble spot at the end of the piece, or followed by a measure where the practiced hands do not play, ends with its own last measure.
+- [x] The offer during a Learn run asks for more mistakes in fewer measures than the offer after a run, so that it shows up only for a clear stumble and does not distract from playing. It follows the same rules for the lead-in measure, the hand at fault, and the share of the run it may cover, counting the measures of the whole run rather than those reached so far.
+- [x] The offer during a Learn run appears at most once for any measure of the run, so that a user who chooses to play on is not asked again. Mistakes in measures already offered do not count toward a new stumble, so that one slip just after a stumble does not bring up another offer.
+- [x] While a stumble is offered during a Learn run, it takes the place of the last wrong key and the run's accuracy and time, so that the line under the section bar stays one row and keeps its height.
+- [x] Going back to the section from a trouble spot starts one measure before the spot, or at the section's start when the spot begins there.
+- [x] A trouble spot is a temporary section, so its runs are not recorded, like any run over a range that is not a saved section.
+- [x] A run stopped early marks only the mistakes in the music it reached: notes not yet due when it stopped are not counted as missed.
+- [x] A summary sits at the bottom of the window and the score scrolls the first measure with mistakes into view above it, so that the summary does not hide the marks where the window has room. After the summary closes, or after an attempt's mistakes are shown, that measure is scrolled into view again, clear of the section bar that stays at the top and of the offer under it. Scrolling takes in the count of mistakes above the measure.
+- [x] When a trouble spot is offered, the score scrolls to the first measure with mistakes within it, rather than to an earlier stray mistake, so that the user sees what they are offered to practice.
+- [x] A summary's dismiss button reads "Close", so that it is not mistaken for "Back to Part A", which returns to a section.
+- [x] A summary's buttons sit apart from the text above them, whether or not a note about recording comes before them.
+- [x] A summary gives the tempo the run was played at, even when the tempo was changed while it was shown.
+- [x] Mistakes are marked with the same marks as during a run, and each outlined measure carries its count as text, so that color is never the only sign of a mistake.
+- [x] Marks and outlines never cover the notes they point to. The one exception is a wrong key with no room beside its own note, which is drawn over that note, as described below.
+- [x] A wrong key always reads as belonging to its own step. It stays within the step's own share of the line, which reaches halfway to the notes and accidentals of the step before and halfway to those of the step after, and never past the measure's barline or the step's own accidental. It keeps a little clear of the edges of that share, and never touches the notes, accidentals, stems, or beams of another step.
+- [x] Where its step's share has room, a wrong key a second or less from a written note sits just before the step's notes, as notation sets apart two notes a second apart, with its sharp or flat before it. If the room before the notes is too narrow, it is drawn a little smaller, or else goes just after them. A wrong key a third or more from the written notes stays in line with them.
+- [x] Where its step's share has no room beside the notes, as in a run of eighth notes, a wrong key is drawn over its own step's note at its own pitch. It is see-through enough that the written note stays readable. Its sharp or flat goes before it within the share, drawn smaller if only a smaller one fits, and is left out only when even that does not fit.
+- [x] Several wrong keys at one step stay separately readable: those a second apart are set side by side, as in a chord with seconds, each with its own sharp or flat, and the sharps and flats are set in columns before them so that none touch. This holds also when they are drawn over the step's note, where the share has room for it.
+- [x] A wrong key is never drawn smaller than about 0.85 of a written note, so that each is easy to see.
+- [x] A key played wrongly at the same note in several passes through a repeated measure is drawn once.
+- [x] Wrong keys and their sharps and flats at the start of a measure stay inside its outline, clear of the barline and of any clef, key, or time signature there.
+- [x] A wrong key is drawn on the staff of the hand it belongs to, with that staff's clef, even where that hand has no note at the step.
+- [x] A wrong key drawn above or below the staff has short ledger lines, so that its pitch can be read.
+- [x] An outline takes in the measure numbers of its line of music, the brackets of first and second endings, and the stems, notes, and wrong keys drawn beyond the staves, so that neither its edge nor its count crosses any of them.
+- [ ] Each attempt keeps the wrong notes played at each step and the notes missed, along with the scores it already keeps. The same record lets a section contained in a larger run be scored from it. **(technical)**
 
 ## Section suggestions
 

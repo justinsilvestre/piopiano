@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import type { MouseEvent } from "react";
 import { actions } from "#state/app/appAction.ts";
 import type { NoteColors } from "#state/noteColors.ts";
 import type { Mode, Model } from "#state/page/piece.ts";
@@ -18,7 +19,12 @@ export function PieceDock({
   noteColors: NoteColors;
 }) {
   return (
-    <div className="piece-dock" role="toolbar" aria-label="Playback">
+    <div
+      className="piece-dock"
+      role="toolbar"
+      aria-label="Playback"
+      onMouseDown={keepFocusOffButtons}
+    >
       <div className="dock-transport">
         <TransportButtons model={model} />
         <ModeControl model={model} />
@@ -28,6 +34,12 @@ export function PieceDock({
       <MoreMenu model={model} noteColors={noteColors} />
     </div>
   );
+}
+
+/** Keeps a button clicked with the mouse from taking focus, so that Space goes on starting and stopping runs instead of pressing that button again. */
+function keepFocusOffButtons(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest("button"))
+    event.preventDefault();
 }
 
 function TransportButtons({ model }: { model: Model }) {

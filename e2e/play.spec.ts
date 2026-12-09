@@ -23,7 +23,7 @@ test("performing a piece without striking a key records a Perform attempt with n
   const summary = page.getByRole("dialog", { name: "Perform summary" });
   await expect(summary).toBeVisible({ timeout: 15000 });
   await expect(summary.getByRole("img", { name: "Perform: 0%" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to score" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
 
   await openSectionDetails(page, "Whole piece");
   await expect(

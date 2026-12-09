@@ -4,8 +4,12 @@ import type { Section } from "#state/library/section.ts";
 import type { Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import {
+  attemptTime,
   bestOf,
   formRangeKey,
+  hasMistakes,
+  rangeLabel,
+  scoreLabel,
   target,
 } from "#state/page/pieceSectionDetails.ts";
 import type { Attempt, Mode } from "#state/progress/attempt.ts";
@@ -51,7 +55,7 @@ export function PieceSectionDetails({
       </button>
       <h3>{section.name}</h3>
       <p className="section-details-range">
-        {`Measures ${section.startMeasure}–${section.endMeasure} · `}
+        {`${rangeLabel(section)} · `}
         <KeyLabel chosen={chosen} workedOut={workedOut} />
       </p>
       <div className="section-details-modes">
@@ -197,11 +201,18 @@ function HistoryTable({
                 <th key={label}>{label}</th>
               ),
             )}
+            <th>
+              <span className="visually-hidden">Mistakes</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {attempts.map((attempt) => (
-            <HistoryRow key={attempt.id} session={session} attempt={attempt} />
+            <HistoryRow
+              key={attempt.id}
+              attempt={attempt}
+              time={attemptTime(session.zone, attempt, attempts)}
+            />
           ))}
         </tbody>
       </table>
@@ -209,27 +220,48 @@ function HistoryTable({
   );
 }
 
-function HistoryRow({
-  session,
-  attempt,
-}: {
-  session: Session.Session;
-  attempt: Attempt;
-}) {
+/** One attempt in the history. On phones, its cells are laid out on two lines, with labels where the column headings are hidden. */
+function HistoryRow({ attempt, time }: { attempt: Attempt; time: string }) {
   const values = [
-    ["date", Format.date(session.zone, attempt.startedAt)],
-    ["mode", Attempt_.modeLabel(attempt.mode)],
-    ["hands", Hand.handsLabel(attempt.hands)],
-    ["tempo", `${attempt.tempoPercent}%`],
-    ["score", Score.percentLabel(Score.ofAttempt(attempt).percent)],
-    ["time", Format.duration(attempt.durationMs)],
+    ["date", "", time],
+    ["mode", "", Attempt_.modeLabel(attempt.mode)],
+    ["hands", "", Hand.handsLabel(attempt.hands)],
+    ["tempo", "Tempo", `${attempt.tempoPercent}%`],
+    ["score", "Score", scoreLabel(attempt)],
+    ["time", "", Format.duration(attempt.durationMs)],
   ] as const;
   return (
     <tr>
-      {values.map(([name, value]) => (
-        <td key={name}>{value}</td>
+      {values.map(([name, label, value]) => (
+        <td
+          key={name}
+          className={`history-${name}`}
+          data-label={label === "" ? undefined : label}
+        >
+          {value}
+        </td>
       ))}
+      <td className="history-mistakes">
+        {hasMistakes(attempt) ? (
+          <ShowMistakes attempt={attempt} time={time} />
+        ) : null}
+      </td>
     </tr>
+  );
+}
+
+/** Shows an attempt's mistakes on the score. Its accessible name carries the attempt's date and time, since every row has the same button. */
+function ShowMistakes({ attempt, time }: { attempt: Attempt; time: string }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button-small-quiet"
+      aria-label={`Show mistakes from ${time}`}
+      onClick={() => dispatch(actions.pieceShowMistakesPressed(attempt))}
+    >
+      Show mistakes
+    </button>
   );
 }
 

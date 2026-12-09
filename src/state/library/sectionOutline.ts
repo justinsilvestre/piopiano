@@ -68,20 +68,20 @@ function rowsAt(depth: number, outline: Outline): Row[] {
   ];
 }
 
-/** The section to work on after the one with the given id: the next one at the same level, or else the next one at a level above. */
+/** The section to work on after the one with the given id: the next one at the same level, or else the section it lies within (the whole piece for a top-level section). */
 export function next(sectionId: string, outline: Outline): Section | undefined {
-  return nextAmong(sectionId, outline.children, undefined);
+  return nextAmong(sectionId, outline.children, outline.section);
 }
 
 function nextAmong(
   sectionId: string,
   siblings: readonly Outline[],
-  afterParent: Section | undefined,
+  parent: Section,
 ): Section | undefined {
   for (const [index, sibling] of siblings.entries()) {
-    const following = siblings[index + 1]?.section ?? afterParent;
+    const following = siblings[index + 1]?.section ?? parent;
     if (sibling.section.id === sectionId) return following;
-    const found = nextAmong(sectionId, sibling.children, following);
+    const found = nextAmong(sectionId, sibling.children, sibling.section);
     if (found !== undefined) return found;
   }
   return undefined;

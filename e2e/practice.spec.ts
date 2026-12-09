@@ -89,7 +89,7 @@ test("learning a piece with simulated MIDI records an attempt", async ({
   await expect(
     summary.getByRole("img", { name: "Learn: 91%, Silver" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Back to score" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await openSectionDetails(page, "Whole piece");
   await expect(
     page

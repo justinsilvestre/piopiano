@@ -45,8 +45,11 @@ A user,
   - [x] sees the attempt appear in the piece's progress.
 - when they started partway through the section and reach its end,
   - [x] sees the attempt's score count only the steps they played.
+  - [x] sees the summary name the measure they began at, as in "Learn · Part A, from measure 5".
+  - [x] finds the attempt in the section's history, though it sets none of the section's scores or medals, which only runs through the whole section do.
 - when they stop early,
   - [x] returns to the normal score view, and no attempt is recorded.
+  - [x] sees the wrong notes they played so far marked on the score (see [trouble spots](trouble-spots.md)).
   - [x] sees the cursor back where the run began.
 - when they turn on the metronome, before or during a run,
   - [x] hears it click on each beat at the tempo where the section starts, with the first beat of each measure accented, until they stop or reach the end of the section.

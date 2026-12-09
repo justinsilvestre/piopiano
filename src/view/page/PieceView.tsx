@@ -6,15 +6,23 @@ import * as Section from "#state/library/section.ts";
 import type { Model, Practice, ScoreInfo } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
+import * as PieceReview from "#state/page/pieceReview.ts";
+import {
+  type SummaryAction,
+  summaryActionLabel,
+  summaryActionMessage,
+} from "#state/page/pieceSummary.ts";
 import {
   cursorBoxSchema,
   cursorState,
   divisionsAttribute,
+  encodeGhosts,
   encodeMarks,
   measureBoxSchema,
   suggestionStartsAttribute,
 } from "#state/page/pieceView.ts";
 import * as Engine from "#state/practice/engine.ts";
+import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import type { Session } from "#state/session.ts";
 import * as Format from "#state/ui/format.ts";
 import type { State as BadgeState } from "#state/ui/instrumentBadge.ts";
@@ -65,7 +73,10 @@ export function PieceView({
 
 // STATUS
 
-/** A line under the section bar, shown only when there is something to say: what to tap next while picking measures, the notes awaited while learning, or the count-in. */
+/**
+ * A line under the section bar, shown only when there is something to say: what to tap next while picking measures,
+ * the notes awaited while learning and any stumble to practice at once, the count-in, or the trouble spot of the mistakes on the score.
+ */
 function RunStatus({ session, model }: { session: Session; model: Model }) {
   const content = statusContent(session, model);
   if (content.length === 0) return null;
@@ -115,7 +126,30 @@ function statusContent(session: Session, model: Model): ReactNode[] {
         Count-in…
       </span>,
     ];
-  return [];
+  const offer =
+    activity.kind === "Idle" ? Piece.troubleSpotOffer(model) : undefined;
+  return offer === undefined
+    ? []
+    : [
+        <PracticeTroubleSpot
+          key="trouble-spot"
+          action={{ kind: "PracticeTroubleSpot", range: offer.range }}
+        />,
+      ];
+}
+
+/** Offers the trouble spot of the mistakes on the score, once the summary that first offered it is closed. */
+function PracticeTroubleSpot({ action }: { action: SummaryAction }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button"
+      onClick={() => dispatch(summaryActionMessage(action))}
+    >
+      {summaryActionLabel(action)}
+    </button>
+  );
 }
 
 function FinishDivision({ disabled }: { disabled: boolean }) {
@@ -145,21 +179,31 @@ function CancelPick() {
   );
 }
 
+/**
+ * The notes awaited in a Learn run, with the last wrong key and the run's accuracy and time,
+ * or, while a stumble is on offer, the offer in their place, so that the line keeps to one row.
+ */
 function practiceStatus(
   session: Session,
   model: Model,
   practice: Practice,
 ): ReactNode[] {
+  const stumble = practice.stumbles.current;
   const pending = Engine.pendingMidis(practice.engine).map(Note.name).join(" ");
   const wrong =
     model.wrongMidi === undefined
       ? ""
       : ` · ✗ wrong: ${Note.name(model.wrongMidi)}`;
+  const pendingSpan = (
+    <span key="pending" className="practice-pending">{`Play: ${pending}`}</span>
+  );
+  if (stumble !== undefined)
+    return [
+      pendingSpan,
+      <PracticeStumble key="stumble" range={stumble.offer.range} />,
+    ];
   return [
-    <span
-      key="pending"
-      className="practice-pending"
-    >{`Play: ${pending}`}</span>,
+    pendingSpan,
     <span key="wrong" className="practice-wrong">
       {wrong}
     </span>,
@@ -167,6 +211,21 @@ function practiceStatus(
       {`${Format.percentOrDash(Engine.accuracy(practice.engine))} · ${Format.duration(session.now - practice.startedAt)}`}
     </span>,
   ];
+}
+
+/** Offers to stop a Learn run and practice the measures where it stumbled. */
+function PracticeStumble({ range }: { range: MeasureRange }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="button practice-stumble"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => dispatch(actions.pieceStumbleChosen())}
+    >
+      {`Stuck? Practice ${Section.rangeName(range.first, range.last).toLowerCase()}`}
+    </button>
+  );
 }
 
 // SCORE
@@ -195,6 +254,7 @@ function PieceScoreSheet({
       properties={{
         xml: model.piece.musicXml,
         marks: encodeMarks(model),
+        ghosts: encodeGhosts(model),
         noteColoring: Piece.noteColoring(
           session.data.settings.noteColors,
           model,
@@ -208,6 +268,11 @@ function PieceScoreSheet({
         divisions: divisionsAttribute(model.rangePick),
         "suggestion-starts": suggestionStartsAttribute(model.suggestions),
         "cursor-state": cursorState(model),
+        "mistake-measures": PieceReview.mistakeMeasuresAttribute(model.review),
+        "reveal-measure":
+          model.reveal === undefined
+            ? ""
+            : `${model.reveal.measure}@${model.reveal.serial}`,
         "tapped-measure":
           model.sectionOffer === undefined
             ? ""

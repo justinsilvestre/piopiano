@@ -24,6 +24,14 @@ export function quantity(
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+/** Items joined into a phrase, as in "5, 12, and 13". */
+export function joinWithAnd(items: readonly string[]): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0] as string;
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
 /** A duration in milliseconds as minutes and seconds, for example "3m 05s". */
 export function duration(ms: number): string {
   const totalSeconds = idiv(ms, 1000);
@@ -43,6 +51,21 @@ export function date(zone: Zone, time: Posix): string {
   const month = String(monthNumber(Time.toMonth(zone, time))).padStart(2, "0");
   const day = String(Time.toDay(zone, time)).padStart(2, "0");
   return `${Time.toYear(zone, time)}-${month}-${day}`;
+}
+
+/** A date with the time of day, for example "2026-12-08 18:21". */
+export function dateAndTime(zone: Zone, time: Posix): string {
+  const minutes = modBy(24 * 60, idiv(time, 60000) + zone.offsetMinutes);
+  const clock = [idiv(minutes, 60), modBy(60, minutes)]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return `${date(zone, time)} ${clock}`;
+}
+
+/** A date with the time of day to the second, for example "2026-12-08 18:21:07". */
+export function dateAndTimeWithSeconds(zone: Zone, time: Posix): string {
+  const seconds = modBy(60, idiv(time, 1000));
+  return `${dateAndTime(zone, time)}:${String(seconds).padStart(2, "0")}`;
 }
 
 /** The day of a moment as seen from now: "Today", "Yesterday", or a date such as "Nov 3", with the year when it is another year. */

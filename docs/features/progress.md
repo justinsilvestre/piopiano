@@ -43,7 +43,9 @@ A user,
 - when they open a section's details,
   - [x] sees its scores with each hand and both hands, and when each was last practiced.
   - [x] sees the score needed for the next medal in each mode, put as a target, such as "Score 95% for Gold".
-  - [x] sees each attempt with date, mode, hands, tempo, accuracy, and duration, most recent first.
+  - [x] sees each attempt with its date and time of day, mode, hands, tempo, accuracy, and duration, most recent first.
+  - [x] sees an attempt that began partway through the section marked with the measure it began at, as in "88% from m. 10".
+  - [x] sees every column of the history on a phone without scrolling sideways, each attempt on two lines.
   - [ ] sees an attempt taken from a run over a larger section marked with that section's name, as in "Within Part A".
 - when they view a section they have not practiced,
   - [x] sees it marked as not yet practiced.
@@ -54,7 +56,9 @@ A user,
 
 - when a Learn or Perform run over a saved section ends,
   - [x] sees a summary leading with the run's score and medal, whether it is a new best or a new medal, and the score needed for the next medal.
-  - [x] can go again at once with the same mode and hands, or return to the score.
+  - [x] sees the run's notes, wrong notes, length, and hands, and for a Perform run its timing and the tempo it was played at.
+  - [x] can go again at once with the same mode and hands, or close the summary to return to the score.
+  - [x] sees the measures where they made mistakes, and may be offered a short stretch to practice on its own (see [trouble spots](trouble-spots.md)).
 - when the run beats the section's best score in its mode and hands,
   - [ ] sees a short celebration around the score, with "New best" and how far it rose, as in "New best: 88%, up from 81%".
 - when the run earns a medal the section did not have in that mode,
@@ -63,12 +67,18 @@ A user,
   - [ ] sees that measure named, as in "Your best timing here yet: 94% of notes in time", choosing the first that applies among notes played correctly, notes in time, and tempo.
 - when the run also set a new best on sections it contains,
   - [ ] sees those sections listed under the summary with their new scores.
-- when the run scored Gold or better and another section follows,
-  - [x] is offered the next section as the main action, beside "Go again": the next section at the same level of the section outline, or, after the last one at its level, the next section one level up.
-- when they choose the next section,
+- when the run scored Gold or better and another section follows at the same level of the section outline,
+  - [x] is offered that next section as the main action, beside "Go again".
+- when the run scored Gold or better over the last section at its level,
+  - [x] is offered the section it lies within as the main action, as in "Play all of Part A", or the whole piece after the last of its top-level sections, so that they play the parts they learned joined together.
+- when they choose the section offered,
   - [x] sees it selected and the same mode start from its first measure with the same hands.
+- when the run began partway through the section,
+  - [x] is offered to go again from the section's start as the main action, even when the run scored Gold or better, with any next section offered beside it.
+  - [x] sees its medal without any claim of a new best or a new medal, and a note that only runs through the whole section count toward its scores.
 - when the run was over a range that is not a saved section,
   - [x] sees that it was not recorded, and is invited to save the range as a section.
+  - [x] sees its medal without any claim of a new best or a new medal.
 
 ## In the library and on Home
 
