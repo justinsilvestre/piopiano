@@ -130,4 +130,13 @@ Builds the site and then the desktop app for the platform you are on, and writes
 1. Set the new version in `package.json` and in `src-tauri/Cargo.toml`.
 2. Tag that commit `v<version>` and push the tag.
 
-The Desktop workflow then builds the app on macOS (for both Apple silicon and Intel), Windows, and Linux, and attaches the installers to a draft release on GitHub, to be reviewed and published by hand. The installers are not signed, so macOS and Windows warn before opening them.
+The Desktop workflow then builds the app on macOS (for both Apple silicon and Intel), Windows, and Linux, and attaches the installers to a draft release on GitHub, to be reviewed and published by hand.
+
+### Still to do before a public release
+
+The installers are not signed, so macOS blocks the downloaded app until the user allows it in System Settings, and Windows warns of an unknown publisher. Linux needs nothing.
+
+- **Sign and notarize the macOS app.** This needs a membership of the Apple Developer Program and a Developer ID Application certificate from it. Give the Desktop workflow the certificate and the notarization credentials as repository secrets, passed to the build step under the names in [Tauri's guide to signing for macOS](https://tauri.app/distribute/sign/macos/).
+- **Sign the Windows installers.** This needs a code-signing certificate from a certificate authority, or a signing service such as Azure Trusted Signing. Set it up in `bundle.windows` in `src-tauri/tauri.conf.json`, as in [Tauri's guide to signing for Windows](https://tauri.app/distribute/sign/windows/).
+- **Settle the app's identifier**, `com.justinsilvestre.piopiano` in `src-tauri/tauri.conf.json`. The operating system keeps the app's data under it, so changing it after people have installed the app leaves their library behind.
+- **Replace the placeholder icon.** Its source is `src-tauri/app-icon.svg`. With a square image of 1024 pixels or an SVG in its place, `npx tauri icon <file>` writes every size to `src-tauri/icons/`; delete the `android` and `ios` folders it adds there until the mobile apps exist.
