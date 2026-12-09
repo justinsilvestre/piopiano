@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>piopiano</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a86e0"/>
+      <stop offset="1" stop-color="#2459b3"/>
+    </linearGradient>
+    <clipPath id="keys"><rect x="212" y="272" width="600" height="480" rx="44"/></clipPath>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="212" y="292" width="600" height="480" rx="44" fill="#173f85" opacity="0.45"/>
+  <g clip-path="url(#keys)">
+    <rect x="212" y="272" width="600" height="480" fill="#fbfaf6"/>
+    <g fill="#d9d5cb">
+      <rect x="360" y="272" width="4" height="480"/>
+      <rect x="510" y="272" width="4" height="480"/>
+      <rect x="660" y="272" width="4" height="480"/>
+    </g>
+    <g fill="#1c1b19">
+      <rect x="318" y="272" width="88" height="290" rx="14"/>
+      <rect x="468" y="272" width="88" height="290" rx="14"/>
+      <rect x="618" y="272" width="88" height="290" rx="14"/>
+      <rect x="318" y="272" width="88" height="40"/>
+      <rect x="468" y="272" width="88" height="40"/>
+      <rect x="618" y="272" width="88" height="40"/>
+    </g>
+  </g>
+  <circle cx="587" cy="672" r="34" fill="#2f6fcf"/>
+</svg>

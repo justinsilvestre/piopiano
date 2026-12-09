@@ -1,3 +1,5 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { createAppStore } from "#state/app/createAppStore.ts";
@@ -6,6 +8,7 @@ import { createActionLog } from "#web/actionLog.ts";
 import { createDiagnosticsLog, summarize } from "#web/diagnostics-log.ts";
 import { epochMs } from "#web/effects/clocks.ts";
 import { createWebMidiBackend } from "#web/effects/midi.ts";
+import { createNativeMidiBackend } from "#web/effects/midi-native-backend.ts";
 import "#web/score-sheet.ts";
 import { describeState } from "#web/stateSummary.ts";
 import { createScreenKeeper } from "#web/wake-lock.ts";
@@ -42,7 +45,13 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
 });
 
-const midiBackend = createWebMidiBackend(diagnostics.record);
+const webMidiBackend = isTauri()
+  ? null
+  : createWebMidiBackend(diagnostics.record);
+/** The desktop app's web views do not all offer Web MIDI, so it reaches MIDI through its native side. */
+const midiBackend = isTauri()
+  ? createNativeMidiBackend(invoke, listen, diagnostics.record)
+  : webMidiBackend;
 
 /** Browsers do not count MIDI input as interaction, so playing would otherwise let the screen sleep. */
 const screenKeeper = createScreenKeeper(AWAKE_AFTER_PLAYING_MS);
@@ -93,7 +102,9 @@ window.piopiano = {
 
 function describeMidiInputsForReport(): string[] {
   if (!midiBackend) return ["(Web MIDI unavailable)"];
-  const lines = midiBackend.describeInputs();
+  const lines =
+    webMidiBackend?.describeInputs() ??
+    midiBackend.inputs().map((input) => `${input.name} (${input.id})`);
   return lines.length > 0 ? lines : ["(no MIDI inputs)"];
 }
 
