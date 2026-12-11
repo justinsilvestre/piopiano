@@ -1,10 +1,11 @@
 import { note, step } from "#state/fixtures.ts";
 import * as PieceStumble from "#state/page/pieceStumble.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
+import type { Step } from "#state/score/step.ts";
 
-/** The steps of twelve measures, four quarter notes each in both hands, from measure 1. */
+/** The steps of sixteen measures, four quarter notes each in both hands, from measure 1. */
 function measures() {
-  return Array.from({ length: 48 }, (_, index) =>
+  return Array.from({ length: 64 }, (_, index) =>
     step(index, index * 0.25, [note("RightHand", 72), note("LeftHand", 48)]),
   );
 }
@@ -24,17 +25,21 @@ function watchAt(
   mistakes: readonly StepMistakes[],
   watch: PieceStumble.Watch = PieceStumble.unwatched,
 ) {
-  const steps = measures();
+  return watchPlaying(measures().slice(0, reached + 1), mistakes, watch);
+}
+
+/** The watch after a run over the given steps of the piece, the last of them reached, with the given mistakes. */
+function watchPlaying(
+  played: readonly Step[],
+  mistakes: readonly StepMistakes[],
+  watch: PieceStumble.Watch = PieceStumble.unwatched,
+  runSteps: readonly Step[] = measures(),
+) {
   return PieceStumble.watched(
     watch,
-    {
-      hands: "Both",
-      tempoPercent: 100,
-      steps: steps.slice(0, reached + 1),
-      mistakes,
-    },
-    steps,
-    steps,
+    { hands: "Both", tempoPercent: 100, steps: played, mistakes },
+    runSteps,
+    measures(),
   );
 }
 
@@ -101,12 +106,12 @@ describe("PieceStumble.watched", () => {
     );
   });
 
-  it("moves the offer to a new stumble in the measure after", () => {
+  it("widens the offer to cover a new stumble in the measure after", () => {
     const mistakes = [wrongAt(21, 3)];
     const later = [...mistakes, wrongAt(25, 3)];
     expect(
       watchAt(25, later, watchAt(21, mistakes)).current?.offer.range,
-    ).toEqual({ first: 6, last: 7 });
+    ).toEqual({ first: 5, last: 7 });
   });
 
   it("does not offer a measure offered before again", () => {
@@ -115,5 +120,84 @@ describe("PieceStumble.watched", () => {
     expect(
       watchAt(22, [wrongAt(21, 3), wrongAt(22, 3)], withdrawn).current,
     ).toBe(undefined);
+  });
+
+  describe("when the measures before the stumble have mistakes too", () => {
+    it("reaches back over them", () => {
+      const mistakes = [
+        wrongAt(36, 1),
+        wrongAt(40, 1),
+        wrongAt(44, 1),
+        wrongAt(48, 3),
+      ];
+      expect(watchAt(48, mistakes).current?.offer.range).toEqual({
+        first: 9,
+        last: 13,
+      });
+    });
+
+    it("stops at a measure without mistakes", () => {
+      const mistakes = [wrongAt(36, 1), wrongAt(44, 1), wrongAt(48, 3)];
+      expect(watchAt(48, mistakes).current?.offer.range).toEqual({
+        first: 11,
+        last: 13,
+      });
+    });
+
+    it("stops at four measures", () => {
+      const mistakes = [
+        wrongAt(32, 1),
+        wrongAt(36, 1),
+        wrongAt(40, 1),
+        wrongAt(44, 1),
+        wrongAt(48, 3),
+      ];
+      expect(watchAt(48, mistakes).current?.offer.range).toEqual({
+        first: 9,
+        last: 13,
+      });
+    });
+
+    it("stops at a jump from a measure not written just before", () => {
+      const steps = measures();
+      const played = [...steps.slice(32, 40), ...steps.slice(44, 49)];
+      const mistakes = [wrongAt(36, 1), wrongAt(44, 1), wrongAt(48, 3)];
+      expect(watchPlaying(played, mistakes).current?.offer.range).toEqual({
+        first: 11,
+        last: 13,
+      });
+    });
+
+    it("leaves out the earliest of them when the widened offer would cover more than half the run", () => {
+      const steps = measures();
+      const mistakes = [
+        wrongAt(16, 1),
+        wrongAt(20, 1),
+        wrongAt(24, 1),
+        wrongAt(28, 3),
+      ];
+      const watch = watchPlaying(
+        steps.slice(0, 29),
+        mistakes,
+        PieceStumble.unwatched,
+        steps.slice(0, 32),
+      );
+      expect(watch.current?.offer.range).toEqual({ first: 5, last: 8 });
+    });
+
+    it("widens the offer to cover an earlier stumble just before", () => {
+      const mistakes = [wrongAt(44, 3)];
+      const later = [...mistakes, wrongAt(48, 3)];
+      expect(
+        watchAt(48, later, watchAt(44, mistakes)).current?.offer.range,
+      ).toEqual({ first: 11, last: 13 });
+    });
+
+    it("records the widened measures as offered", () => {
+      const mistakes = [wrongAt(36, 1), wrongAt(40, 1), wrongAt(48, 3)];
+      expect(watchAt(48, mistakes.concat(wrongAt(44, 1))).offered).toEqual([
+        { first: 10, last: 13 },
+      ]);
+    });
   });
 });

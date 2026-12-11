@@ -15,7 +15,7 @@ export type MeasureRange = Readonly<{ first: number; last: number }>;
 const troubledMistakes = 2;
 
 /** The most measures a trouble spot covers. */
-const longestSpot = 4;
+export const longestSpot = 4;
 
 /** The smallest share of a run's mistakes that a trouble spot holds. */
 const smallestShare = 1 / 3;
