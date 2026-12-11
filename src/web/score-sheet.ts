@@ -6,6 +6,7 @@ import {
 } from "opensheetmusicdisplay";
 import { equals } from "#core/equals.ts";
 import type { NoteColoring } from "#state/score/noteColoring.ts";
+import { MeasureDragGesture } from "#web/measure-drag-gesture.ts";
 import { safely } from "#web/safely.ts";
 import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
@@ -106,6 +107,9 @@ type GhostsDrawn = {
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
  * with the horizontal position of each step and the score's width in pixels, and `stretch-drawn` whenever the part of the line drawn changes,
  * with its `left` and `right` in pixels, measured as the steps are.
+ * Pressing a measure and dragging across others, or on a touch screen holding a finger still on it first, outlines the measures between them;
+ * `measure-drag-started` reports the pressed measure's `measureNumber` as the drag starts, and `measures-dragged` reports
+ * `firstMeasureNumber`, the pressed measure, and `lastMeasureNumber`, the last one reached, when it is let go. Escape cancels a drag.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * When the range changes, the page is scrolled so that the cursor's line is in view.
@@ -162,6 +166,7 @@ export class ScoreSheet extends HTMLElement {
   private revealedValue = "";
   /** Whether a single line was too narrow to scroll the cursor into view when it last tried. */
   private isScrollAlongPending = false;
+  private measureDrag: MeasureDragGesture | undefined;
 
   set xml(value: string) {
     if (value === this.xmlValue) return;
@@ -200,6 +205,11 @@ export class ScoreSheet extends HTMLElement {
       this.ghostLayer.className = "score-sheet-ghosts";
       this.ghostLayer.setAttribute("aria-hidden", "true");
       this.append(this.container, this.overlay, this.ghostLayer);
+      this.measureDrag = new MeasureDragGesture(
+        this,
+        this.overlay,
+        visibleArea,
+      );
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
         if (!this.isSingleLine()) this.scheduleRerender();
@@ -208,11 +218,13 @@ export class ScoreSheet extends HTMLElement {
         else this.scheduleDrawing();
       }).observe(this);
     }
+    this.measureDrag?.attach();
     if (this.xmlValue) this.load();
   }
 
   disconnectedCallback() {
     this.unwatchScroller();
+    this.measureDrag?.detach();
   }
 
   attributeChangedCallback(name: string) {
@@ -631,6 +643,7 @@ export class ScoreSheet extends HTMLElement {
       );
       this.overlay.append(element);
     }
+    this.measureDrag?.paint();
     this.paintRange();
     this.drawGhosts();
     this.revealMeasure();

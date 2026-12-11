@@ -779,6 +779,9 @@ score-sheet {
   background: transparent;
   padding: 0;
   cursor: pointer;
+  /* A finger held on a measure starts a drag across measures, so the phone's own long-press callout and text selection stay away. */
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .score-sheet-measure.outside-range {
@@ -1854,7 +1857,8 @@ score-sheet {
 
 /* Piece page: score marks */
 
-.score-sheet-measure.tapped {
+.score-sheet-measure.tapped,
+.score-sheet-measure.dragged {
   outline: 2px solid var(--color-text);
   outline-offset: -2px;
 }
