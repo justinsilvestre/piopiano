@@ -103,6 +103,21 @@ function practicing(sectionId: string | undefined): Model {
         steps: [],
         mistakes: [],
       },
+      outer: undefined,
+    },
+  };
+}
+
+/** A smaller trouble spot, measures 4–5, being practiced within the trouble spot of "Part A". */
+function practicingWithin(): Model {
+  const outer = practicing("A");
+  return {
+    ...outer,
+    temporaryRange: [4, 5],
+    troubleSpot: outer.troubleSpot && {
+      ...outer.troubleSpot,
+      range: { first: 4, last: 5 },
+      outer: outer.troubleSpot,
     },
   };
 }
@@ -168,6 +183,27 @@ describe("PieceSummary.summaryActions", () => {
         "Back to Part A",
         "Go again",
       ]);
+    });
+  });
+
+  describe("after a run over a smaller trouble spot with both hands at Gold", () => {
+    it("offers to go back to the larger trouble spot first", () => {
+      expect(labels(practicingWithin(), run(0.96))).toEqual([
+        "Back to measures 3–5",
+        "Go again",
+      ]);
+    });
+  });
+
+  describe("after a run at Gold back in a larger trouble spot that started partway through it", () => {
+    it("offers to go again first, beside going on from it", () => {
+      const partway = run(0.96);
+      expect(
+        labels(
+          { ...practicing("A"), review: undefined },
+          { ...partway, attempt: { ...partway.attempt, partialFrom: 4 } },
+        ),
+      ).toEqual(["Go again", "Back to Part A"]);
     });
   });
 

@@ -27,8 +27,9 @@ export type SummaryAction =
 
 /**
  * The actions the summary offers besides returning to the score, the main one first.
- * After a run over a trouble spot, the main action leads on once the run reaches Gold: to both hands, then back to the section.
- * After a run that started partway through its section, going again from the section's start leads.
+ * After a run that started partway through its range, going again from the range's start leads.
+ * After a run over a trouble spot, the main action leads on once the run reaches Gold: to both hands,
+ * then back to the section or larger trouble spot it was found in; below Gold, a smaller trouble spot leads, if one is offered.
  * After any other run, the next section leads when the run reached Gold, and otherwise the trouble spot, if one is offered.
  */
 export function summaryActions(
@@ -36,22 +37,57 @@ export function summaryActions(
   model: Model,
   lastRun: LastRun,
 ): readonly SummaryAction[] {
-  const again = { kind: "Again" } as const;
   const isGold =
     Score.ofAttempt(lastRun.attempt).percent >= Score.goldThreshold;
+  return model.troubleSpot === undefined
+    ? rangeActions(session, model, lastRun, isGold)
+    : troubleSpotActions(session, model, lastRun, isGold);
+}
+
+const again = { kind: "Again" } as const;
+
+function troubleSpotActions(
+  session: Session,
+  model: Model,
+  lastRun: LastRun,
+  isGold: boolean,
+): readonly SummaryAction[] {
+  const offer = Piece.troubleSpotOffer(model);
+  const onward = isGold ? [onwardAction(session, model, lastRun)] : [];
+  const smaller =
+    isGold || offer === undefined
+      ? []
+      : [{ kind: "PracticeTroubleSpot", range: offer.range } as const];
+  return lastRun.attempt.partialFrom === undefined
+    ? [...onward, ...smaller, again]
+    : [again, ...onward, ...smaller];
+}
+
+/** The way on from a trouble spot mastered: both hands when one hand stumbled, then back to what it was found in. */
+function onwardAction(
+  session: Session,
+  model: Model,
+  lastRun: LastRun,
+): SummaryAction {
   const practice = model.troubleSpot;
-  if (practice !== undefined) {
-    if (!isGold) return [again];
-    return lastRun.attempt.hands !== "Both" && practice.hands === "Both"
-      ? [{ kind: "BothHands" }, again]
-      : [
-          {
-            kind: "BackToSection",
-            name: originName(session, model, practice.sectionId),
-          },
-          again,
-        ];
-  }
+  if (lastRun.attempt.hands !== "Both" && practice?.hands === "Both")
+    return { kind: "BothHands" };
+  const outer = practice?.outer?.range;
+  return {
+    kind: "BackToSection",
+    name:
+      outer === undefined
+        ? originName(session, model, practice?.sectionId)
+        : Section_.rangeName(outer.first, outer.last).toLowerCase(),
+  };
+}
+
+function rangeActions(
+  session: Session,
+  model: Model,
+  lastRun: LastRun,
+  isGold: boolean,
+): readonly SummaryAction[] {
   const next =
     isGold && model.origin === "FromLibrary"
       ? nextSection(session, model)
