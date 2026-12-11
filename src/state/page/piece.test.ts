@@ -9,6 +9,7 @@ import * as Midi from "#state/midi.ts";
 import type { Mode, Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
+import * as PieceSummary from "#state/page/pieceSummary.ts";
 import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import * as Step from "#state/score/step.ts";
@@ -886,8 +887,20 @@ describe("Piece.update when a Learn run stumbles", () => {
     const taken = () =>
       modelAfter12([actions.pieceStumbleChosen()], stumbledAt(33));
 
-    it("stops the run", () => {
-      expect(taken().activity.kind).toBe("Idle");
+    it("starts a Learn run over the stumbled measures", () => {
+      expect(taken().activity.kind).toBe("Learning");
+    });
+
+    it("places the cursor at the start of the stumbled measures", () => {
+      expect(taken().cursor).toBe(28);
+    });
+
+    it("keeps the mistakes made so far within the stumbled measures marked", () => {
+      expect(
+        PieceReview.measureCounts(taken().review ?? emptyReview).map(
+          ([measure]) => measure,
+        ),
+      ).toEqual([9]);
     });
 
     it("selects the stumble's measures", () => {
@@ -951,8 +964,8 @@ describe("Piece.update practicing a trouble spot", () => {
       expect(practicing().hands).toBe("LeftOnly");
     });
 
-    it("waits for the user to start", () => {
-      expect(practicing().activity.kind).toBe("Idle");
+    it("starts a Learn run", () => {
+      expect(practicing().activity.kind).toBe("Learning");
     });
 
     it("keeps the mistakes within the measures marked", () => {
@@ -960,6 +973,26 @@ describe("Piece.update practicing a trouble spot", () => {
         PieceReview.measureCounts(practicing().review ?? emptyReview).map(
           ([measure]) => measure,
         ),
+      ).toEqual([8, 9]);
+    });
+  });
+
+  describe("when the first key is played in the run over the trouble spot", () => {
+    it("clears the mistakes", () => {
+      expect(
+        Piece.onNoteOn(withPartB, { kind: "Untimed" }, 48, practicing())[0]
+          .review,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when the run over the trouble spot is stopped before the first key", () => {
+    it("keeps the mistakes within the measures marked", () => {
+      expect(
+        PieceReview.measureCounts(
+          modelAfter12([actions.pieceStopPressed()], practicing()).review ??
+            emptyReview,
+        ).map(([measure]) => measure),
       ).toEqual([8, 9]);
     });
   });
@@ -1237,6 +1270,254 @@ describe("Piece.update practicing a trouble spot", () => {
         modelAfter12([actions.pieceSectionSelected(undefined)], practicing())
           .hands,
       ).toBe("Both");
+    });
+  });
+});
+
+/** The trouble spot of a run over "Part B" whose left hand stumbled in measures 8 to 10, measures 7–10, chosen for practice. */
+function practicingLarger(): Model {
+  return modelAfter12(
+    [actions.pieceTroubleSpotChosen()],
+    learnedWith([28, 32, 36], { ...twelveMeasures(), hands: "Both" }),
+  );
+}
+
+/** The larger trouble spot after a run over it at 60% whose left hand stumbled in measure 9. */
+function stumbledInLarger(): Model {
+  return learnedWith(
+    [32],
+    modelAfter12(
+      [actions.pieceStopPressed(), actions.pieceTempoChanged(60)],
+      practicingLarger(),
+    ),
+  );
+}
+
+/** The smaller trouble spot found within the larger one, measures 8–9, chosen for practice. */
+function practicingSmaller(): Model {
+  return modelAfter12([actions.pieceTroubleSpotChosen()], stumbledInLarger());
+}
+
+/** The run back in the larger trouble spot after mastering the smaller one. */
+function backInLarger(): Model {
+  return modelAfter12(
+    [actions.pieceBackToSectionPressed()],
+    learnedWith([], practicingSmaller()),
+  );
+}
+
+describe("Piece.update practicing a trouble spot within a trouble spot", () => {
+  describe("when a run over a trouble spot ends with mistakes in one measure of it", () => {
+    it("offers that measure with the measure before it", () => {
+      expect(Piece.troubleSpotOffer(stumbledInLarger())?.range).toEqual({
+        first: 8,
+        last: 9,
+      });
+    });
+
+    it("offers it as the summary's main action when the run scored below Gold", () => {
+      const model = stumbledInLarger();
+      expect(
+        model.lastRun === undefined
+          ? undefined
+          : PieceSummary.summaryActions(withPartB, model, model.lastRun)[0],
+      ).toEqual({ kind: "PracticeTroubleSpot", range: { first: 8, last: 9 } });
+    });
+  });
+
+  describe("when a Learn run over a trouble spot stumbles", () => {
+    it("offers the measures of the stumble with the measure before them", () => {
+      let current = modelAfter12(
+        [actions.pieceStopPressed(), actions.pieceStartPressed()],
+        practicingLarger(),
+      );
+      for (const midi of [48, 49, 50, 51, 48, 49, 50, 51, 40, 41, 42])
+        [current] = Piece.onNoteOn(
+          withPartB,
+          { kind: "Untimed" },
+          midi,
+          current,
+        );
+      expect(
+        current.activity.kind === "Learning"
+          ? current.activity.stumbles.current?.offer.range
+          : undefined,
+      ).toEqual({ first: 8, last: 9 });
+    });
+  });
+
+  describe("when the smaller trouble spot is accepted", () => {
+    it("selects its measures", () => {
+      expect(practicingSmaller().temporaryRange).toEqual([8, 9]);
+    });
+
+    it("keeps the larger trouble spot to go back to", () => {
+      expect(practicingSmaller().troubleSpot?.outer?.range).toEqual({
+        first: 7,
+        last: 10,
+      });
+    });
+
+    it("keeps the section the first trouble spot was found in", () => {
+      expect(practicingSmaller().troubleSpot?.sectionId).toBe("B");
+    });
+
+    it("keeps the tempo of the run over the larger trouble spot", () => {
+      expect(practicingSmaller().tempoPercent).toBe(60);
+    });
+  });
+
+  describe("when a run over a one-measure trouble spot and its lead-in ends with mistakes in it", () => {
+    it("offers no smaller trouble spot", () => {
+      expect(
+        Piece.troubleSpotOffer(learnedWith([32], practicingSmaller())),
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when a run over the smaller trouble spot with both hands scores Gold", () => {
+    it("offers to go back to the larger one as the main action", () => {
+      const model = learnedWith(
+        [],
+        modelAfter12([actions.pieceHandsChosen("Both")], practicingSmaller()),
+      );
+      expect(
+        model.lastRun === undefined
+          ? undefined
+          : PieceSummary.summaryActions(withPartB, model, model.lastRun)[0],
+      ).toEqual({ kind: "BackToSection", name: "measures 7–10" });
+    });
+  });
+
+  describe("when they go back to the larger trouble spot", () => {
+    it("selects it again", () => {
+      expect(backInLarger().temporaryRange).toEqual([7, 10]);
+    });
+
+    it("practices it again", () => {
+      expect(backInLarger().troubleSpot?.range).toEqual({ first: 7, last: 10 });
+    });
+
+    it("restores the hands of the run that found the smaller trouble spot", () => {
+      expect(backInLarger().hands).toBe("LeftOnly");
+    });
+
+    it("restores the tempo of the run that found the smaller trouble spot", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceTempoChanged(40), actions.pieceBackToSectionPressed()],
+          learnedWith([], practicingSmaller()),
+        ).tempoPercent,
+      ).toBe(60);
+    });
+
+    it("places the cursor one measure before the smaller trouble spot", () => {
+      expect(backInLarger().cursor).toBe(28);
+    });
+
+    it("starts a Learn run", () => {
+      expect(backInLarger().activity.kind).toBe("Learning");
+    });
+
+    it("runs to the end of the larger trouble spot and into the measure after it", () => {
+      expect(learnedWith([], backInLarger()).lastRun?.attempt.stepsPlayed).toBe(
+        13,
+      );
+    });
+  });
+
+  describe("when the run back in the larger trouble spot ends at Gold", () => {
+    it("offers to go again as the main action", () => {
+      const model = learnedWith([], backInLarger());
+      expect(
+        model.lastRun === undefined
+          ? undefined
+          : PieceSummary.summaryActions(withPartB, model, model.lastRun)[0],
+      ).toEqual({ kind: "Again" });
+    });
+  });
+
+  describe("when they go again after the run back in the larger trouble spot", () => {
+    it("starts from the larger trouble spot's start", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceAgainPressed()],
+          learnedWith([], backInLarger()),
+        ).cursor,
+      ).toBe(24);
+    });
+  });
+
+  describe("when Space is pressed on the summary of the run back in the larger trouble spot", () => {
+    it("starts from the larger trouble spot's start", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceShortcutPressed(" ")],
+          learnedWith([], backInLarger()),
+        ).cursor,
+      ).toBe(24);
+    });
+  });
+
+  describe("when the smaller trouble spot is cleared", () => {
+    const cleared = () =>
+      modelAfter12(
+        [actions.pieceTempoChanged(40), actions.pieceTemporaryRangeCleared()],
+        practicingSmaller(),
+      );
+
+    it("selects the larger trouble spot", () => {
+      expect(cleared().temporaryRange).toEqual([7, 10]);
+    });
+
+    it("practices the larger trouble spot", () => {
+      expect(cleared().troubleSpot?.range).toEqual({ first: 7, last: 10 });
+    });
+
+    it("restores the tempo of the run that found the smaller trouble spot", () => {
+      expect(cleared().tempoPercent).toBe(60);
+    });
+
+    it("does not start a run", () => {
+      expect(cleared().activity.kind).toBe("Idle");
+    });
+
+    it("still offers the smaller trouble spot", () => {
+      expect(Piece.troubleSpotOffer(cleared())?.range).toEqual({
+        first: 8,
+        last: 9,
+      });
+    });
+  });
+
+  describe("when another section is selected while practicing the smaller trouble spot", () => {
+    const left = () =>
+      modelAfter12(
+        [actions.pieceSectionSelected(undefined)],
+        practicingSmaller(),
+      );
+
+    it("ends the practice of every trouble spot", () => {
+      expect(left().troubleSpot).toBeUndefined();
+    });
+
+    it("restores the hands of the run over the section that found the first trouble spot", () => {
+      expect(left().hands).toBe("Both");
+    });
+
+    it("restores the tempo of the run over the section that found the first trouble spot", () => {
+      expect(left().tempoPercent).toBe(80);
+    });
+  });
+
+  describe("when the section the first trouble spot was found in is deleted", () => {
+    it("makes the larger trouble spot lead back to the whole piece", () => {
+      expect(
+        modelAfter12(
+          [actions.pieceDeleteSectionConfirmed("B")],
+          practicingSmaller(),
+        ).troubleSpot?.outer?.sectionId,
+      ).toBeUndefined();
     });
   });
 });

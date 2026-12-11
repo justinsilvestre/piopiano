@@ -112,7 +112,6 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–6" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText("Play: G4")).toBeVisible();
   await playSteps(page, [
     ...eightBarsKeys([4, 5, 6], "Right"),
@@ -178,6 +177,18 @@ function isInView(page: Page, measure: number) {
     );
   }, measure);
 }
+
+test("accepting a trouble spot waits for its first note with its mistakes still marked", async ({
+  page,
+}) => {
+  await afterStumbleInFiveAndSix(page);
+  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+
+  await expect(page.getByText("Play: G4")).toBeVisible();
+  await expect(outlinedMeasures(page)).toHaveCount(2);
+  await play(page, 67);
+  await expect(outlinedMeasures(page)).toHaveCount(0);
+});
 
 test("clearing a trouble spot brings back the mistakes and the offer", async ({
   page,
@@ -263,6 +274,7 @@ test("a stumble during a Learn run is offered for practice at once", async ({
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–5" }),
   ).toBeVisible();
+  await expect(page.getByText("Play: G4")).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(1);
 });
 
@@ -278,4 +290,50 @@ test("a stumble's offer goes away once the run plays on past the next measure", 
   await playSteps(page, throughSix.slice(-1));
 
   await expect(offer).toHaveCount(0);
+});
+
+test("mastering a trouble spot within a trouble spot leads back to the larger one", async ({
+  page,
+}) => {
+  await addPieces(page, eightBars);
+  await page.getByRole("link", { name: /Eight Bars/ }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, [
+    ...eightBarsKeys([1, 2, 3], "Both"),
+    [61, 63],
+    ...eightBarsKeys([4], "Both"),
+    [61, 63],
+    ...eightBarsKeys([5], "Both"),
+    [61, 63],
+    ...eightBarsKeys([6, 7, 8], "Both"),
+  ]);
+  const summary = page.getByRole("dialog", { name: "Learn summary" });
+  await summary.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Practice measures 3–6" }).click();
+
+  await expect(page.getByText("Play: C4")).toBeVisible();
+  await playSteps(page, [
+    ...eightBarsKeys([3, 4], "Right"),
+    [61, 63],
+    ...eightBarsKeys([5, 6], "Right"),
+    ...eightBarsKeys([7], "Right").slice(0, 1),
+  ]);
+  await summary.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Practice measures 4–5" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Measures 4–5" }),
+  ).toBeVisible();
+  await expect(page.getByText("Play: G4")).toBeVisible();
+  await playSteps(page, [
+    ...eightBarsKeys([4, 5], "Right"),
+    ...eightBarsKeys([6], "Right").slice(0, 1),
+  ]);
+  await summary.getByRole("button", { name: "Back to measures 3–6" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Section: Measures 3–6" }),
+  ).toBeVisible();
+  await expect(page.getByText("Play: G4")).toBeVisible();
 });

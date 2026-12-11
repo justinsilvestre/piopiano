@@ -84,9 +84,12 @@ export const summaryMainActionId = "summary-main-action";
 /** A request to scroll a measure into view. Each request has a new serial number, so that asking again for the same measure scrolls again. */
 export type Reveal = Readonly<{ measure: number; serial: number }>;
 
-/** A trouble spot being practiced as the temporary range, with the run that found it and that run's mistakes, which clearing the spot shows again. */
+/**
+ * A trouble spot being practiced as the temporary range, with the run that found it and that run's mistakes, which clearing the spot shows again.
+ * A spot found in a run over a larger trouble spot holds that larger spot's practice as `outer`, and the section of the outermost one.
+ */
 export type TroubleSpotPractice = PieceTroubleSpot.Practice<Mode> &
-  Readonly<{ review: Review }>;
+  Readonly<{ review: Review; outer: TroubleSpotPractice | undefined }>;
 
 /**
  * The latest Learn or Perform run, as it is recorded, and the best score with the same hands before it.
@@ -859,7 +862,7 @@ function respond(
       return startMode(session, {
         ...model,
         activity: { kind: "Idle" },
-        cursor: model.runStart,
+        cursor: model.restartAt ?? model.runStart,
         hands: "Both",
       });
     case ActionType.PIECE_BACK_TO_SECTION_PRESSED:
@@ -971,14 +974,15 @@ function startMode(session: Session.Session, model: Model): Next {
 
 /**
  * Stops any run, returning the cursor to where it began.
- * A Learn or Perform run stopped early is not recorded, but its mistakes so far are kept for review.
+ * A Learn or Perform run stopped early is not recorded, but its mistakes so far are kept for review,
+ * and a run over a trouble spot stopped before its first key keeps the spot's mistakes marked.
  */
 function stop(model: Model): PageUpdate<Model, never> {
   const stopped: Model = {
     ...rewound(model),
     correctMidis: [],
     wrongMidi: undefined,
-    review: reviewSoFar(model) ?? model.review,
+    review: model.review ?? reviewSoFar(model),
   };
   switch (model.activity.kind) {
     case "Listening":
@@ -1058,10 +1062,11 @@ function ignoredTargets(key: string): readonly string[] {
 
 /**
  * Makes the range the model now names active, with the cursor at its start.
- * Any trouble spot practice ends, and the mode, hands, and tempo of the run that found it come back.
+ * Any trouble spot practice ends, and the mode, hands, and tempo of the run over the section that found the first spot come back.
  */
 function selectRange(session: Session.Session, model: Model): Next {
-  const practice = model.troubleSpot;
+  const practice =
+    model.troubleSpot === undefined ? undefined : outermost(model.troubleSpot);
   const stopped: Model = {
     ...model,
     ...(practice === undefined
@@ -1185,7 +1190,8 @@ function chooseOfferedSection(
 
 /**
  * The trouble spot the summary offers to practice, or `undefined` when there is none.
- * Only a run over a saved section or the whole piece of a library piece offers one.
+ * Only a run over a saved section, the whole piece, or a trouble spot of a library piece offers one.
+ * A run over a trouble spot offers only a smaller spot within it.
  */
 export function troubleSpotOffer(
   model: Model,
@@ -1193,22 +1199,55 @@ export function troubleSpotOffer(
   const { review, score } = model;
   return review === undefined ||
     score.kind !== "Loaded" ||
-    model.origin !== "FromLibrary" ||
-    activeSectionId(model) === undefined
+    !offersTroubleSpots(model)
     ? undefined
-    : PieceTroubleSpot.offer(review, score.steps);
+    : model.troubleSpot === undefined
+      ? PieceTroubleSpot.offer(review, score.steps)
+      : PieceTroubleSpot.offerWithin(
+          model.troubleSpot.range,
+          review,
+          score.steps,
+        );
 }
 
-/** Makes a trouble spot found in a deleted section lead back to the whole piece. */
+/** Whether runs over the active range can offer a trouble spot: those over a saved section, the whole piece, or a trouble spot of a library piece. */
+function offersTroubleSpots(model: Model): boolean {
+  return (
+    model.origin === "FromLibrary" &&
+    (activeSectionId(model) !== undefined || model.troubleSpot !== undefined)
+  );
+}
+
+/** The practice of the trouble spot found in a run over a section or the whole piece, which the given practice lies within. */
+function outermost(practice: TroubleSpotPractice): TroubleSpotPractice {
+  return practice.outer === undefined ? practice : outermost(practice.outer);
+}
+
+/** Makes trouble spots found in a deleted section lead back to the whole piece. */
 function withoutTroubleSpotSection(sectionId: string, model: Model): Model {
-  return model.troubleSpot?.sectionId === sectionId
-    ? { ...model, troubleSpot: { ...model.troubleSpot, sectionId: undefined } }
-    : model;
+  return {
+    ...model,
+    troubleSpot: withoutSection(sectionId, model.troubleSpot),
+  };
+}
+
+function withoutSection(
+  sectionId: string,
+  practice: TroubleSpotPractice | undefined,
+): TroubleSpotPractice | undefined {
+  return practice?.sectionId === sectionId
+    ? {
+        ...practice,
+        sectionId: undefined,
+        outer: withoutSection(sectionId, practice.outer),
+      }
+    : practice;
 }
 
 /**
- * Selects the offered trouble spot as a temporary range, in Learn mode with the hands that stumbled, ready to run.
- * The mistakes within it stay marked until the run starts.
+ * Selects the offered trouble spot as a temporary range and starts a Learn run over it with the hands that stumbled.
+ * The mistakes within it stay marked until the first key is played.
+ * A spot offered while practicing a larger one lies within that larger one, which going back returns to.
  */
 function practiceTroubleSpot(
   session: Session.Session,
@@ -1229,33 +1268,35 @@ function practiceTroubleSpot(
         selectedSectionId: undefined,
         rangePick: { kind: "NotPicking" },
         sectionOffer: undefined,
+        troubleSpot: undefined,
       }),
     ),
   );
   const troubleSpot = {
     range: offer.range,
-    sectionId: model.selectedSectionId,
+    sectionId: model.troubleSpot?.sectionId ?? model.selectedSectionId,
     mode: model.mode,
     hands: model.hands,
     tempoPercent: review.tempoPercent,
     review,
+    outer: model.troubleSpot,
   } satisfies TroubleSpotPractice;
+  const [started, startEffects, startRequests] = startMode(session, {
+    ...selected,
+    mode: "Learn",
+    hands: offer.hands,
+    troubleSpot,
+  });
   return pageUpdated(
-    {
-      ...selected,
-      mode: "Learn",
-      hands: offer.hands,
-      troubleSpot,
-      review: PieceReview.within(offer.range, review),
-    },
-    effects,
-    [{ kind: "ModeRemembered", mode: "Learn" }],
+    { ...started, review: PieceReview.within(offer.range, review) },
+    [...effects, ...startEffects],
+    [{ kind: "ModeRemembered", mode: "Learn" }, ...startRequests],
   );
 }
 
 /**
  * Looks for a stumble in a Learn run, once a key has been played in it.
- * Only a run over a saved section or the whole piece of a library piece is watched, as only those offer a trouble spot.
+ * Only runs that offer a trouble spot are watched, and a run over a trouble spot offers only a smaller spot within it.
  */
 function watchForStumble(model: Model): Model {
   const { activity } = model;
@@ -1263,8 +1304,7 @@ function watchForStumble(model: Model): Model {
   if (
     activity.kind !== "Learning" ||
     review === undefined ||
-    model.origin !== "FromLibrary" ||
-    activeSectionId(model) === undefined
+    !offersTroubleSpots(model)
   )
     return model;
   const stumbles = PieceStumble.watched(
@@ -1273,10 +1313,30 @@ function watchForStumble(model: Model): Model {
     activity.engine.steps,
     model.score.kind === "Loaded" ? model.score.steps : [],
   );
-  return { ...model, activity: { ...activity, stumbles } };
+  return {
+    ...model,
+    activity: {
+      ...activity,
+      stumbles: {
+        ...stumbles,
+        current: insidePractice(model, stumbles.current),
+      },
+    },
+  };
 }
 
-/** Stops a Learn run, keeping its mistakes so far, and selects the stumble it offers to practice. */
+/** A stumble on offer during a run over a trouble spot, kept within that spot as `PieceTroubleSpot.insideOf` keeps it. */
+function insidePractice(
+  model: Model,
+  stumble: PieceStumble.Stumble | undefined,
+): PieceStumble.Stumble | undefined {
+  const larger = model.troubleSpot?.range;
+  if (stumble === undefined || larger === undefined) return stumble;
+  const offer = PieceTroubleSpot.insideOf(larger, stumble.offer);
+  return offer === undefined ? undefined : { ...stumble, offer };
+}
+
+/** Stops a Learn run, keeping its mistakes so far, and starts a run over the stumble it offers to practice. */
 function practiceStumble(session: Session.Session, model: Model): Next {
   const { activity } = model;
   const offer =
@@ -1292,37 +1352,73 @@ function practiceStumble(session: Session.Session, model: Model): Next {
 }
 
 /**
- * Ends the temporary range. A trouble spot being practiced leads back to the section it was found in,
+ * Ends the temporary range. A trouble spot being practiced leads back to the section or larger trouble spot it was found in,
  * with the mode, hands, and tempo of the run that found it, and that run's mistakes marked again.
  */
 function clearTemporaryRange(session: Session.Session, model: Model): Next {
-  const [cleared, effects, requests] = selectRange(session, {
-    ...model,
-    temporaryRange: undefined,
-    selectedSectionId: model.troubleSpot?.sectionId,
-  });
-  return model.troubleSpot === undefined
+  const practice = model.troubleSpot;
+  const [cleared, effects, requests] =
+    practice?.outer === undefined
+      ? selectRange(session, {
+          ...model,
+          temporaryRange: undefined,
+          selectedSectionId: practice?.sectionId,
+        })
+      : selectOuterSpot(session, practice, practice.outer, model);
+  return practice === undefined
     ? [cleared, effects, requests]
     : pageUpdated(
-        revealMistakes({ ...cleared, review: model.troubleSpot.review }),
+        revealMistakes({ ...cleared, review: practice.review }),
         effects,
         requests,
       );
 }
 
 /**
- * Selects the section a trouble spot was found in again, with the mode, hands, and tempo of the run that found it,
- * and starts a run where the trouble spot's practice began, or at the section's start when that lies before it.
- * The runs after it start from the section's start again.
+ * Selects the larger trouble spot a smaller one was found in, with the mode, hands, and tempo of the run that found the smaller one,
+ * and the cursor at the larger spot's start.
+ */
+function selectOuterSpot(
+  session: Session.Session,
+  practice: TroubleSpotPractice,
+  outer: TroubleSpotPractice,
+  model: Model,
+): Next {
+  const [selected, effects] = selectRange(session, {
+    ...model,
+    temporaryRange: [outer.range.first, outer.range.last],
+    selectedSectionId: undefined,
+    troubleSpot: undefined,
+  });
+  return pageUpdated(
+    {
+      ...selected,
+      mode: practice.mode,
+      hands: practice.hands,
+      tempoPercent: practice.tempoPercent,
+      troubleSpot: outer,
+    },
+    effects,
+    [{ kind: "ModeRemembered", mode: practice.mode }],
+  );
+}
+
+/**
+ * Selects the section or larger trouble spot a trouble spot was found in again, with the mode, hands, and tempo of the run that found it,
+ * and starts a run where the trouble spot's practice began, or at the start of what it goes back to when that lies before it.
+ * The runs after it start from that start again.
  */
 function backToSection(session: Session.Session, model: Model): Next {
   const practice = model.troubleSpot;
   if (practice === undefined) return pageUpdated(model);
-  const [selected, effects, requests] = respond(
-    session,
-    actions.pieceSectionSelected(practice.sectionId),
-    model,
-  );
+  const [selected, effects, requests] =
+    practice.outer === undefined
+      ? respond(
+          session,
+          actions.pieceSectionSelected(practice.sectionId),
+          model,
+        )
+      : selectOuterSpot(session, practice, practice.outer, model);
   const cursor =
     firstStepOfMeasure(practice.range.first, activeSteps(session, selected))
       ?.index ?? selected.cursor;
@@ -1676,7 +1772,11 @@ function noteOn(
         session,
         midi,
         event,
-        { ...model, activity: { ...activity, engine, keyPresses } },
+        {
+          ...model,
+          activity: { ...activity, engine, keyPresses },
+          review: undefined,
+        },
         activity.startedAt,
       );
       return pageUpdated(
