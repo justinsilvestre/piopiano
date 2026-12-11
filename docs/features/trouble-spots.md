@@ -47,8 +47,9 @@ A user,
   - [x] is not offered a trouble spot, and sees the summary's usual actions.
 - when they stumble during a Learn run, making three or more mistakes within one measure or two measures side by side,
   - [x] sees an offer appear beside the notes to play, as in "Stuck? Practice measures 11–13", without the run pausing or the score moving.
+  - [ ] sees the offer take in the measures just before the stumble too, as long as each of them has a mistake, up to four measures and the one before them, as in "Stuck? Practice measures 9–13" for mistakes in each of measures 10 to 13.
   - [x] sees the offer go away once they have played through the measure after the stumble, and not come back for the same measures in that run.
-  - [x] sees the offer change to the new measures when they stumble again before it has gone away.
+  - [ ] sees the offer widen to cover both stumbles when they stumble again just after an earlier one.
 - when they take that offer,
   - [ ] sees the run stop, with the mistakes made so far marked, and a run over the stumbled measures start, as when accepting the offer after a run.
 - when they stumble during a Perform run,
