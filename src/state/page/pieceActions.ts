@@ -22,6 +22,10 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_SCORE_FAILED, reason }) as const,
   pieceMeasureTapped: (measure: number, box: MeasureBox | undefined) =>
     ({ type: ActionType.PIECE_MEASURE_TAPPED, measure, box }) as const,
+  pieceMeasureDragStarted: () =>
+    ({ type: ActionType.PIECE_MEASURE_DRAG_STARTED }) as const,
+  pieceMeasuresDragged: (pressed: number, reached: number) =>
+    ({ type: ActionType.PIECE_MEASURES_DRAGGED, pressed, reached }) as const,
   pieceZoomChanged: (zoom: number) =>
     ({ type: ActionType.PIECE_ZOOM_CHANGED, zoom }) as const,
   pieceHandsChosen: (hands: Hands) =>

@@ -2,6 +2,8 @@ export const pieceActionTypes = {
   PIECE_SCORE_LOADED: "piece/scoreLoaded",
   PIECE_SCORE_FAILED: "piece/scoreFailed",
   PIECE_MEASURE_TAPPED: "piece/measureTapped",
+  PIECE_MEASURE_DRAG_STARTED: "piece/measureDragStarted",
+  PIECE_MEASURES_DRAGGED: "piece/measuresDragged",
   PIECE_ZOOM_CHANGED: "piece/zoomChanged",
   PIECE_HANDS_CHOSEN: "piece/handsChosen",
   PIECE_TEMPO_CHANGED: "piece/tempoChanged",

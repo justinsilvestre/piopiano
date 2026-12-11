@@ -300,6 +300,19 @@ function PieceScoreSheet({
               ),
             );
         },
+        "measure-drag-started": () => {
+          dispatch(actions.pieceMeasureDragStarted());
+        },
+        "measures-dragged": (event) => {
+          const dragged = parse(measuresDraggedSchema, event.detail);
+          if (dragged.ok)
+            dispatch(
+              actions.pieceMeasuresDragged(
+                dragged.value.firstMeasureNumber,
+                dragged.value.lastMeasureNumber,
+              ),
+            );
+        },
         "cursor-placed": (event) => {
           const box = parse(cursorBoxSchema, event.detail);
           if (box.ok) dispatch(actions.pieceCursorPlaced(box.value));
@@ -315,6 +328,11 @@ const measureTappedSchema = z
     box: maybe(measureBoxSchema),
   })
   .transform(({ measureNumber, box }) => ({ measure: measureNumber, box }));
+
+const measuresDraggedSchema = z.object({
+  firstMeasureNumber: z.int(),
+  lastMeasureNumber: z.int(),
+});
 
 // KEYBOARD
 

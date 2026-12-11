@@ -116,6 +116,10 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The section menu and the section offer have no close button and no dimmed backdrop; they close on a choice, Escape, or a tap outside.
 - [x] In the section menu, nesting indents only the name, with no guide lines or borders, so the key and medal columns stay lined up.
 - [x] The section offer never covers the measure that was tapped.
+- [ ] A press on the score that moves only a few pixels before it is let go counts as a tap, so that an unsteady click still moves the cursor or offers sections as it always has.
+- [ ] On a touch screen, a drag across measures starts only after the finger has stayed still for about half a second, and the phone's own long-press menu and text selection do not appear.
+- [ ] While dragging, a pointer between lines of music or beside the score keeps the last measure it passed over as the end of the selection.
+- [ ] Dragging near the top or bottom of the window scrolls the score faster the closer the pointer is to the edge, and stops at the ends of the score.
 - [x] Selecting a section scrolls its first line into view when it is not already shown.
 - [x] In the section menu, a long history of attempts scrolls within its own area, so the section's controls stay in reach.
 - [x] The explanation of the key and grade reads like a person talking, in a sentence or two each.
