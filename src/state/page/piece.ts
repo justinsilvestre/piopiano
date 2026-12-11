@@ -971,14 +971,15 @@ function startMode(session: Session.Session, model: Model): Next {
 
 /**
  * Stops any run, returning the cursor to where it began.
- * A Learn or Perform run stopped early is not recorded, but its mistakes so far are kept for review.
+ * A Learn or Perform run stopped early is not recorded, but its mistakes so far are kept for review,
+ * and a run over a trouble spot stopped before its first key keeps the spot's mistakes marked.
  */
 function stop(model: Model): PageUpdate<Model, never> {
   const stopped: Model = {
     ...rewound(model),
     correctMidis: [],
     wrongMidi: undefined,
-    review: reviewSoFar(model) ?? model.review,
+    review: model.review ?? reviewSoFar(model),
   };
   switch (model.activity.kind) {
     case "Listening":
@@ -1207,8 +1208,8 @@ function withoutTroubleSpotSection(sectionId: string, model: Model): Model {
 }
 
 /**
- * Selects the offered trouble spot as a temporary range, in Learn mode with the hands that stumbled, ready to run.
- * The mistakes within it stay marked until the run starts.
+ * Selects the offered trouble spot as a temporary range and starts a Learn run over it with the hands that stumbled.
+ * The mistakes within it stay marked until the first key is played.
  */
 function practiceTroubleSpot(
   session: Session.Session,
@@ -1240,16 +1241,16 @@ function practiceTroubleSpot(
     tempoPercent: review.tempoPercent,
     review,
   } satisfies TroubleSpotPractice;
+  const [started, startEffects, startRequests] = startMode(session, {
+    ...selected,
+    mode: "Learn",
+    hands: offer.hands,
+    troubleSpot,
+  });
   return pageUpdated(
-    {
-      ...selected,
-      mode: "Learn",
-      hands: offer.hands,
-      troubleSpot,
-      review: PieceReview.within(offer.range, review),
-    },
-    effects,
-    [{ kind: "ModeRemembered", mode: "Learn" }],
+    { ...started, review: PieceReview.within(offer.range, review) },
+    [...effects, ...startEffects],
+    [{ kind: "ModeRemembered", mode: "Learn" }, ...startRequests],
   );
 }
 
@@ -1276,7 +1277,7 @@ function watchForStumble(model: Model): Model {
   return { ...model, activity: { ...activity, stumbles } };
 }
 
-/** Stops a Learn run, keeping its mistakes so far, and selects the stumble it offers to practice. */
+/** Stops a Learn run, keeping its mistakes so far, and starts a run over the stumble it offers to practice. */
 function practiceStumble(session: Session.Session, model: Model): Next {
   const { activity } = model;
   const offer =
@@ -1676,7 +1677,11 @@ function noteOn(
         session,
         midi,
         event,
-        { ...model, activity: { ...activity, engine, keyPresses } },
+        {
+          ...model,
+          activity: { ...activity, engine, keyPresses },
+          review: undefined,
+        },
         activity.startedAt,
       );
       return pageUpdated(

@@ -886,8 +886,20 @@ describe("Piece.update when a Learn run stumbles", () => {
     const taken = () =>
       modelAfter12([actions.pieceStumbleChosen()], stumbledAt(33));
 
-    it("stops the run", () => {
-      expect(taken().activity.kind).toBe("Idle");
+    it("starts a Learn run over the stumbled measures", () => {
+      expect(taken().activity.kind).toBe("Learning");
+    });
+
+    it("places the cursor at the start of the stumbled measures", () => {
+      expect(taken().cursor).toBe(28);
+    });
+
+    it("keeps the mistakes made so far within the stumbled measures marked", () => {
+      expect(
+        PieceReview.measureCounts(taken().review ?? emptyReview).map(
+          ([measure]) => measure,
+        ),
+      ).toEqual([9]);
     });
 
     it("selects the stumble's measures", () => {
@@ -951,8 +963,8 @@ describe("Piece.update practicing a trouble spot", () => {
       expect(practicing().hands).toBe("LeftOnly");
     });
 
-    it("waits for the user to start", () => {
-      expect(practicing().activity.kind).toBe("Idle");
+    it("starts a Learn run", () => {
+      expect(practicing().activity.kind).toBe("Learning");
     });
 
     it("keeps the mistakes within the measures marked", () => {
@@ -960,6 +972,26 @@ describe("Piece.update practicing a trouble spot", () => {
         PieceReview.measureCounts(practicing().review ?? emptyReview).map(
           ([measure]) => measure,
         ),
+      ).toEqual([8, 9]);
+    });
+  });
+
+  describe("when the first key is played in the run over the trouble spot", () => {
+    it("clears the mistakes", () => {
+      expect(
+        Piece.onNoteOn(withPartB, { kind: "Untimed" }, 48, practicing())[0]
+          .review,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when the run over the trouble spot is stopped before the first key", () => {
+    it("keeps the mistakes within the measures marked", () => {
+      expect(
+        PieceReview.measureCounts(
+          modelAfter12([actions.pieceStopPressed()], practicing()).review ??
+            emptyReview,
+        ).map(([measure]) => measure),
       ).toEqual([8, 9]);
     });
   });

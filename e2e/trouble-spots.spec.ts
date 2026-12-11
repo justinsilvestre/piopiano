@@ -112,7 +112,6 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–6" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText("Play: G4")).toBeVisible();
   await playSteps(page, [
     ...eightBarsKeys([4, 5, 6], "Right"),
@@ -178,6 +177,18 @@ function isInView(page: Page, measure: number) {
     );
   }, measure);
 }
+
+test("accepting a trouble spot waits for its first note with its mistakes still marked", async ({
+  page,
+}) => {
+  await afterStumbleInFiveAndSix(page);
+  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+
+  await expect(page.getByText("Play: G4")).toBeVisible();
+  await expect(outlinedMeasures(page)).toHaveCount(2);
+  await play(page, 67);
+  await expect(outlinedMeasures(page)).toHaveCount(0);
+});
 
 test("clearing a trouble spot brings back the mistakes and the offer", async ({
   page,
@@ -263,6 +274,7 @@ test("a stumble during a Learn run is offered for practice at once", async ({
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–5" }),
   ).toBeVisible();
+  await expect(page.getByText("Play: G4")).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(1);
 });
 
