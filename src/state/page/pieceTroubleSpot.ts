@@ -1,6 +1,7 @@
 /** Practicing the trouble spot of a run on its own, and going back to the section it was found in. */
 
-import type { Review } from "#state/page/pieceReview.ts";
+import { equals } from "#core/equals.ts";
+import { type Review, within } from "#state/page/pieceReview.ts";
 import { handAtFault } from "#state/progress/handAtFault.ts";
 import { type MeasureRange, troubleSpot } from "#state/progress/troubleSpot.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
@@ -33,6 +34,42 @@ export function offer(
   return spot === undefined
     ? undefined
     : offerFor(spot, review, review.steps, pieceSteps);
+}
+
+/**
+ * The trouble spot of a run over a larger trouble spot to practice, or `undefined` when there is none.
+ * Only the mistakes within the larger spot count, and the offer stays within it, as `insideOf` keeps it.
+ */
+export function offerWithin(
+  larger: MeasureRange,
+  review: Review,
+  pieceSteps: readonly Step.Step[],
+): Offer | undefined {
+  const inside = within(larger, review);
+  const spot = troubleSpot(inside.hands, inside.steps, inside.mistakes);
+  const offered =
+    spot === undefined
+      ? undefined
+      : offerFor(spot, review, review.steps, pieceSteps);
+  return offered === undefined ? undefined : insideOf(larger, offered);
+}
+
+/**
+ * An offer made during a run over a larger trouble spot, kept within that spot:
+ * without its lead-in measure when that lies before the larger spot,
+ * or `undefined` when it reaches past the larger spot or covers all of it.
+ */
+export function insideOf(
+  larger: MeasureRange,
+  offer: Offer,
+): Offer | undefined {
+  const range = {
+    first: Math.max(offer.range.first, larger.first),
+    last: offer.range.last,
+  };
+  return range.last > larger.last || equals(range, larger)
+    ? undefined
+    : { ...offer, range };
 }
 
 /**

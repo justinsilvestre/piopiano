@@ -196,6 +196,67 @@ describe("PieceTroubleSpot.offer", () => {
   });
 });
 
+/** A run with both hands over measures 3 to 6, a trouble spot, and into measure 7, which it joins. */
+function spotReview(mistakes: readonly StepMistakes[]): Review {
+  return { ...review(0, mistakes), steps: measures(7).slice(8) };
+}
+
+const spot = { first: 3, last: 6 };
+
+describe("PieceTroubleSpot.offerWithin", () => {
+  it("offers a smaller spot within the larger one, with its lead-in measure", () => {
+    expect(
+      PieceTroubleSpot.offerWithin(spot, spotReview([wrongIn(5)]), measures(12))
+        ?.range,
+    ).toEqual({ first: 4, last: 5 });
+  });
+
+  it("leaves out a lead-in measure that lies before the larger spot", () => {
+    expect(
+      PieceTroubleSpot.offerWithin(spot, spotReview([wrongIn(3)]), measures(12))
+        ?.range,
+    ).toEqual({ first: 3, last: 3 });
+  });
+
+  it("does not count mistakes in the measure the larger spot joins into", () => {
+    const joined = { step: 24, wrong: [73, 74, 75], missed: [] };
+    expect(
+      PieceTroubleSpot.offerWithin(
+        spot,
+        spotReview([wrongIn(5), joined]),
+        measures(12),
+      )?.range,
+    ).toEqual({ first: 4, last: 5 });
+  });
+});
+
+describe("PieceTroubleSpot.insideOf", () => {
+  const offer = (first: number, last: number) =>
+    ({ range: { first, last }, hands: "Both" }) as const;
+
+  it("keeps an offer within the larger spot", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(4, 5))?.range).toEqual({
+      first: 4,
+      last: 5,
+    });
+  });
+
+  it("leaves out a lead-in measure that lies before the larger spot", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(2, 3))?.range).toEqual({
+      first: 3,
+      last: 3,
+    });
+  });
+
+  it("drops an offer that reaches past the larger spot", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(6, 7))).toBeUndefined();
+  });
+
+  it("drops an offer of the whole larger spot", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(2, 6))).toBeUndefined();
+  });
+});
+
 describe("PieceTroubleSpot.withFollowingStep", () => {
   it("ends after the first step of the measure that follows", () => {
     const steps = measures(4);

@@ -3,7 +3,6 @@
  * The rendering lives in `Page.PieceView`.
  */
 import { clamp, stringToInt } from "#core/basics.ts";
-import { equals } from "#core/equals.ts";
 import { unique } from "#core/list.ts";
 import { err, ok, type Result } from "#core/result.ts";
 import type { Posix } from "#core/time.ts";
@@ -1202,7 +1201,13 @@ export function troubleSpotOffer(
     score.kind !== "Loaded" ||
     !offersTroubleSpots(model)
     ? undefined
-    : withinPractice(model, PieceTroubleSpot.offer(review, score.steps));
+    : model.troubleSpot === undefined
+      ? PieceTroubleSpot.offer(review, score.steps)
+      : PieceTroubleSpot.offerWithin(
+          model.troubleSpot.range,
+          review,
+          score.steps,
+        );
 }
 
 /** Whether runs over the active range can offer a trouble spot: those over a saved section, the whole piece, or a trouble spot of a library piece. */
@@ -1211,21 +1216,6 @@ function offersTroubleSpots(model: Model): boolean {
     model.origin === "FromLibrary" &&
     (activeSectionId(model) !== undefined || model.troubleSpot !== undefined)
   );
-}
-
-/** The offer, unless a trouble spot is being practiced and the offer is not a smaller spot within it. */
-function withinPractice(
-  model: Model,
-  offer: PieceTroubleSpot.Offer | undefined,
-): PieceTroubleSpot.Offer | undefined {
-  const outer = model.troubleSpot?.range;
-  return offer === undefined ||
-    outer === undefined ||
-    (offer.range.first >= outer.first &&
-      offer.range.last <= outer.last &&
-      !equals(offer.range, outer))
-    ? offer
-    : undefined;
 }
 
 /** The practice of the trouble spot found in a run over a section or the whole piece, which the given practice lies within. */
@@ -1323,13 +1313,27 @@ function watchForStumble(model: Model): Model {
     activity.engine.steps,
     model.score.kind === "Loaded" ? model.score.steps : [],
   );
-  const offer = stumbles.current?.offer;
-  const current =
-    withinPractice(model, offer) === offer ? stumbles.current : undefined;
   return {
     ...model,
-    activity: { ...activity, stumbles: { ...stumbles, current } },
+    activity: {
+      ...activity,
+      stumbles: {
+        ...stumbles,
+        current: insidePractice(model, stumbles.current),
+      },
+    },
   };
+}
+
+/** A stumble on offer during a run over a trouble spot, kept within that spot as `PieceTroubleSpot.insideOf` keeps it. */
+function insidePractice(
+  model: Model,
+  stumble: PieceStumble.Stumble | undefined,
+): PieceStumble.Stumble | undefined {
+  const larger = model.troubleSpot?.range;
+  if (stumble === undefined || larger === undefined) return stumble;
+  const offer = PieceTroubleSpot.insideOf(larger, stumble.offer);
+  return offer === undefined ? undefined : { ...stumble, offer };
 }
 
 /** Stops a Learn run, keeping its mistakes so far, and starts a run over the stumble it offers to practice. */
