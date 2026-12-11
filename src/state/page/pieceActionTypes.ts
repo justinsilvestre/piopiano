@@ -58,5 +58,6 @@ export const pieceActionTypes = {
   PIECE_CURSOR_PLACED: "piece/cursorPlaced",
   PIECE_CHORD_WINDOW_ELAPSED: "piece/chordWindowElapsed",
   PIECE_IDLE_TIME_ELAPSED: "piece/idleTimeElapsed",
+  PIECE_ACCOMPANIMENT_REACHED: "piece/accompanimentReached",
   PIECE_KEY_DOWN: "piece/keyDown",
 } as const;

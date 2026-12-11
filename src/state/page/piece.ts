@@ -15,6 +15,7 @@ import type { Piece } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import * as NoteColors from "#state/noteColors.ts";
+import * as PieceAccompaniment from "#state/page/pieceAccompaniment.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Review } from "#state/page/pieceReview.ts";
@@ -905,6 +906,13 @@ function respond(
               engine: Engine.forgetWrongNotes(activity.engine),
             },
           })
+        : pageUpdated(model);
+    }
+    case ActionType.PIECE_ACCOMPANIMENT_REACHED: {
+      const { activity } = model;
+      return activity.kind === "Learning" &&
+        Engine.currentStep(activity.engine)?.index === action.waitingAt
+        ? pageUpdated({ ...model, cursor: action.index })
         : pageUpdated(model);
     }
     case ActionType.PIECE_CHORD_WINDOW_ELAPSED: {
@@ -1848,16 +1856,24 @@ function applyEvent(
     return pageUpdated({ ...model, wrongMidi: event.value }, ownSound);
   if (activity.kind !== "Learning") return pageUpdated(model);
   switch (event.kind) {
-    case "Advanced":
+    case "Advanced": {
+      const next = Engine.currentStep(activity.engine);
       return pageUpdated(
         {
           ...model,
-          cursor: cursorFor(activity.engine, event.to),
+          cursor: next
+            ? cursorAfterAdvancing(model, event.passed, next)
+            : model.cursor,
           correctMidis: [],
           wrongMidi: undefined,
         },
-        [...ownSound, ...accompaniment(session, model, event.passed)],
+        [
+          ...ownSound,
+          ...accompaniment(session, model, event.passed),
+          ...accompanimentCursorMoves(model, event.passed, next),
+        ],
       );
+    }
     case "ChordInProgress":
       return pageUpdated(
         {
@@ -1929,15 +1945,43 @@ function accompaniment(
   model: Model,
   passed: readonly Step.Step[],
 ): readonly Effect[] {
-  const otherHands = Hand.other(model.hands);
-  if (otherHands === undefined) return [];
-  const schedule = Schedule.build(
-    { hands: otherHands, tempoPercent: model.tempoPercent },
-    passed,
-  ).filter((step) => step.notes.length > 0);
-  return schedule.length === 0
+  const options = accompanimentOptions(model);
+  return options === undefined
     ? []
-    : [SoundEffect.playSequence(session.data.settings.soundOutput, schedule)];
+    : PieceAccompaniment.sounds(
+        session.data.settings.soundOutput,
+        options,
+        passed,
+      );
+}
+
+/** Where the cursor goes when the user plays a step: with one hand, it keeps pace with the other hand. */
+function cursorAfterAdvancing(
+  model: Model,
+  passed: readonly Step.Step[],
+  next: Step.Step,
+): number {
+  return accompanimentOptions(model) === undefined
+    ? next.index
+    : PieceAccompaniment.cursorAfter(passed, next);
+}
+
+function accompanimentCursorMoves(
+  model: Model,
+  passed: readonly Step.Step[],
+  next: Step.Step | undefined,
+): readonly Effect[] {
+  const options = accompanimentOptions(model);
+  return options === undefined || next === undefined
+    ? []
+    : PieceAccompaniment.cursorMoves(options, passed, next);
+}
+
+function accompanimentOptions(model: Model): Schedule.Options | undefined {
+  const otherHands = Hand.other(model.hands);
+  return otherHands === undefined
+    ? undefined
+    : { hands: otherHands, tempoPercent: model.tempoPercent };
 }
 
 function learnAttempt(
