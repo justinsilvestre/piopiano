@@ -2,7 +2,7 @@ import { range } from "#core/basics.ts";
 import { utc } from "#core/time.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import { focus } from "#state/app/effect.ts";
-import { note, step } from "#state/fixtures.ts";
+import { lasting, note, step } from "#state/fixtures.ts";
 import type { Piece as PieceRecord } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
 import * as Midi from "#state/midi.ts";
@@ -213,6 +213,37 @@ function twoHanded(hands: Hands, mode: Mode = "Learn"): Model {
   )[0];
 }
 
+/**
+ * A Learn run of the left hand alone after striking the given keys, over a left-hand half note at step 0
+ * while the right hand plays steps 1 and 2, then left-hand steps 3 and 4.
+ */
+function leftHandLearning(midis: readonly number[]): Model {
+  const steps = [
+    step(0, 0, [lasting(0.75, "LeftHand", 48), note("RightHand", 72)]),
+    step(1, 0.25, [note("RightHand", 74)]),
+    step(2, 0.5, [note("RightHand", 76)]),
+    step(3, 0.75, [note("LeftHand", 50), note("RightHand", 77)]),
+    step(4, 1, [note("LeftHand", 52)]),
+  ];
+  const learning = modelAfter(
+    [
+      actions.pieceScoreLoaded({
+        steps,
+        measures: [],
+        firstMeasure: 1,
+        lastMeasure: 2,
+      }),
+      actions.pieceStartPressed(),
+    ],
+    { ...Piece.init(piece), mode: "Learn", hands: "LeftOnly" },
+  );
+  return midis.reduce(
+    (current, midi) =>
+      Piece.onNoteOn(session, { kind: "Untimed" }, midi, current)[0],
+    learning,
+  );
+}
+
 /** A Perform run with both hands that has reached step 4 when only the left hand is chosen. */
 function performingAfterHandsChange(): Model {
   const started = modelAfter(
@@ -370,6 +401,30 @@ describe("Piece", () => {
           ),
         ),
       ).toBe(true);
+    });
+  });
+
+  describe("when the left hand alone plays a step and then rests while the right hand plays on", () => {
+    it("keeps the cursor on the step just played", () => {
+      expect(leftHandLearning([48]).cursor).toBe(0);
+    });
+
+    it("moves the cursor to the step the right hand reaches", () => {
+      expect(
+        modelAfter(
+          [actions.pieceAccompanimentReached(1, 3)],
+          leftHandLearning([48]),
+        ).cursor,
+      ).toBe(1);
+    });
+
+    it("leaves the cursor at the step the user has already played on to", () => {
+      expect(
+        modelAfter(
+          [actions.pieceAccompanimentReached(2, 3)],
+          leftHandLearning([48, 50]),
+        ).cursor,
+      ).toBe(4);
     });
   });
 

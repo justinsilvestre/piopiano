@@ -128,6 +128,13 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_CHORD_WINDOW_ELAPSED, now }) as const,
   pieceIdleTimeElapsed: (keyPresses: number) =>
     ({ type: ActionType.PIECE_IDLE_TIME_ELAPSED, keyPresses }) as const,
+  /** The app's playing of the hands not practiced reached step `index`, while the Learn run waits at step `waitingAt`. */
+  pieceAccompanimentReached: (index: number, waitingAt: number) =>
+    ({
+      type: ActionType.PIECE_ACCOMPANIMENT_REACHED,
+      index,
+      waitingAt,
+    }) as const,
   /** A key was pressed anywhere on the page. `targetTagName` is the tag name of the focused element, if any. */
   pieceKeyDown: (key: string, targetTagName: string | undefined) =>
     ({ type: ActionType.PIECE_KEY_DOWN, key, targetTagName }) as const,
