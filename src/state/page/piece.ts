@@ -16,6 +16,7 @@ import * as Section from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
+import { draggedRange } from "#state/page/pieceMeasureDrag.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Review } from "#state/page/pieceReview.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
@@ -605,6 +606,18 @@ function respond(
       });
     case ActionType.PIECE_MEASURE_TAPPED:
       return measureTapped(session, action.measure, action.box, model);
+    case ActionType.PIECE_MEASURE_DRAG_STARTED:
+      return isDividing(model)
+        ? pageUpdated(model)
+        : stop(closeMenu({ ...model, sectionOffer: undefined }));
+    case ActionType.PIECE_MEASURES_DRAGGED:
+      return isDividing(model)
+        ? pageUpdated(model)
+        : selectTemporaryRange(
+            session,
+            draggedRange(action.pressed, action.reached),
+            model,
+          );
     case ActionType.PIECE_ZOOM_CHANGED:
       return pageUpdated({
         ...model,
@@ -1088,6 +1101,31 @@ function selectRange(session: Session.Session, model: Model): Next {
     practice === undefined
       ? []
       : [{ kind: "ModeRemembered", mode: practice.mode }],
+  );
+}
+
+function isDividing(model: Model): boolean {
+  return model.rangePick.kind === "Dividing";
+}
+
+/** Makes the measures a temporary range in place of any selected section or range being picked. */
+function selectTemporaryRange(
+  session: Session.Session,
+  range: Range,
+  model: Model,
+): Next {
+  return selectRange(
+    session,
+    rememberKeys(
+      [range],
+      closeMenu({
+        ...model,
+        rangePick: { kind: "NotPicking" },
+        temporaryRange: range,
+        selectedSectionId: undefined,
+        sectionOffer: undefined,
+      }),
+    ),
   );
 }
 
