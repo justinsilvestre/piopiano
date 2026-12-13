@@ -82,11 +82,14 @@ export type Summary = Readonly<{
 /**
  * The keys of the current step for the hand the user keeps missing, and the keys held down
  * right now that are taken to be played by that hand.
+ * With one hand practiced alone, `otherHandHeld` holds the keys held down right now that the other
+ * hand is meant to play, which are neither right nor wrong.
  */
 export type Hint = Readonly<{
   hand: Hand;
   midis: readonly number[];
   held: readonly number[];
+  otherHandHeld: readonly number[];
 }>;
 
 export function start(hands: Hands, steps: readonly Step.Step[]): Engine {
@@ -448,7 +451,20 @@ function hintFor(hand: Hand, heldMidis: readonly number[], state: State): Hint {
     hand,
     midis: sort(requiredFor(hand, state)),
     held: heldMidis.filter((midi) => handOf(midi, state) === hand),
+    otherHandHeld: heldMidis.filter((midi) => isHeldForOtherHand(midi, state)),
   };
+}
+
+/**
+ * Whether a held key is one the hand not practiced is meant to play, rather than one the practiced hand
+ * requires or still sounds from an earlier step.
+ */
+function isHeldForOtherHand(midi: number, state: State): boolean {
+  return (
+    !state.required.has(midi) &&
+    !isKeyOfSoundingNote(midi, state) &&
+    isKeyOfOtherHand(midi, state)
+  );
 }
 
 /** The share of keys struck so far that were right, or `undefined` before the first key. */

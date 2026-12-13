@@ -348,7 +348,7 @@ describe("Practice.Engine", () => {
 
     it("offers a hint for the hand whose keys the wrong notes were nearest", () => {
       expect(Engine.hints([], strugglingLeft())).toEqual([
-        { hand: "LeftHand", midis: [48], held: [] },
+        { hand: "LeftHand", midis: [48], held: [], otherHandHeld: [] },
       ]);
     });
 
@@ -360,7 +360,7 @@ describe("Practice.Engine", () => {
 
     it("leaves the keys held for the other hand off a hand's hint", () => {
       expect(Engine.hints([60, 46], strugglingLeft())).toEqual([
-        { hand: "LeftHand", midis: [48], held: [46] },
+        { hand: "LeftHand", midis: [48], held: [46], otherHandHeld: [] },
       ]);
     });
 
@@ -492,7 +492,7 @@ describe("Practice.Engine", () => {
         pressed(untimed, 49, atHeldOverSecondStep()),
       );
       expect(Engine.hints([60, 47], engine)).toEqual([
-        { hand: "LeftHand", midis: [50], held: [47] },
+        { hand: "LeftHand", midis: [50], held: [47], otherHandHeld: [] },
       ]);
     });
 
@@ -793,6 +793,61 @@ describe("Practice.Engine", () => {
         expect(eventOf(untimed, 49, atLastStep())).toEqual({
           kind: "WrongNote",
           value: 49,
+        });
+      });
+
+      describe("and a hint is showing", () => {
+        /** The engine practicing the right hand at the first step of `handsInTurn`, after two wrong notes near it. */
+        function strugglingRight(): Engine.Engine {
+          return pressed(
+            untimed,
+            62,
+            pressed(untimed, 61, Engine.start("RightOnly", handsInTurn)),
+          );
+        }
+
+        it("shows a held key of the other hand as the other hand's", () => {
+          expect(
+            Engine.hints([48], strugglingRight()).map(
+              (hint) => hint.otherHandHeld,
+            ),
+          ).toEqual([[48]]);
+        });
+
+        it("does not show a held key of the other hand as held by the practiced hand", () => {
+          expect(
+            Engine.hints([48], strugglingRight()).map((hint) => hint.held),
+          ).toEqual([[]]);
+        });
+
+        it("does not show a held key neither hand plays as the other hand's", () => {
+          expect(
+            Engine.hints([49], strugglingRight()).map(
+              (hint) => hint.otherHandHeld,
+            ),
+          ).toEqual([[]]);
+        });
+
+        it("leaves a key still sounding from the practiced hand's earlier step off the hint", () => {
+          const engine = pressed(
+            untimed,
+            66,
+            pressed(
+              untimed,
+              65,
+              pressed(
+                untimed,
+                60,
+                Engine.start("RightOnly", [
+                  step(0, 0, [lasting(0.5, "RightHand", 60)]),
+                  step(1, 0.25, [note("RightHand", 64), note("LeftHand", 60)]),
+                ]),
+              ),
+            ),
+          );
+          expect(Engine.hints([60], engine)).toEqual([
+            { hand: "RightHand", midis: [64], held: [], otherHandHeld: [] },
+          ]);
         });
       });
     });
