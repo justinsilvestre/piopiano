@@ -683,6 +683,20 @@ label.checkbox {
   white-space: nowrap;
 }
 
+.practice-stumble-narrow {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .practice-stumble-wide {
+    display: none;
+  }
+
+  .practice-stumble-narrow {
+    display: inline;
+  }
+}
+
 .practice-stumble::after {
   content: "";
   position: absolute;

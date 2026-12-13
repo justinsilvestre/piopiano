@@ -162,8 +162,8 @@ describe("PieceStumble.watched", () => {
       const steps = measures();
       const played = [...steps.slice(32, 40), ...steps.slice(44, 49)];
       const mistakes = [wrongAt(36, 1), wrongAt(44, 1), wrongAt(48, 3)];
-      expect(watchPlaying(played, mistakes).current?.offer.range).toEqual({
-        first: 11,
+      expect(watchPlaying(played, mistakes).current?.offer.spot).toEqual({
+        first: 12,
         last: 13,
       });
     });

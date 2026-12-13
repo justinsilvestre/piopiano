@@ -1,20 +1,31 @@
 /** Practicing the trouble spot of a run on its own, and going back to the section it was found in. */
 
 import { equals } from "#core/equals.ts";
-import { type Review, within } from "#state/page/pieceReview.ts";
+import type { Review } from "#state/page/pieceReview.ts";
+import { leadIn } from "#state/page/pieceTroubleSpotLeadIn.ts";
 import { handAtFault } from "#state/progress/handAtFault.ts";
 import { type MeasureRange, troubleSpot } from "#state/progress/troubleSpot.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
 import * as Step from "#state/score/step.ts";
 
-/** The measures offered for practice after a run, and the hands to practice them with. */
-export type Offer = Readonly<{ range: MeasureRange; hands: Hands }>;
+/**
+ * A trouble spot offered for practice: the measures of the spot itself,
+ * the measures to practice, which may begin one measure earlier to come into the spot from,
+ * the hands to practice them with, and the one hand those are when they leave out the other hand the run played with.
+ */
+export type Offer = Readonly<{
+  spot: MeasureRange;
+  range: MeasureRange;
+  hands: Hands;
+  switchesTo: Hand | undefined;
+}>;
 
 /**
- * A trouble spot being practiced, with the run that found it:
+ * A trouble spot being practiced, as the measures of the spot and the measures practiced, with the run that found it:
  * its section (`undefined` for the whole piece), mode, hands, and tempo, which going back restores.
  */
 export type Practice<Mode> = Readonly<{
+  spot: MeasureRange;
   range: MeasureRange;
   sectionId: string | undefined;
   mode: Mode;
@@ -24,57 +35,81 @@ export type Practice<Mode> = Readonly<{
 
 /**
  * The trouble spot of a run to practice, or `undefined` when there is none.
- * It is offered as `offerFor` gives it.
+ * In a run over a larger trouble spot, given as `larger`, only the mistakes within that spot count,
+ * and the offer stays within it, as `insideOf` keeps it.
+ * Mistakes count as `counted` gives them, and the spot is offered as `offerFor` gives it.
  */
 export function offer(
   review: Review,
   pieceSteps: readonly Step.Step[],
+  larger?: MeasureRange,
 ): Offer | undefined {
-  const spot = troubleSpot(review.hands, review.steps, review.mistakes);
-  return spot === undefined
-    ? undefined
-    : offerFor(spot, review, review.steps, pieceSteps);
-}
-
-/**
- * The trouble spot of a run over a larger trouble spot to practice, or `undefined` when there is none.
- * Only the mistakes within the larger spot count, and the offer stays within it, as `insideOf` keeps it.
- */
-export function offerWithin(
-  larger: MeasureRange,
-  review: Review,
-  pieceSteps: readonly Step.Step[],
-): Offer | undefined {
-  const inside = within(larger, review);
+  const inside = counted(larger, review);
   const spot = troubleSpot(inside.hands, inside.steps, inside.mistakes);
   const offered =
     spot === undefined
       ? undefined
-      : offerFor(spot, review, review.steps, pieceSteps);
-  return offered === undefined ? undefined : insideOf(larger, offered);
+      : offerFor(spot, inside, review.steps, pieceSteps);
+  return offered === undefined || larger === undefined
+    ? offered
+    : insideOf(larger, offered);
 }
 
 /**
- * An offer made during a run over a larger trouble spot, kept within that spot:
- * without its lead-in measure when that lies before the larger spot,
- * or `undefined` when it reaches past the larger spot or covers all of it.
+ * The review with only the mistakes that count toward a trouble spot:
+ * none in the first measure of a run that came into it cold,
+ * and, in a run over a larger trouble spot, only those within that spot itself,
+ * leaving out its lead-in measure and the measure it joins into.
+ */
+export function counted(
+  larger: MeasureRange | undefined,
+  review: Review,
+): Review {
+  const cold = review.coldStart === true ? firstVisit(review.steps) : [];
+  const coldIndices = new Set(cold.map((step) => step.index));
+  const kept = new Set(
+    review.steps
+      .filter(
+        (step) =>
+          !coldIndices.has(step.index) &&
+          (larger === undefined ||
+            (step.measureNumber >= larger.first &&
+              step.measureNumber <= larger.last)),
+      )
+      .map((step) => step.index),
+  );
+  return {
+    ...review,
+    mistakes: review.mistakes.filter((each) => kept.has(each.step)),
+  };
+}
+
+/** The steps from the first of the given ones up to the first step of another measure. */
+function firstVisit(steps: readonly Step.Step[]): readonly Step.Step[] {
+  const end = steps.findIndex(
+    (step) => step.measureIndex !== steps[0]?.measureIndex,
+  );
+  return end < 0 ? steps : steps.slice(0, end);
+}
+
+/**
+ * An offer made during a run over a larger trouble spot, or `undefined` when its spot reaches past the larger spot or is all of it.
+ * The offer may still begin at the larger spot's lead-in measure.
  */
 export function insideOf(
   larger: MeasureRange,
   offer: Offer,
 ): Offer | undefined {
-  const range = {
-    first: Math.max(offer.range.first, larger.first),
-    last: offer.range.last,
-  };
-  return range.last > larger.last || equals(range, larger)
+  return offer.spot.first < larger.first ||
+    offer.spot.last > larger.last ||
+    equals(offer.spot, larger)
     ? undefined
-    : { ...offer, range };
+    : offer;
 }
 
 /**
  * The given measures of a run to practice, or `undefined` when practicing them is no different from going again.
- * They are offered together with the measure played just before them, when that is the measure printed before them,
+ * They are offered together with the lead-in measure `leadIn` gives,
  * and with the one hand that made every mistake in them, if there is one.
  * They are offered only when the measures to practice are at most half the distinct measures of `runSteps`.
  */
@@ -85,44 +120,19 @@ export function offerFor(
   pieceSteps: readonly Step.Step[],
 ): Offer | undefined {
   const range = {
-    first: leadIn(spot, pieceSteps) ?? spot.first,
+    first: leadIn(spot, review.steps, pieceSteps) ?? spot.first,
     last: spot.last,
   };
   const runCount = new Set(runSteps.map((step) => step.measureNumber)).size;
   if (range.last - range.first + 1 > runCount / 2) return undefined;
   const hand = handAtFault(review.hands, review.steps, spot, review.mistakes);
-  return { range, hands: hand === undefined ? review.hands : handOnly(hand) };
-}
-
-/**
- * The printed number of the measure to come into a spot from: the measure played just before the spot's first step,
- * when it is the measure printed before it and practicing from it leads into that same step.
- * A spot after a jump, such as a second ending, has none.
- */
-function leadIn(
-  spot: MeasureRange,
-  pieceSteps: readonly Step.Step[],
-): number | undefined {
-  const first = Step.inSectionOnce(spot.first, spot.last, pieceSteps)[0];
-  const before = pieceSteps.find(
-    (step) => step.index === (first?.index ?? 0) - 1,
-  );
-  if (
-    first === undefined ||
-    before === undefined ||
-    before.measureIndex !== first.measureIndex - 1 ||
-    before.measureNumber >= spot.first
-  )
-    return undefined;
-  const practiced = Step.inSectionOnce(
-    before.measureNumber,
-    spot.last,
-    pieceSteps,
-  );
-  return practiced.some((step) => step.index === first.index) &&
-    practiced[0]?.measureNumber === before.measureNumber
-    ? before.measureNumber
-    : undefined;
+  const switchesTo = review.hands === "Both" ? hand : undefined;
+  return {
+    spot,
+    range,
+    hands: hand === undefined ? review.hands : handOnly(hand),
+    switchesTo,
+  };
 }
 
 function handOnly(hand: Hand): Hands {

@@ -23,6 +23,11 @@ export type Review = Readonly<{
   tempoPercent: number;
   steps: readonly Step[];
   mistakes: readonly Mistakes.StepMistakes[];
+  /**
+   * Whether the run began partway into its range, one measure before where the practice of a trouble spot began,
+   * so that the user came into its first measure cold.
+   */
+  coldStart?: boolean;
 }>;
 
 /** The measures with mistakes, by printed number in ascending order, each with its number of mistakes. */

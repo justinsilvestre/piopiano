@@ -1208,8 +1208,8 @@ describe("Piece.update practicing a trouble spot", () => {
       expect(back().tempoPercent).toBe(80);
     });
 
-    it("places the cursor one measure before the trouble spot", () => {
-      expect(back().cursor).toBe(24);
+    it("places the cursor one measure before where the trouble spot's practice began", () => {
+      expect(back().cursor).toBe(20);
     });
 
     it("starts the run", () => {
@@ -1217,7 +1217,29 @@ describe("Piece.update practicing a trouble spot", () => {
     });
 
     it("runs to the end of the section", () => {
-      expect(learnedWith([], back()).lastRun?.attempt.stepsPlayed).toBe(24);
+      expect(learnedWith([], back()).lastRun?.attempt.stepsPlayed).toBe(28);
+    });
+  });
+
+  describe("when the run back in the section ends with mistakes in the measure it began in", () => {
+    const ended = () =>
+      learnedWith(
+        [20, 24],
+        modelAfter12(
+          [actions.pieceBackToSectionPressed()],
+          learnedWith([], practicing()),
+        ),
+      );
+
+    it("does not count them toward a new trouble spot", () => {
+      expect(Piece.troubleSpotOffer(ended())?.spot).toEqual({
+        first: 7,
+        last: 7,
+      });
+    });
+
+    it("keeps them marked", () => {
+      expect(reviewedMeasures(ended())).toBe("6:2,7:2");
     });
   });
 
@@ -1435,7 +1457,11 @@ describe("Piece.update practicing a trouble spot within a trouble spot", () => {
         model.lastRun === undefined
           ? undefined
           : PieceSummary.summaryActions(withPartB, model, model.lastRun)[0],
-      ).toEqual({ kind: "PracticeTroubleSpot", range: { first: 8, last: 9 } });
+      ).toEqual({
+        kind: "PracticeTroubleSpot",
+        range: { first: 8, last: 9 },
+        hand: undefined,
+      });
     });
   });
 
@@ -1457,6 +1483,40 @@ describe("Piece.update practicing a trouble spot within a trouble spot", () => {
           ? current.activity.stumbles.current?.offer.range
           : undefined,
       ).toEqual({ first: 8, last: 9 });
+    });
+  });
+
+  describe("when a Learn run over a trouble spot stumbles in its lead-in measure", () => {
+    it("offers nothing", () => {
+      let current = modelAfter12(
+        [actions.pieceStopPressed(), actions.pieceStartPressed()],
+        practicingLarger(),
+      );
+      for (const midi of [40, 41, 42])
+        [current] = Piece.onNoteOn(
+          withPartB,
+          { kind: "Untimed" },
+          midi,
+          current,
+        );
+      expect(
+        current.activity.kind === "Learning"
+          ? current.activity.stumbles.current
+          : "not learning",
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when a run over a trouble spot ends with mistakes only in its lead-in measure", () => {
+    it("offers no smaller trouble spot", () => {
+      expect(
+        Piece.troubleSpotOffer(
+          learnedWith(
+            [24, 25],
+            modelAfter12([actions.pieceStopPressed()], practicingLarger()),
+          ),
+        ),
+      ).toBeUndefined();
     });
   });
 
@@ -1525,8 +1585,8 @@ describe("Piece.update practicing a trouble spot within a trouble spot", () => {
       ).toBe(60);
     });
 
-    it("places the cursor one measure before the smaller trouble spot", () => {
-      expect(backInLarger().cursor).toBe(28);
+    it("places the cursor at the larger trouble spot's start when the smaller one's practice began one measure after it", () => {
+      expect(backInLarger().cursor).toBe(24);
     });
 
     it("starts a Learn run", () => {
@@ -1535,7 +1595,7 @@ describe("Piece.update practicing a trouble spot within a trouble spot", () => {
 
     it("runs to the end of the larger trouble spot and into the measure after it", () => {
       expect(learnedWith([], backInLarger()).lastRun?.attempt.stepsPlayed).toBe(
-        13,
+        17,
       );
     });
   });
