@@ -10,7 +10,7 @@ const ASSISTANT_PROXY_PATH = "/ollama";
 export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, process.cwd(), "").OLLAMA_PROXY_TARGET;
   return {
-    plugins: [react(), feedbackPlugin(path.resolve("docs"))],
+    plugins: [react(), feedbackPlugin(path.resolve("feedback"))],
     server: {
       port: 5173,
       proxy: target
