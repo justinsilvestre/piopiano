@@ -107,7 +107,9 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   const summary = page.getByRole("dialog", { name: "Learn summary" });
   await expect(summary.getByText("Mistakes in measures 5 and 6")).toBeVisible();
   await summary.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page
+    .getByRole("button", { name: "Practice measures 4–6 with the right hand" })
+    .click();
 
   await expect(
     page.getByRole("button", { name: "Section: Measures 4–6" }),
@@ -132,10 +134,10 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   await expect(
     page.getByRole("button", { name: "Section: Whole piece" }),
   ).toBeVisible();
-  await expect(page.getByText("Play: G2 G4")).toBeVisible();
-  await playSteps(page, eightBarsKeys([4, 5, 6, 7, 8], "Both"));
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+  await playSteps(page, eightBarsKeys([3, 4, 5, 6, 7, 8], "Both"));
   await expect(
-    summary.getByText("Learn · Whole piece, from measure 4"),
+    summary.getByText("Learn · Whole piece, from measure 3"),
   ).toBeVisible();
   await expect(summary.getByText("New medal")).toHaveCount(0);
 
@@ -182,7 +184,9 @@ test("accepting a trouble spot waits for its first note with its mistakes still 
   page,
 }) => {
   await afterStumbleInFiveAndSix(page);
-  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page
+    .getByRole("button", { name: "Practice measures 4–6 with the right hand" })
+    .click();
 
   await expect(page.getByText("Play: G4")).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(2);
@@ -194,7 +198,9 @@ test("clearing a trouble spot brings back the mistakes and the offer", async ({
   page,
 }) => {
   await afterStumbleInFiveAndSix(page);
-  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page
+    .getByRole("button", { name: "Practice measures 4–6 with the right hand" })
+    .click();
   await page.getByRole("button", { name: "Clear" }).click();
 
   await expect(
@@ -202,7 +208,9 @@ test("clearing a trouble spot brings back the mistakes and the offer", async ({
   ).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(2);
   await expect(
-    page.getByRole("button", { name: "Practice measures 4–6" }),
+    page.getByRole("button", {
+      name: "Practice measures 4–6 with the right hand",
+    }),
   ).toBeVisible();
 });
 
@@ -211,7 +219,9 @@ test("showing an attempt's mistakes from a trouble spot scrolls them into view",
 }) => {
   await page.setViewportSize({ width: 900, height: 420 });
   await afterStumbleInFiveAndSix(page);
-  await page.getByRole("button", { name: "Practice measures 4–6" }).click();
+  await page
+    .getByRole("button", { name: "Practice measures 4–6 with the right hand" })
+    .click();
   await page.evaluate(() => window.scrollTo(0, 0));
 
   await openSectionDetails(page, "Whole piece");
@@ -268,7 +278,9 @@ test("a stumble during a Learn run is offered for practice at once", async ({
 }) => {
   await stumblingInFive(page);
   await page
-    .getByRole("button", { name: "Stuck? Practice measures 4–5" })
+    .getByRole("button", {
+      name: "Stuck? Practice measures 4–5 with the right hand",
+    })
     .click();
 
   await expect(
@@ -276,6 +288,23 @@ test("a stumble during a Learn run is offered for practice at once", async ({
   ).toBeVisible();
   await expect(page.getByText("Play: G4")).toBeVisible();
   await expect(outlinedMeasures(page)).toHaveCount(1);
+});
+
+test("a stumble's offer keeps to one row beside the notes to play on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await stumblingInFive(page);
+  const offer = page.getByRole("button", { name: /^Stuck\?/ });
+  await expect(
+    offer.getByText("Stuck? Measures 4–5, right hand"),
+  ).toBeVisible();
+  const offerBox = await offer.boundingBox();
+  const pendingBox = await page.locator(".practice-pending").boundingBox();
+  const middle = (box: { y: number; height: number } | null) =>
+    (box?.y ?? 0) + (box?.height ?? 0) / 2;
+
+  expect(Math.abs(middle(offerBox) - middle(pendingBox))).toBeLessThan(4);
 });
 
 test("a stumble's offer goes away once the run plays on past the next measure", async ({
@@ -310,7 +339,9 @@ test("mastering a trouble spot within a trouble spot leads back to the larger on
   ]);
   const summary = page.getByRole("dialog", { name: "Learn summary" });
   await summary.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Practice measures 3–6" }).click();
+  await page
+    .getByRole("button", { name: "Practice measures 3–6 with the right hand" })
+    .click();
 
   await expect(page.getByText("Play: C4")).toBeVisible();
   await playSteps(page, [
@@ -335,5 +366,5 @@ test("mastering a trouble spot within a trouble spot leads back to the larger on
   await expect(
     page.getByRole("button", { name: "Section: Measures 3–6" }),
   ).toBeVisible();
-  await expect(page.getByText("Play: G4")).toBeVisible();
+  await expect(page.getByText("Play: C4")).toBeVisible();
 });
