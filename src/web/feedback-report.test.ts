@@ -46,9 +46,7 @@ describe("formatFeedbackReport", () => {
 
 describe("feedbackFileName", () => {
   it("names the file after the time the report was sent", () => {
-    expect(feedbackFileName(report())).toBe(
-      "feedback-2026-11-10T20-30-05.tmp.md",
-    );
+    expect(feedbackFileName(report())).toBe("2026-11-10T20-30-05.md");
   });
 });
 

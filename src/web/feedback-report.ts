@@ -48,7 +48,7 @@ export function formatFeedbackReport(report: FeedbackReport): string {
 /** Names a report's file after the time it was sent, so that files sort in the order they arrived. */
 export function feedbackFileName(report: FeedbackReport): string {
   const stamp = new Date(report.sentAt).toISOString().slice(0, 19);
-  return `feedback-${stamp.replaceAll(":", "-")}.tmp.md`;
+  return `${stamp.replaceAll(":", "-")}.md`;
 }
 
 export function isFeedbackReport(value: unknown): value is FeedbackReport {

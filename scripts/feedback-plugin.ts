@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -25,6 +25,7 @@ export function feedbackPlugin(folder: string): Plugin {
           return;
         }
         const file = path.join(folder, feedbackFileName(report));
+        await mkdir(folder, { recursive: true });
         await writeFile(file, formatFeedbackReport(report));
         server.config.logger.info(`Feedback saved to ${file}`);
         response.end();
