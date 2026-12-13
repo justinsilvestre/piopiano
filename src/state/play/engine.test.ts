@@ -1,5 +1,6 @@
 import {
   chord,
+  graced,
   lasting,
   note,
   ornamented,
@@ -397,6 +398,88 @@ describe("Play.Engine", () => {
         [step(1, 0.25, [note("RightHand", 64)]), 1.5],
       ]);
       expect(eventOf(1.5, 60, engine).kind).toEqual("Wrong");
+    });
+  });
+
+  describe("when grace notes lead into a note", () => {
+    /**
+     * A right-hand G due at 1 second, then an eighth A led into by a grace B over a left-hand chord of F♯ and C
+     * led into by a grace E, due at 1.25 seconds, then a G due at 1.5 seconds.
+     */
+    const gracedSteps = [
+      [step(0, 0, [note("RightHand", 67)]), 1.0],
+      [
+        step(1, 0.25, [
+          graced([71], lasting(0.125, "RightHand", 69)),
+          ...chord("LeftHand", [54, 60]).map((each) => graced([52], each)),
+        ]),
+        1.25,
+      ],
+      [step(2, 0.375, [note("RightHand", 67)]), 1.5],
+    ] as const satisfies readonly (readonly [Step, number])[];
+
+    it("ignores the grace key struck just before the note, nearer the step before", () => {
+      const engine = strike([[1.0, 67]], startBoth(gracedSteps));
+      expect(eventOf(1.1, 71, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores the grace key struck together with the note", () => {
+      const engine = strike(
+        [
+          [1.0, 67],
+          [1.25, 69],
+        ],
+        startBoth(gracedSteps),
+      );
+      expect(eventOf(1.26, 71, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores a left-hand grace key", () => {
+      const engine = strike([[1.0, 67]], startBoth(gracedSteps));
+      expect(eventOf(1.2, 52, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("times the note by its own strike, not by the grace note's", () => {
+      const engine = strike(
+        [
+          [1.0, 67],
+          [1.2, 71],
+        ],
+        startBoth(gracedSteps),
+      );
+      expect(eventOf(1.4, 69, engine)).toEqual({
+        kind: "Correct",
+        step: 1,
+        midi: 69,
+        inTime: false,
+      });
+    });
+
+    it("scores the passage played with its grace notes as played without a wrong note", () => {
+      const summary = summaryAfter(
+        [
+          [1.0, 67],
+          [1.2, 52],
+          [1.22, 71],
+          [1.25, 69],
+          [1.25, 54],
+          [1.25, 60],
+          [1.5, 67],
+        ],
+        gracedSteps,
+      );
+      expect([summary.notes, summary.timing, summary.wrongCount]).toEqual([
+        1, 1, 0,
+      ]);
+    });
+
+    it("ignores a grace key written at the end of a measure, struck before the next note", () => {
+      const endOfMeasure = [
+        [step(0, 0, [graced([74], note("RightHand", 67))]), 1.0],
+        [step(1, 0.25, [note("RightHand", 72)]), 1.5],
+      ] as const satisfies readonly (readonly [Step, number])[];
+      const engine = strike([[1.0, 67]], startBoth(endOfMeasure));
+      expect(eventOf(1.45, 74, engine)).toEqual({ kind: "Ignored" });
     });
   });
 

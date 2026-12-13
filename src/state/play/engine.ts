@@ -14,7 +14,10 @@ import * as SetOps from "#core/set.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
 import { withoutMistimedNotes } from "#state/progress/mistimedNotes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
-import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
+import {
+  isKeySoundingAt,
+  ornamentStartKeysOf,
+} from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
 
 /**
@@ -267,6 +270,7 @@ function openingTime(state: State): number {
 /**
  * The step a key struck at the given time belongs to, among the steps with required notes whose open window holds that time.
  * A step that requires the key and has not yet had it played is preferred, so that a correct note played early for a step is not taken as wrong at the step before.
+ * Next comes a step with a note that the key's grace note leads into, so that a grace note played just before its note is not taken as wrong at the step before.
  * Otherwise the step whose due time is nearest is chosen.
  */
 function slotForStrike(
@@ -285,8 +289,12 @@ function slotForStrike(
   const awaitsKey = ([, slot]: readonly [number, Slot]) =>
     slot.required.some((note) => note.midi === midi) && !slot.played.has(midi);
 
+  const gracesKey = ([, slot]: readonly [number, Slot]) =>
+    slot.required.some((note) => note.graceMidis.includes(midi));
+
   return (
     nearestTo(seconds, openSlots.filter(awaitsKey)) ??
+    nearestTo(seconds, openSlots.filter(gracesKey)) ??
     nearestTo(seconds, openSlots)
   );
 }
@@ -331,7 +339,7 @@ function strikeAt(
   }
   const ornamented = slot.required.find(
     (note) =>
-      !slot.played.has(note.midi) && ornamentKeysOf(note).includes(midi),
+      !slot.played.has(note.midi) && ornamentStartKeysOf(note).includes(midi),
   );
   if (ornamented !== undefined)
     return strikeAt(position, slot, [seconds, ornamented.midi], state);

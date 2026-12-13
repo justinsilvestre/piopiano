@@ -26,5 +26,5 @@ function isOrnamented(note: Note): boolean {
 }
 
 function plain(note: Note): Note {
-  return { ...note, ornament: undefined, tremolo: undefined };
+  return { ...note, ornament: undefined, graceMidis: [], tremolo: undefined };
 }

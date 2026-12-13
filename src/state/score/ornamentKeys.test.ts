@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { note, ornamented } from "#state/fixtures.ts";
-import { isKeyOf, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
+import { graced, note, ornamented } from "#state/fixtures.ts";
+import {
+  isKeyOf,
+  ornamentKeysOf,
+  ornamentStartKeysOf,
+} from "#state/score/ornamentKeys.ts";
 
 describe("ornamentKeysOf", () => {
   it("adds the keys a half step and a whole step above a trilled note", () => {
@@ -27,14 +31,35 @@ describe("ornamentKeysOf", () => {
     ]);
   });
 
-  it("adds no keys for grace notes", () => {
-    expect(
-      ornamentKeysOf(ornamented("GraceNotes", note("RightHand", 60))),
-    ).toEqual([]);
+  it("adds the keys of the grace notes that lead into a note", () => {
+    expect(ornamentKeysOf(graced([64, 62], note("RightHand", 60)))).toEqual([
+      64, 62,
+    ]);
+  });
+
+  it("adds the keys of both a trill and the grace notes before it", () => {
+    const trill = ornamented("Trill", note("RightHand", 60));
+    expect(ornamentKeysOf({ ...trill, graceMidis: [59, 60] })).toEqual([
+      61, 62, 59,
+    ]);
   });
 
   it("adds no keys to a plain note", () => {
     expect(ornamentKeysOf(note("RightHand", 60))).toEqual([]);
+  });
+});
+
+describe("ornamentStartKeysOf", () => {
+  it("gives the keys above a trilled note", () => {
+    expect(
+      ornamentStartKeysOf(ornamented("Trill", note("RightHand", 60))),
+    ).toEqual([61, 62]);
+  });
+
+  it("gives no keys for grace notes", () => {
+    expect(ornamentStartKeysOf(graced([62], note("RightHand", 60)))).toEqual(
+      [],
+    );
   });
 });
 

@@ -17,6 +17,7 @@ const note = {
   tuplet: null,
   articulations: [],
   ornament: null,
+  graceMidis: [],
   octaveShift: 0,
   isSpread: false,
   tremolo: null,

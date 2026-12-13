@@ -66,6 +66,7 @@ export type Clefs = Readonly<{
  * 1 under an 8va sign, -1 under an 8vb sign, and 0 when no sign applies.
  * `isSpread` is true when the note belongs to a chord marked to be played quickly from the bottom up.
  * `tremolo` is the tremolo written on the note, if any.
+ * `graceMidis` are the keys of the grace notes that ornament the note, written just before it or after it at the end of its measure.
  */
 export type Note = Readonly<{
   midi: number;
@@ -79,6 +80,7 @@ export type Note = Readonly<{
   tuplet: number | undefined;
   articulations: readonly Articulation[];
   ornament: Ornament | undefined;
+  graceMidis: readonly number[];
   octaveShift: number;
   isSpread: boolean;
   tremolo: Tremolo | undefined;

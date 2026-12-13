@@ -22,6 +22,7 @@ import { dynamicMarks } from "#web/score-dynamic-marks.ts";
 import { keySignatureOf } from "#web/score-measures.ts";
 import {
   articulationsOf,
+  graceEntriesOf,
   noteValueOf,
   type OctaveSign,
   octaveShiftAt,
@@ -214,12 +215,19 @@ function notesOf(
       tuplet: note.NoteTuplet?.TupletLabelNumber,
       articulations: articulationsOf(entry),
       ornament: ornamentOf(entry),
+      graceMidis: graceMidisOf(entry),
       octaveShift,
       isSpread: entry.Arpeggio !== undefined,
       tremolo: tremoloOf(note),
     });
   }
   return notes;
+}
+
+function graceMidisOf(entry: VoiceEntry): number[] {
+  return graceEntriesOf(entry)
+    .flatMap((grace) => grace.Notes.map(midiOf))
+    .filter((midi) => midi !== null);
 }
 
 function tremoloOf(note: Note): Tremolo | undefined {
