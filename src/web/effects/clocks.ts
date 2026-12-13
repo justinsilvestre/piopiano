@@ -9,6 +9,19 @@ export function heardAtMs(audioSeconds: number, reading: OutputReading) {
   return reading.performanceTime + (audioSeconds - reading.contextTime) * 1000;
 }
 
+/**
+ * Computes when to send a MIDI message for a time on the audio clock, on the `performance.now()` clock,
+ * counting from the audio clock's current time with no allowance for the built-in sound's output latency.
+ * A time already past gives `nowMs`, so the message goes out at once.
+ */
+export function sentAtMs(
+  audioSeconds: number,
+  contextTime: number,
+  nowMs: number,
+) {
+  return nowMs + Math.max(0, audioSeconds - contextTime) * 1000;
+}
+
 /** Computes the time on the audio clock of the sound being heard at a moment on the `performance.now()` clock. */
 export function heardAudioSeconds(reading: OutputReading, nowMs: number) {
   return reading.contextTime + (nowMs - reading.performanceTime) / 1000;
