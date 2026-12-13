@@ -112,11 +112,6 @@ function Pieces({
   const shown = piecesPerPage * pagesShown(query, rows.model);
   return (
     <div className="library-list">
-      {query.selection.source === "Yours" ? (
-        <div className="library-list-add">
-          <AddButton />
-        </div>
-      ) : null}
       <ul className="piece-rows" aria-label="Pieces">
         {sorted.slice(0, shown).map((piece) => (
           <LibraryRowsRow
@@ -213,7 +208,6 @@ function YoursCard({
       <div className="collection-card-heading">
         <h2 className="collection-card-title">Your pieces</h2>
         <span className="collection-card-progress">{progress}</span>
-        <AddButton />
       </div>
       {children}
     </section>
@@ -226,17 +220,4 @@ function allYours(query: LibraryQuery): LibraryQuery {
     selection: { ...query.selection, source: "Yours" },
     view: "PiecesView",
   };
-}
-
-function AddButton() {
-  const dispatch = useAppDispatch();
-  return (
-    <button
-      type="button"
-      className="button button-primary"
-      onClick={() => dispatch(actions.libraryImportPressed())}
-    >
-      Add pieces
-    </button>
-  );
 }

@@ -1,6 +1,6 @@
 /**
- * The switch between collections and pieces, and the sort menu, over the library's list.
- * On phones the number of matching pieces shows beside the sort menu, and the switch gets a row of its own.
+ * The switch between collections and pieces, the "Add pieces" button, and the sort menu, over the library's list.
+ * On phones the number of matching pieces shows beside the sort menu, and the switch and the button share a second row.
  */
 import { actions } from "#state/app/appAction.ts";
 import type { LibraryQuery, ListView } from "#state/route.ts";
@@ -8,6 +8,7 @@ import * as Aria from "#state/ui/aria.ts";
 import * as Format from "#state/ui/format.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { LibrarySortMenu } from "#view/page/LibrarySortMenu.tsx";
+import { AddPiecesButton } from "#view/ui/AddPiecesButton.tsx";
 
 export function LibraryToolbar({
   query,
@@ -32,6 +33,11 @@ export function LibraryToolbar({
           label="Collections"
         />
         <SwitchButton query={query} listView="PiecesView" label="Pieces" />
+      </div>
+      <div className="library-toolbar-add">
+        <AddPiecesButton
+          onPress={() => dispatch(actions.libraryImportPressed())}
+        />
       </div>
       <LibrarySortMenu
         onToggle={() => dispatch(actions.librarySortMenuToggled())}

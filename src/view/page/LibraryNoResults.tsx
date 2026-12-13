@@ -1,4 +1,8 @@
-/** What the library shows when a typed search, with the chosen chips, matches nothing: why, and nearby searches that do match. */
+/**
+ * What the library shows when a typed search, with the chosen chips, matches nothing: why, nearby searches that do match,
+ * and, with search text, an offer to add the piece.
+ */
+import { actions } from "#state/app/appAction.ts";
 import type { Condition, Selection } from "#state/library/facets.ts";
 import * as Facets from "#state/library/facets.ts";
 import {
@@ -7,6 +11,7 @@ import {
   startHint,
 } from "#state/page/libraryNoResults.ts";
 import * as Format from "#state/ui/format.ts";
+import { useAppDispatch } from "#view/app/hooks.ts";
 
 /**
  * `gradeCounts` are the counts on the grade chips, which leave the chosen grade out of account.
@@ -45,7 +50,24 @@ export function LibraryNoResults({
             />
           ))}
       </ul>
+      {selection.search.trim() === "" ? null : <AddOffer />}
     </div>
+  );
+}
+
+function AddOffer() {
+  const dispatch = useAppDispatch();
+  return (
+    <p className="library-no-results-own">
+      Have a score of this piece?
+      <button
+        type="button"
+        className="button"
+        onClick={() => dispatch(actions.libraryImportPressed())}
+      >
+        Add pieces
+      </button>
+    </p>
   );
 }
 

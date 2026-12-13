@@ -2838,6 +2838,14 @@ div.menu-row:hover {
   }
 }
 
+.home-pieces-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
 .home-heading {
   margin: 0;
   font-family: var(--font-display);
