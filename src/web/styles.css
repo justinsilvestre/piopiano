@@ -1882,6 +1882,36 @@ score-sheet {
   margin-top: 4px;
 }
 
+.section-offer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.section-offer-row .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Keeps the full touch height while staying narrow, so that the row's name keeps most of the width on a phone. */
+.section-offer-from-start {
+  flex: none;
+  min-height: var(--touch);
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.section-offer-from-start:hover {
+  background: var(--color-bg);
+}
+
 /* Piece page: dock */
 
 .piece-dock-area {

@@ -21,6 +21,7 @@ import { draggedRange } from "#state/page/pieceMeasureDrag.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Review } from "#state/page/pieceReview.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
+import type { CursorPlace, Target } from "#state/page/pieceSectionOffer.ts";
 import * as PieceStumble from "#state/page/pieceStumble.ts";
 import * as PieceSummary from "#state/page/pieceSummary.ts";
 import * as PieceTroubleSpot from "#state/page/pieceTroubleSpot.ts";
@@ -531,20 +532,6 @@ export function outline(
     : undefined;
 }
 
-/** The user's sections that include the tapped measure, shortest first, other than the selected one. */
-export function offeredSections(
-  session: Session.Session,
-  measure: number,
-  model: Model,
-): Section.Section[] {
-  return Section.containing(
-    measure,
-    Session.sectionsForPiece(model.piece.id, session),
-  )
-    .filter((section) => section.id !== model.selectedSectionId)
-    .slice(0, 3);
-}
-
 export function selectedSection(
   session: Session.Session,
   model: Model,
@@ -698,7 +685,7 @@ function respond(
         }),
       );
     case ActionType.PIECE_OFFERED_SECTION_CHOSEN:
-      return chooseOfferedSection(session, action.sectionId, model);
+      return chooseOfferedSection(session, action, model);
     case ActionType.PIECE_SECTION_OFFER_DISMISSED:
       return pageUpdated({ ...model, sectionOffer: undefined });
     case ActionType.PIECE_RANGE_PICK_STARTED:
@@ -1226,28 +1213,43 @@ function isOutsideActiveRange(
   return range !== undefined && (measure < range[0] || measure > range[1]);
 }
 
-/** Selects the section the user chose after tapping a measure outside the active range, and moves the cursor to that measure. */
+/**
+ * Selects the section the user chose after tapping a measure outside the active range,
+ * and moves the cursor to that measure or leaves it at the section's start, as they chose.
+ */
 function chooseOfferedSection(
   session: Session.Session,
-  sectionId: string | undefined,
+  { target, place }: Readonly<{ target: Target; place: CursorPlace }>,
   model: Model,
 ): Next {
-  const [selected, effects, requests] = respond(
+  const [chosen, effects, requests] = respond(
     session,
-    actions.pieceSectionSelected(sectionId),
+    selectionAction(target),
     model,
   );
+  const selected: Model = { ...chosen, sectionOffer: undefined };
   const offer = model.sectionOffer;
-  const cursor =
-    (offer === undefined
+  const step =
+    offer === undefined || place === "AtSectionStart"
       ? undefined
-      : firstStepOfMeasure(offer.measure, activeSteps(session, selected))
-    )?.index ?? selected.cursor;
+      : firstStepOfMeasure(offer.measure, activeSteps(session, selected));
+  const cursor = step?.index ?? selected.cursor;
   return pageUpdated(
     { ...selected, cursor, runStart: cursor },
     effects,
     requests,
   );
+}
+
+function selectionAction(target: Target): AppAction {
+  switch (target.kind) {
+    case "WholePiece":
+      return actions.pieceSectionSelected(undefined);
+    case "Saved":
+      return actions.pieceSectionSelected(target.sectionId);
+    case "Suggested":
+      return actions.pieceSuggestionSelected(target.suggested);
+  }
 }
 
 // TROUBLE SPOTS

@@ -117,4 +117,21 @@ test.describe("Section suggestions", () => {
     await openSuggestions(page, "little-study.musicxml", /Little Study/);
     await expect(page.locator(".suggestions-empty")).toBeVisible();
   });
+
+  test("are offered when the user taps a measure outside the selected section", async ({
+    page,
+  }) => {
+    await openRondoSuggestions(page);
+    await suggestion(page, "A in C major")
+      .first()
+      .locator("button")
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Measure 10", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Switch section" })
+      .getByRole("button", { name: /^A′ in G major Suggested/ })
+      .click();
+    await expect(page.locator(".section-bar-name")).toHaveText(/^Measures 9–/);
+  });
 });
