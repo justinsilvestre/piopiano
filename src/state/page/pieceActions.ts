@@ -9,6 +9,7 @@ import type {
   ScoreInfo,
   SectionForm,
 } from "#state/page/piece.ts";
+import type { CursorPlace, Target } from "#state/page/pieceSectionOffer.ts";
 import type { Suggested } from "#state/page/sectionSuggestions.ts";
 import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
@@ -48,8 +49,8 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_DIVISION_FINISHED }) as const,
   pieceSectionSelected: (sectionId: string | undefined) =>
     ({ type: ActionType.PIECE_SECTION_SELECTED, sectionId }) as const,
-  pieceOfferedSectionChosen: (sectionId: string | undefined) =>
-    ({ type: ActionType.PIECE_OFFERED_SECTION_CHOSEN, sectionId }) as const,
+  pieceOfferedSectionChosen: (target: Target, place: CursorPlace) =>
+    ({ type: ActionType.PIECE_OFFERED_SECTION_CHOSEN, target, place }) as const,
   pieceSectionOfferDismissed: () =>
     ({ type: ActionType.PIECE_SECTION_OFFER_DISMISSED }) as const,
   pieceRangePickStarted: () =>
