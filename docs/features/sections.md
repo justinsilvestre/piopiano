@@ -46,18 +46,18 @@ A user,
   - [x] sees the range between them become a temporary section, which they can work on at once or save with a name.
   - [x] sees it in the section bar, marked as temporary, with Save and Clear.
 - when they press on a measure and drag to another, with the mouse or a pen,
-  - [ ] sees the measures from the first to the last outlined as they drag, across lines and in either direction.
-  - [ ] sees those measures become a temporary section when they let go, as when selecting two measures, with the cursor at its start and the mode and hands kept.
+  - [x] sees the measures from the first to the last outlined as they drag, across lines and in either direction.
+  - [x] sees those measures become a temporary section when they let go, as when selecting two measures, with the cursor at its start and the mode and hands kept.
 - when they drag without leaving the measure they pressed on,
-  - [ ] sees that one measure become a temporary section.
+  - [x] sees that one measure become a temporary section.
 - when they hold a finger still on a measure for about half a second on a touch screen,
-  - [ ] can drag to choose measures as with the mouse, while a plain swipe still scrolls the score.
+  - [x] can drag to choose measures as with the mouse, while a plain swipe still scrolls the score.
 - when they drag near the top or bottom of the window,
-  - [ ] sees the score scroll, so that they can choose more measures than fit in view.
+  - [x] sees the score scroll, so that they can choose more measures than fit in view.
 - when they start dragging during a run,
-  - [ ] sees the run stop, as when choosing another section.
+  - [x] sees the run stop, as when choosing another section.
 - when they press Escape while dragging,
-  - [ ] sees the outline disappear and the selection left as it was.
+  - [x] sees the outline disappear and the selection left as it was.
 - when they choose to divide a section,
   - [x] can tap measures on the score to mark where new sections begin.
 - when they tap a marked measure again while dividing,
