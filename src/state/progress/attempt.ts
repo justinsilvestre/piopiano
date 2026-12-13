@@ -1,6 +1,6 @@
 /**
  * One recorded run through a section in Learn or Perform mode.
- * `accuracy` is the share of notes played correctly. `timing`, recorded only in Perform mode, is the share of those that were in time.
+ * `accuracy` is the number of notes played correctly, divided by the number of notes plus the number of wrong keys struck. `timing`, recorded only in Perform mode, is the share of the notes played correctly that were in time.
  * It is `undefined` in Perform mode when no note was played correctly.
  * `mistakes` are the mistakes made at each step, or `undefined` for attempts recorded before they were kept.
  * `partialFrom` is the printed number of the measure a run began at, for a run that did not go through every step of its section, such as one begun partway through.

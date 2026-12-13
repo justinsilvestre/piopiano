@@ -2,6 +2,7 @@
  * The state machine behind Practice mode. It waits at a step until every required key of the
  * chosen hands is down at once, or was let go only a moment before the last one was struck,
  * then moves to the next step that requires a key.
+ * When one hand is practiced alone, the keys the other hand plays around the current step are neither wrong nor expected.
  * It knows nothing about MIDI devices, sound, or the screen; it reports what happened as an `Event`.
  */
 import { sort, sortBy } from "#core/compare.ts";
@@ -10,6 +11,7 @@ import * as SetOps from "#core/set.ts";
 import type { Posix } from "#core/time.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
+import * as HandOps from "#state/score/hand.ts";
 import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
 
@@ -125,7 +127,8 @@ export function noteOn(
     : { ...engine, ornamentKeys: new Set<number>() };
   if (state.required.has(midi))
     return acceptNote(timing, midi, expireBefore(timing, state));
-  if (isKeyOfSoundingNote(midi, state)) return [state, { kind: "Ignored" }];
+  if (isKeyOfSoundingNote(midi, state) || isKeyOfOtherHand(midi, state))
+    return [state, { kind: "Ignored" }];
   return [countWrongNote(midi, state), { kind: "WrongNote", value: midi }];
 }
 
@@ -222,12 +225,15 @@ function withWrongKey(
 
 /**
  * The hand a key is taken to belong to at the current step. A key the step requires belongs to
- * the hand that requires it; a key still sounding from an earlier step belongs to no hand, since it
- * is neither expected nor wrong; any other key belongs to the hand whose required keys lie nearest
+ * the hand that requires it; a key still sounding from an earlier step, or one the hand not practiced plays,
+ * belongs to no hand, since it is neither expected nor wrong; any other key belongs to the hand whose required keys lie nearest
  * in pitch. Wrong notes are counted and held keys are shown by this one rule, so the two never disagree.
  */
 function handOf(midi: number, state: State): Hand | undefined {
-  if (!state.required.has(midi) && isKeyOfSoundingNote(midi, state))
+  if (
+    !state.required.has(midi) &&
+    (isKeyOfSoundingNote(midi, state) || isKeyOfOtherHand(midi, state))
+  )
     return undefined;
   return sortBy(
     (note) => Math.abs(note.midi - midi),
@@ -259,6 +265,41 @@ function isKeyOfSoundingNote(midi: number, state: State): boolean {
         ),
       )
   );
+}
+
+/**
+ * Whether, with one hand practiced alone, a key belongs to the other hand, and so is neither expected nor wrong.
+ * That is a note the other hand plays at any step from the practiced hand's previous step through the current one,
+ * or an earlier note of the other hand that is still sounding at the current step.
+ */
+function isKeyOfOtherHand(midi: number, state: State): boolean {
+  const other = HandOps.other(state.hands);
+  const current = state.steps[state.position];
+  if (other === undefined || current === undefined) return false;
+  const from = previousRequiringPosition(state);
+  const isOwnKey = (note: Step.Note) => note.midi === midi;
+  return (
+    state.steps
+      .slice(from, state.position + 1)
+      .some((step) => Step.notesFor(other, step).some(isOwnKey)) ||
+    state.steps
+      .slice(0, from)
+      .some((step) =>
+        Step.notesFor(other, step).some((note) =>
+          isKeySoundingAt(current, midi, [step, note]),
+        ),
+      )
+  );
+}
+
+/** The position of the last step before the current one that requires a key of the practiced hands, or 0 when there is none. */
+function previousRequiringPosition(state: State): number {
+  for (let candidate = state.position - 1; candidate >= 0; candidate--) {
+    const step = state.steps[candidate];
+    if (step !== undefined && Step.requiredMidis(state.hands, step).length > 0)
+      return candidate;
+  }
+  return 0;
 }
 
 function advance(state: State): readonly [Engine, Event] {

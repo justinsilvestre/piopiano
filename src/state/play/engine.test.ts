@@ -118,8 +118,59 @@ describe("Play.Engine", () => {
       expect(stepOf(eventOf(1.12, 62, engine))).toEqual(1);
     });
 
-    it("twice in one window, ignores the second strike", () => {
+    it("twice in one window, counts the second strike as wrong", () => {
       const engine = strike([[1.0, 60]], startBoth(twoSteps));
+      expect(eventOf(1.05, 60, engine)).toEqual({
+        kind: "Wrong",
+        step: 0,
+        midi: 60,
+      });
+    });
+
+    it("twice in one window, marks it wrong", () => {
+      const engine = strike(
+        [
+          [1.0, 60],
+          [1.05, 60],
+        ],
+        startBoth(twoSteps),
+      );
+      expect(Engine.marks(0, engine).wrong).toEqual([60]);
+    });
+
+    it("twice in one window, no longer marks it correct", () => {
+      const engine = strike(
+        [
+          [1.0, 60],
+          [1.05, 60],
+        ],
+        startBoth(twoSteps),
+      );
+      expect(Engine.marks(0, engine).correct).toEqual([]);
+    });
+
+    it("twice in one window, still counts the note as played", () => {
+      expect(
+        summaryAfter(
+          [
+            [1.0, 60],
+            [1.05, 60],
+          ],
+          twoSteps,
+        ).perNote[0]?.correct,
+      ).toEqual(true);
+    });
+
+    it("again at a step where its note has a tremolo, ignores the strike", () => {
+      const engine = strike(
+        [[1.0, 60]],
+        startBoth([
+          [
+            step(0, 0, [{ ...note("RightHand", 60), tremolo: "Repeated" }]),
+            1.0,
+          ],
+        ]),
+      );
       expect(eventOf(1.05, 60, engine)).toEqual({ kind: "Ignored" });
     });
   });
@@ -137,7 +188,7 @@ describe("Play.Engine", () => {
       expect(summaryAfter([[1.0, 61]], twoSteps).wrongCount).toEqual(1);
     });
 
-    it("twice in one window, counts it once", () => {
+    it("twice in one window, counts it twice", () => {
       expect(
         summaryAfter(
           [
@@ -146,7 +197,7 @@ describe("Play.Engine", () => {
           ],
           twoSteps,
         ).wrongCount,
-      ).toEqual(1);
+      ).toEqual(2);
     });
 
     it("between the steps' windows, marks it wrong at no step", () => {
@@ -480,6 +531,66 @@ describe("Play.Engine", () => {
       ] as const satisfies readonly (readonly [Step, number])[];
       const engine = strike([[1.0, 67]], startBoth(endOfMeasure));
       expect(eventOf(1.45, 74, engine)).toEqual({ kind: "Ignored" });
+      });
+    });
+
+  describe("when one hand is scored alone", () => {
+    /** A right-hand note, a left-hand note alone, and a right-hand note, due at 1, 1.5, and 2 seconds, over a left-hand half note. */
+    const handsInTurn = [
+      [step(0, 0, [note("RightHand", 60), lasting(0.5, "LeftHand", 48)]), 1.0],
+      [step(1, 0.25, [note("LeftHand", 50)]), 1.5],
+      [step(2, 0.5, [note("RightHand", 64), note("LeftHand", 52)]), 2.0],
+    ] as const satisfies readonly (readonly [Step, number])[];
+
+    function startRight() {
+      return Engine.start(config("RightOnly"), handsInTurn);
+    }
+
+    it("ignores a key the other hand plays at the matched step", () => {
+      expect(eventOf(2.0, 52, startRight())).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores a key the other hand plays at a step of its own", () => {
+      expect(eventOf(1.5, 50, startRight())).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores a key of a note the other hand still holds", () => {
+      expect(eventOf(1.5, 48, startRight())).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores a key the other hand plays at the step where the scored hand already played it", () => {
+      const engine = strike(
+        [[1.0, 60]],
+        Engine.start(config("RightOnly"), [
+          [step(0, 0, [note("RightHand", 60), note("LeftHand", 60)]), 1.0],
+        ]),
+      );
+      expect(eventOf(1.05, 60, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("does not count the other hand's keys against the notes score", () => {
+      expect(
+        Engine.finish(
+          strike(
+            [
+              [1.0, 60],
+              [1.0, 48],
+              [1.5, 50],
+              [2.0, 64],
+              [2.0, 52],
+            ],
+            startRight(),
+          ),
+        ).notes,
+      ).toEqual(1);
+    });
+
+    it("counts a key of the other hand's note that has ended as wrong", () => {
+      expect(eventOf(2.0, 50, startRight()).kind).toEqual("Wrong");
+    });
+
+    it("counts a key neither hand plays as wrong", () => {
+      expect(eventOf(1.0, 49, startRight()).kind).toEqual("Wrong");
     });
   });
 
@@ -516,6 +627,10 @@ describe("Play.Engine", () => {
 
   describe("when finished", () => {
     it("counts the share of required notes played with the right pitch", () => {
+      expect(summaryAfter([[1.0, 60]], twoSteps).notes).toBeCloseTo(0.5, 9);
+    });
+
+    it("counts the correct notes against the required notes plus the wrong strikes", () => {
       expect(
         summaryAfter(
           [
@@ -524,7 +639,29 @@ describe("Play.Engine", () => {
           ],
           twoSteps,
         ).notes,
-      ).toBeCloseTo(0.5, 9);
+      ).toBeCloseTo(1 / 3, 9);
+    });
+
+    it("counts extra strikes of the right keys against the notes score", () => {
+      const threeGs = [0, 1, 2].map(
+        (index) =>
+          [
+            step(index, index * 0.25, [note("RightHand", 67)]),
+            1 + index,
+          ] as const,
+      );
+      expect(
+        summaryAfter(
+          [
+            [1.0, 67],
+            [1.1, 67],
+            [2.0, 67],
+            [2.1, 67],
+            [3.0, 67],
+          ],
+          threeGs,
+        ).notes,
+      ).toBeCloseTo(3 / 5, 9);
     });
 
     it("counts the share of correct notes played in time", () => {

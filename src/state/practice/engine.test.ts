@@ -712,6 +712,90 @@ describe("Practice.Engine", () => {
         mistakes: [],
       });
     });
+
+    describe("and the other hand's keys are struck", () => {
+      /** A right-hand note over a left-hand half note, a left-hand note alone, and a step in both hands. */
+      const handsInTurn: readonly Step[] = [
+        step(0, 0, [note("RightHand", 60), lasting(0.5, "LeftHand", 48)]),
+        step(1, 0.25, [note("LeftHand", 50)]),
+        step(2, 0.5, [note("RightHand", 64), note("LeftHand", 52)]),
+      ];
+
+      /** The engine practicing the right hand, waiting at the last step of `handsInTurn`. */
+      function atLastStep(): Engine.Engine {
+        return pressed(untimed, 60, Engine.start("RightOnly", handsInTurn));
+      }
+
+      it("ignores a key the other hand plays at the current step", () => {
+        expect(
+          eventOf(untimed, 48, Engine.start("RightOnly", handsInTurn)),
+        ).toEqual({ kind: "Ignored" });
+      });
+
+      it("does not count it towards the accuracy", () => {
+        expect(
+          Engine.accuracy(
+            pressed(untimed, 48, Engine.start("RightOnly", handsInTurn)),
+          ),
+        ).toEqual(undefined);
+      });
+
+      it("keeps waiting for the practiced hand's keys", () => {
+        expect(
+          Engine.pendingMidis(
+            pressed(untimed, 48, Engine.start("RightOnly", handsInTurn)),
+          ),
+        ).toEqual([60]);
+      });
+
+      it("ignores a key the other hand plays between the practiced hand's steps", () => {
+        expect(eventOf(untimed, 50, atLastStep())).toEqual({ kind: "Ignored" });
+      });
+
+      it("ignores a key the other hand plays at the practiced hand's previous step", () => {
+        expect(eventOf(untimed, 48, atLastStep())).toEqual({ kind: "Ignored" });
+      });
+
+      it("ignores a key of a note the other hand still holds", () => {
+        const engine = pressed(
+          untimed,
+          62,
+          pressed(
+            untimed,
+            60,
+            Engine.start("RightOnly", [
+              step(0, 0, [note("RightHand", 60), lasting(1, "LeftHand", 48)]),
+              step(1, 0.25, [note("RightHand", 62)]),
+              step(2, 0.5, [note("RightHand", 64)]),
+            ]),
+          ),
+        );
+        expect(eventOf(untimed, 48, engine)).toEqual({ kind: "Ignored" });
+      });
+
+      it("counts a key the other hand played before the practiced hand's previous step as wrong", () => {
+        const engine = pressed(
+          untimed,
+          60,
+          Engine.start("RightOnly", [
+            step(0, 0, [note("LeftHand", 47)]),
+            step(1, 0.25, [note("RightHand", 60)]),
+            step(2, 0.5, [note("RightHand", 62)]),
+          ]),
+        );
+        expect(eventOf(untimed, 47, engine)).toEqual({
+          kind: "WrongNote",
+          value: 47,
+        });
+      });
+
+      it("counts a key neither hand plays as wrong", () => {
+        expect(eventOf(untimed, 49, atLastStep())).toEqual({
+          kind: "WrongNote",
+          value: 49,
+        });
+      });
+    });
   });
 
   describe("when jumping to a step", () => {

@@ -4,6 +4,8 @@
  * A key struck close enough to a step's due time belongs to that step.
  * When several steps are that close, the key belongs to the nearest one that still awaits that pitch, or else to the nearest one, where it is wrong.
  * A required note of a step that was not struck by the time the step's window closes is missed.
+ * A key struck again at a step that already had it is wrong, unless its note is still sounding.
+ * When one hand is scored alone, a key the other hand plays near the time it is struck is neither wrong nor expected.
  * Steps are identified by their position in the list given to `start`.
  * It knows nothing about MIDI devices, sound, or the screen.
  */
@@ -14,6 +16,7 @@ import * as SetOps from "#core/set.ts";
 import type { StepMistakes } from "#state/progress/mistakes.ts";
 import { withoutMistimedNotes } from "#state/progress/mistimedNotes.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
+import * as HandOps from "#state/score/hand.ts";
 import {
   isKeySoundingAt,
   ornamentStartKeysOf,
@@ -72,7 +75,10 @@ export type Miss = Readonly<{
   midis: readonly number[];
 }>;
 
-/** The keys to mark on a step's note heads. Notes are marked missed only once the step's window has closed. */
+/**
+ * The keys to mark on a step's note heads. Notes are marked missed only once the step's window has closed.
+ * A key struck again after it was played correctly is marked wrong instead of correct.
+ */
 export type Marks = Readonly<{
   correct: readonly number[];
   wrong: readonly number[];
@@ -81,7 +87,9 @@ export type Marks = Readonly<{
 
 /**
  * The result of a performance.
- * `notes` is the share of required notes played with the right pitch, `timing` the share of those that were in time,
+ * `notes` is the number of required notes played with the right pitch, divided by the number of required notes plus the number of wrong strikes,
+ * so that extra or wrong keys lower it as missed notes do.
+ * `timing` is the share of correct notes that were in time,
  * and `flow` the share of steps with required notes at which any key at all was struck.
  * `notes` and `flow` are 1 when there is nothing to count, and `timing` is `undefined` when no note was played with the right pitch.
  * `stepsPlayed` is the number of steps with required notes at which any key was struck.
@@ -177,7 +185,7 @@ export function finish(engine: Engine): Summary {
   const requiring = state.slots.filter(hasRequiredNotes);
   const stepsPlayed = requiring.filter(isStruck).length;
   return {
-    notes: share(correctCount, perNote.length),
+    notes: share(correctCount, perNote.length + state.wrongCount),
     timing:
       correctCount === 0
         ? undefined
@@ -227,7 +235,7 @@ export function marks(position: number, engine: Engine): Marks {
   const slot = state.slots[position];
   if (slot === undefined) return { correct: [], wrong: [], missed: [] };
   return {
-    correct: Dict.keys(slot.played),
+    correct: Dict.keys(slot.played).filter((midi) => !slot.wrong.has(midi)),
     wrong: SetOps.toList(slot.wrong),
     missed: position < state.closedCount ? missedMidis(slot) : [],
   };
@@ -314,7 +322,9 @@ function strikeAt(
 ): readonly [Engine, Event] {
   if (slot.required.some((note) => note.midi === midi)) {
     if (slot.played.has(midi) && !slot.provisional.has(midi))
-      return [state, { kind: "Ignored" }];
+      return isRepeatAllowed([position, slot], [seconds, midi], state)
+        ? [state, { kind: "Ignored" }]
+        : strikeWrong(position, slot, midi, state);
     const isProvisional =
       seconds < slot.due && isSoundingAt(position, midi, state);
     return [
@@ -343,8 +353,21 @@ function strikeAt(
   );
   if (ornamented !== undefined)
     return strikeAt(position, slot, [seconds, ornamented.midi], state);
-  if (slot.wrong.has(midi) || isSoundingAt(position, midi, state))
+  if (
+    isSoundingAt(position, midi, state) ||
+    isOtherHandKey([seconds, midi], state)
+  )
     return [state, { kind: "Ignored" }];
+  return strikeWrong(position, slot, midi, state);
+}
+
+/** Counts a wrong strike at the step at the given position. Every strike counts, even of a key already wrong there. */
+function strikeWrong(
+  position: number,
+  slot: Slot,
+  midi: number,
+  state: State,
+): readonly [Engine, Event] {
   return [
     setSlot(
       position,
@@ -355,17 +378,94 @@ function strikeAt(
   ];
 }
 
+/**
+ * Whether a key already played at the step at the given position may be struck again without counting as wrong:
+ * when it still sounds there, as a held or ornamented note does, when its note at the step has a tremolo,
+ * or when the other hand plays it at about that time.
+ */
+function isRepeatAllowed(
+  [position, slot]: readonly [number, Slot],
+  [seconds, midi]: readonly [number, number],
+  state: State,
+): boolean {
+  return (
+    isSoundingAt(position, midi, state) ||
+    slot.required.some(
+      (note) => note.midi === midi && note.tremolo !== undefined,
+    ) ||
+    isOtherHandKey([seconds, midi], state)
+  );
+}
+
+/**
+ * Whether, with one hand scored alone, a key struck at the given time belongs to the other hand, and so is neither wrong nor expected.
+ * That is a note of the other hand at a step due within the match window of the strike,
+ * or one that still sounds at the latest step due by then, including one that begins there.
+ */
+function isOtherHandKey(
+  strike: readonly [number, number],
+  state: State,
+): boolean {
+  const other = HandOps.other(state.config.hands);
+  return (
+    other !== undefined &&
+    (isPlayedNear(other, strike, state) ||
+      isStillSounding(other, strike, state))
+  );
+}
+
+/** Whether the given hands play a key at a step due within the match window of the time it is struck. */
+function isPlayedNear(
+  hands: Hands,
+  [seconds, midi]: readonly [number, number],
+  state: State,
+): boolean {
+  return state.slots.some(
+    (slot) =>
+      Math.abs(seconds - slot.due) <= state.config.matchWindow &&
+      Step.notesFor(hands, slot.step).some((note) => note.midi === midi),
+  );
+}
+
+/** Whether the given hands sound a key at the latest step due by the time it is struck, by a note that begins there or earlier. */
+function isStillSounding(
+  hands: Hands,
+  [seconds, midi]: readonly [number, number],
+  state: State,
+): boolean {
+  const latest = latestDuePosition(seconds, state);
+  const current = latest === undefined ? undefined : state.slots[latest];
+  if (latest === undefined || current === undefined) return false;
+  return state.slots
+    .slice(0, latest + 1)
+    .some((slot, position) =>
+      Step.notesFor(hands, slot.step).some(
+        (note) =>
+          note.midi === midi &&
+          (position === latest ||
+            slot.step.performedAt + note.durationWholeNotes >
+              current.step.performedAt + 1.0e-6),
+      ),
+    );
+}
+
+/** The position of the latest step due by the given time. */
+function latestDuePosition(seconds: number, state: State): number | undefined {
+  let latest: number | undefined;
+  for (const [position, slot] of state.slots.entries())
+    if (slot.due <= seconds) latest = position;
+  return latest;
+}
+
 function strikeBetweenSteps(
   seconds: number,
   midi: number,
   state: State,
 ): readonly [Engine, Event] {
-  let latestDuePosition: number | undefined;
-  for (const [position, slot] of state.slots.entries())
-    if (slot.due <= seconds) latestDuePosition = position;
+  const latest = latestDuePosition(seconds, state);
   if (
-    latestDuePosition !== undefined &&
-    isSoundingAt(latestDuePosition, midi, state)
+    (latest !== undefined && isSoundingAt(latest, midi, state)) ||
+    isOtherHandKey([seconds, midi], state)
   )
     return [state, { kind: "Ignored" }];
   return [
