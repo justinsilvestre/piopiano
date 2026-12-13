@@ -9,6 +9,7 @@ import type {
   ScheduledStep,
 } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
+import { describeAudioOutput } from "#web/effects/audio-description.ts";
 import { unlockAudioOnGesture } from "#web/effects/audio-unlock.ts";
 import {
   epochMs,
@@ -51,8 +52,13 @@ type Output = {
   allOff(): void;
 };
 
-/** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app. */
-export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
+/**
+ * Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app.
+ * `describeOutput` describes the audio output's latencies for a feedback report.
+ */
+export function createSoundEffects(
+  midi: MidiBackend | null,
+): SoundEffects & { describeOutput(): string[] } {
   let context: AudioContext | null = null;
   const getContext = () => {
     context ??= new AudioContext();
@@ -114,6 +120,7 @@ export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
     },
     stopPlayback,
     setPlaybackClicks: (clicks) => playback?.setClicks?.(clicks),
+    describeOutput: () => describeAudioOutput(context),
   };
 }
 
