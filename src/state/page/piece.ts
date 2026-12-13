@@ -445,6 +445,21 @@ function noteColorsChanged(
   );
 }
 
+/** Saves the other hand turned on or off from the More menu. */
+function otherHandToggled(session: Session.Session, model: Model): Next {
+  const { settings } = session.data;
+  return pageUpdated(
+    model,
+    [],
+    [
+      {
+        kind: "SaveSettings",
+        settings: { ...settings, playOtherHand: !settings.playOtherHand },
+      },
+    ],
+  );
+}
+
 /** The colors the piece's notes are drawn in, counted from the piece's key, or undefined when note colors are off. */
 export function noteColoring(
   noteColors: NoteColors.NoteColors,
@@ -894,6 +909,8 @@ function respond(
         ...noteColors,
         enabled: !noteColors.enabled,
       }));
+    case ActionType.PIECE_OTHER_HAND_TOGGLED:
+      return otherHandToggled(session, model);
     case ActionType.PIECE_SCREEN_KEY_PRESSED:
       return pageUpdated(
         model,
@@ -1976,7 +1993,7 @@ function ownSoundFor(
 
 /**
  * Sounds the notes of the hand the user is not practicing, for the steps just passed,
- * at the piece's tempo scaled by the tempo setting.
+ * at the piece's tempo scaled by the tempo setting, unless the user has turned that off.
  */
 function accompaniment(
   session: Session.Session,
@@ -1984,7 +2001,7 @@ function accompaniment(
   passed: readonly Step.Step[],
 ): readonly Effect[] {
   const options = accompanimentOptions(model);
-  return options === undefined
+  return options === undefined || !session.data.settings.playOtherHand
     ? []
     : PieceAccompaniment.sounds(
         session.data.settings.soundOutput,
@@ -2211,6 +2228,7 @@ function startPlaying(session: Session.Session, model: Model): Next {
     tempoPercent: model.tempoPercent,
     metronome: model.metronome,
     output: session.data.settings.soundOutput,
+    playOtherHand: session.data.settings.playOtherHand,
     now: session.now,
   } satisfies PiecePlay.Setup;
   const started = PiecePlay.start(

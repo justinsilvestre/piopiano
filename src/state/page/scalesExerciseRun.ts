@@ -115,6 +115,7 @@ export function begin(session: Session, run: Run): Update<Run> {
     tempoPercent: 100,
     metronome: true,
     output: session.data.settings.soundOutput,
+    playOtherHand: session.data.settings.playOtherHand,
     now: session.now,
   } as const satisfies PiecePlay.Setup;
   const started = PiecePlay.start(setup, run.steps);

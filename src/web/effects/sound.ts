@@ -9,12 +9,14 @@ import type {
   ScheduledStep,
 } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
+import { describeAudioOutput } from "#web/effects/audio-description.ts";
 import { unlockAudioOnGesture } from "#web/effects/audio-unlock.ts";
 import {
   epochMs,
   heardAtMs,
   heardAudioSeconds,
   readOutput,
+  sentAtMs,
 } from "#web/effects/clocks.ts";
 import {
   metronomeClicks,
@@ -34,6 +36,14 @@ const MIDI_LOOKAHEAD_SECONDS = 0.2;
 const START_DELAY_SECONDS = 0.05;
 const DEFAULT_VELOCITY = 80;
 
+/**
+ * When a MIDI output sends the notes it is given.
+ * `Immediate` is for sounds answering a key press, which go out as soon as possible.
+ * `Aligned` is for timed playback, whose notes are held back by the built-in sound's output latency
+ * so that they are heard together with the metronome's clicks, which always play on the built-in sound.
+ */
+type MidiTiming = "Immediate" | "Aligned";
+
 /** Something that can sound a note: the built-in synthesizer or a MIDI output. */
 type Output = {
   lookaheadSeconds: number;
@@ -42,8 +52,13 @@ type Output = {
   allOff(): void;
 };
 
-/** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app. */
-export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
+/**
+ * Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app.
+ * `describeOutput` describes the audio output's latencies for a feedback report.
+ */
+export function createSoundEffects(
+  midi: MidiBackend | null,
+): SoundEffects & { describeOutput(): string[] } {
   let context: AudioContext | null = null;
   const getContext = () => {
     context ??= new AudioContext();
@@ -58,9 +73,17 @@ export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
   unlockAudioOnGesture(getContext);
   const synth = createSynth(getContext);
   const metronome = createMetronome(getContext);
-  const outputFor = (output: SoundOutput): Output =>
+  const midiTimestamp =
+    (timing: MidiTiming) =>
+    (at: number): number => {
+      const context = getContext();
+      return timing === "Aligned"
+        ? heardAtMs(at, readOutput(context))
+        : sentAtMs(at, context.currentTime, performance.now());
+    };
+  const outputFor = (output: SoundOutput, timing: MidiTiming): Output =>
     output.kind === "MidiOutput" && midi
-      ? createMidiOutput(midi, output.value, getContext)
+      ? createMidiOutput(midi, output.value, midiTimestamp(timing))
       : synth;
 
   let playback: Playback | null = null;
@@ -71,9 +94,9 @@ export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
 
   return {
     playNotes: (output, notes) =>
-      playNow(getContext(), outputFor(output), notes),
+      playNow(getContext(), outputFor(output, "Immediate"), notes),
     playSequence: (output, steps) =>
-      playSequence(getContext(), outputFor(output), steps),
+      playSequence(getContext(), outputFor(output, "Immediate"), steps),
     stopSounds: () => {
       stopPlayback();
       synth.allOff();
@@ -82,7 +105,7 @@ export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
       stopPlayback();
       playback = startPlayback(
         getContext(),
-        { notes: outputFor(request.output), clicks: metronome },
+        { notes: outputFor(request.output, "Aligned"), clicks: metronome },
         request,
         listener,
       );
@@ -97,6 +120,7 @@ export function createSoundEffects(midi: MidiBackend | null): SoundEffects {
     },
     stopPlayback,
     setPlaybackClicks: (clicks) => playback?.setClicks?.(clicks),
+    describeOutput: () => describeAudioOutput(context),
   };
 }
 
@@ -105,24 +129,30 @@ function whenIdle(task: () => void) {
   else setTimeout(task, 1000);
 }
 
+/**
+ * Sounds notes at once, in answer to a key press.
+ * They are scheduled at the audio clock's current time, which the audio system may already have passed;
+ * it then starts them as soon as it can.
+ */
 function playNow(
   context: AudioContext,
   output: Output,
   notes: readonly ScheduledNote[],
 ) {
-  const at = context.currentTime + 0.01;
+  const at = context.currentTime;
   for (const note of notes) {
     output.noteOn(note.midi, DEFAULT_VELOCITY, at);
     output.noteOff(note.midi, at + note.durationSeconds);
   }
 }
 
+/** Sounds a short timed run of steps starting at once, in answer to a key press, as `playNow` does. */
 function playSequence(
   context: AudioContext,
   output: Output,
   steps: readonly ScheduledStep[],
 ) {
-  const start = context.currentTime + 0.01;
+  const start = context.currentTime;
   for (const step of steps) {
     for (const note of step.notes) {
       output.noteOn(note.midi, DEFAULT_VELOCITY, start + step.atSeconds);
@@ -396,15 +426,13 @@ function createSynth(getContext: () => AudioContext): Output {
   };
 }
 
-/** Sends notes to a MIDI output, converting audio-clock seconds to the MIDI timestamp clock. */
+/** Sends notes to a MIDI output, converting audio-clock seconds to MIDI timestamps with `toMs`. */
 function createMidiOutput(
   midi: MidiBackend,
   outputId: string,
-  getContext: () => AudioContext,
+  toMs: (audioSeconds: number) => number,
 ): Output {
   const sounding = new Set<number>();
-  // Sends each message for when the built-in sound at the same audio time is heard, so the two stay together.
-  const toMs = (at: number) => heardAtMs(at, readOutput(getContext()));
   return {
     lookaheadSeconds: MIDI_LOOKAHEAD_SECONDS,
     noteOn(note, velocity, at) {

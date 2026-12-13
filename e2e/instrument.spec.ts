@@ -12,7 +12,7 @@ const fixture = path.join(
 
 /**
  * Replaces Web MIDI with a fake whose inputs the test can connect, so that device handling can be tested without hardware.
- * Each input has a matching output, which records the messages sent to it.
+ * Each input has a matching output, which records the messages sent to it and how long each was asked to wait.
  */
 async function fakeMidi(page: Page, initialInputs: string[]) {
   await page.addInitScript((names: string[]) => {
@@ -20,9 +20,10 @@ async function fakeMidi(page: Page, initialInputs: string[]) {
     const inputs = new Map<string, Port>();
     const outputs = new Map<
       string,
-      { id: string; name: string; send(bytes: number[]): void }
+      { id: string; name: string; send(bytes: number[], atMs?: number): void }
     >();
-    const sent: { outputId: string; bytes: number[] }[] = [];
+    const sent: { outputId: string; bytes: number[]; heldBackMs: number }[] =
+      [];
     const access = {
       inputs,
       outputs,
@@ -35,7 +36,12 @@ async function fakeMidi(page: Page, initialInputs: string[]) {
       outputs.set(id, {
         id,
         name,
-        send: (bytes) => sent.push({ outputId: id, bytes: [...bytes] }),
+        send: (bytes, atMs) =>
+          sent.push({
+            outputId: id,
+            bytes: [...bytes],
+            heldBackMs: (atMs ?? 0) - performance.now(),
+          }),
       });
       access.onstatechange?.({ port: input });
     };
@@ -56,6 +62,36 @@ async function notesSent(page: Page) {
       .filter(({ bytes }) => (bytes[0] ?? 0) >> 4 === 0x9)
       .map(({ bytes }) => bytes[1]),
   );
+}
+
+/** The longest any note-on message sent to the fake's outputs was asked to wait, in milliseconds. */
+async function longestNoteOnWaitMs(page: Page) {
+  return page.evaluate(() =>
+    Math.max(
+      ...(
+        window as unknown as {
+          fakeMidi: { sent: { bytes: number[]; heldBackMs: number }[] };
+        }
+      ).fakeMidi.sent
+        .filter(({ bytes }) => (bytes[0] ?? 0) >> 4 === 0x9)
+        .map(({ heldBackMs }) => heldBackMs),
+    ),
+  );
+}
+
+/** Adds the fixture, sends sound to the fake Stage Piano, and opens the piece with the right hand chosen. */
+async function openRightHandOnStagePiano(page: Page) {
+  await fakeMidi(page, ["Stage Piano"]);
+  await addPieces(page, fixture);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Sound output").selectOption("Stage Piano");
+  await page.getByRole("link", { name: "← Home" }).click();
+  await page
+    .getByRole("navigation", { name: "Views" })
+    .getByRole("link", { name: "Library" })
+    .click();
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await page.getByRole("button", { name: "Right", exact: true }).click();
 }
 
 async function connect(page: Page, name: string) {
@@ -161,4 +197,51 @@ test("the notes the user plays while learning sound on the chosen MIDI output", 
   await page.evaluate(() => window.piopiano.noteOn(60));
 
   await expect.poll(() => notesSent(page)).toContain(60);
+});
+
+test("the other hand sounds on the chosen MIDI output as the user plays one hand", async ({
+  page,
+}) => {
+  await openRightHandOnStagePiano(page);
+  await startMode(page, "Learn");
+  await page.evaluate(() => window.piopiano.noteOn(60));
+
+  await expect.poll(() => notesSent(page)).toContain(48);
+});
+
+test("the other hand's first note goes to the MIDI output at once", async ({
+  page,
+}) => {
+  await openRightHandOnStagePiano(page);
+  await startMode(page, "Learn");
+  await page.evaluate(() => window.piopiano.noteOn(60));
+  await expect.poll(() => notesSent(page)).toContain(48);
+
+  expect(await longestNoteOnWaitMs(page)).toBeLessThanOrEqual(0);
+});
+
+test("the other hand stays silent once turned off in the More menu", async ({
+  page,
+}) => {
+  await openRightHandOnStagePiano(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("switch", { name: "Play the other hand" }).click();
+  await startMode(page, "Learn");
+  await page.evaluate(() => window.piopiano.noteOn(60));
+  await page.evaluate(() => window.piopiano.noteOn(62));
+
+  expect(await notesSent(page)).toEqual([]);
+});
+
+test("the other hand turned off in the More menu shows as off in settings", async ({
+  page,
+}) => {
+  await openRightHandOnStagePiano(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("switch", { name: "Play the other hand" }).click();
+  await page.getByRole("link", { name: "Sound settings" }).click();
+
+  await expect(
+    page.getByLabel("Play the other hand when I practice one hand"),
+  ).not.toBeChecked();
 });

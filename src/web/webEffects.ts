@@ -13,9 +13,10 @@ import {
 import { createSoundEffects } from "#web/effects/sound.ts";
 import { createStorageEffects } from "#web/effects/storage.ts";
 
-/** The browser's effects, with a way to play notes as if on the MIDI instrument. */
+/** The browser's effects, with a way to play notes as if on the MIDI instrument and a description of the audio output for feedback reports. */
 export type WebEffects = Effects & {
   readonly playMidi: WebMidiEffects["play"];
+  readonly describeAudioOutput: () => string[];
 };
 
 /** How many animation frames focusing waits at most for the element to be shown. */
@@ -33,10 +34,11 @@ export function createWebEffects(
   onInstrumentNote: (event: NoteEvent) => void,
 ): WebEffects {
   const midi = createMidiEffects(midiBackend, onInstrumentNote);
+  const { describeOutput, ...sound } = createSoundEffects(midiBackend);
   const devices = {
     ...createStorageEffects(),
     ...midi,
-    ...createSoundEffects(midiBackend),
+    ...sound,
     ...createFileEffects(),
     ...createExtractionEffects(),
     ...createExcerptEffects(),
@@ -46,6 +48,7 @@ export function createWebEffects(
   return {
     ...recordingCalls(devices, recordCall),
     playMidi: midi.play,
+    describeAudioOutput: describeOutput,
     currentUrl: () => window.location.href,
     pushUrl: (url) => window.history.pushState({}, "", url),
     replaceUrl: (url) => window.history.replaceState({}, "", url),

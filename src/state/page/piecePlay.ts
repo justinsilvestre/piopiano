@@ -12,7 +12,7 @@ import * as Timing from "#state/play/timing.ts";
 import type { Timing as InputTiming } from "#state/practice/engine.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { TimeSignature } from "#state/score/measure.ts";
-import type { Click } from "#state/score/schedule.ts";
+import type { Click, ScheduledStep } from "#state/score/schedule.ts";
 import type { Step } from "#state/score/step.ts";
 import type { SoundOutput } from "#state/settings.ts";
 
@@ -34,11 +34,13 @@ type State = Readonly<{
   pieceClicks: readonly Click[];
 }>;
 
+/** `playOtherHand` is whether the playback sounds the notes of the hands the user is not playing. */
 export type Setup = Readonly<{
   hands: Hands;
   tempoPercent: number;
   metronome: boolean;
   output: SoundOutput;
+  playOtherHand: boolean;
   now: Posix;
 }>;
 
@@ -88,10 +90,15 @@ export function startWithTolerance(
     SoundEffect.startPlayback(
       setup.output,
       false,
-      plan.accompaniment,
+      setup.playOtherHand ? plan.accompaniment : silenced(plan.accompaniment),
       clicks(setup.metronome, run),
     ),
   ];
+}
+
+/** The same steps with no notes, so that playback still reaches each step on time without sounding anything. */
+function silenced(steps: readonly ScheduledStep[]): readonly ScheduledStep[] {
+  return steps.map((step) => ({ ...step, notes: [] }));
 }
 
 /** The run's metronome clicks: the count-in, followed by a click on every beat of the piece when the metronome is on. */

@@ -94,6 +94,25 @@ describe("Settings", () => {
     );
   });
 
+  it("reads settings stored before the other hand could be silenced as playing it", () => {
+    expect(
+      parseJson(
+        Settings.schema.transform((settings) => settings.playOtherHand),
+        storedBeforeTheAssistant,
+      ),
+    ).toEqual(ok(true));
+  });
+
+  it("reads back the other hand turned off", () => {
+    const settings: Settings.Settings = {
+      ...Settings.default_,
+      playOtherHand: false,
+    };
+    expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
+      ok(settings),
+    );
+  });
+
   describe("Settings.Assistant.isReady", () => {
     it("is false while the assistant is off, even with a server and model", () => {
       expect(

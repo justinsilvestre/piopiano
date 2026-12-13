@@ -26,6 +26,7 @@ function runAfter(events: (run: Run) => Run): Run | undefined {
       tempoPercent: 100,
       metronome: false,
       output: { kind: "BuiltInSynth" },
+      playOtherHand: true,
       now: 0,
     },
     quarterNotes,
@@ -215,6 +216,20 @@ describe("PiecePlay", () => {
     });
   });
 
+  describe("start", () => {
+    it("plays the other hand's notes when the user plays one hand", () => {
+      expect(playedMidis(true)).toEqual([48]);
+    });
+
+    it("plays no notes when the other hand is turned off", () => {
+      expect(playedMidis(false)).toEqual([]);
+    });
+
+    it("still reaches every step when the other hand is turned off", () => {
+      expect(playedStepIndexes(false)).toEqual(playedStepIndexes(true));
+    });
+  });
+
   describe("clicks", () => {
     it("with the metronome off, gives only the count-in", () => {
       const run = runAfter((started) => started);
@@ -227,3 +242,27 @@ describe("PiecePlay", () => {
     });
   });
 });
+
+/** The steps the playback of a right-hand run plays, with the other hand turned on or off. */
+function playedSteps(playOtherHand: boolean) {
+  const effect = PiecePlay.start(
+    {
+      hands: "RightOnly",
+      tempoPercent: 100,
+      metronome: false,
+      output: { kind: "BuiltInSynth" },
+      playOtherHand,
+      now: 0,
+    },
+    quarterNotes,
+  )?.[1];
+  return effect?.type === "startPlayback" ? effect.playback.steps : [];
+}
+
+const playedMidis = (playOtherHand: boolean) =>
+  playedSteps(playOtherHand).flatMap((step) =>
+    step.notes.map((note) => note.midi),
+  );
+
+const playedStepIndexes = (playOtherHand: boolean) =>
+  playedSteps(playOtherHand).map((step) => step.index);

@@ -245,6 +245,36 @@ function leftHandLearning(midis: readonly number[]): Model {
   );
 }
 
+function withOtherHand(playOtherHand: boolean): Session {
+  return {
+    ...session,
+    data: {
+      ...session.data,
+      settings: { ...session.data.settings, playOtherHand },
+    },
+  };
+}
+
+/** How many runs of the right hand's notes the app plays when the user plays the first left-hand note. */
+function otherHandSequencesAfterFirstNote(playOtherHand: boolean): number {
+  return Piece.onNoteOn(
+    withOtherHand(playOtherHand),
+    { kind: "Untimed" },
+    48,
+    leftHandLearning([]),
+  )[1].filter((effect) => effect.type === "playSequence").length;
+}
+
+/** The delayed actions the app sets off when the user plays the first left-hand note. */
+function delaysAfterFirstNote(playOtherHand: boolean) {
+  return Piece.onNoteOn(
+    withOtherHand(playOtherHand),
+    { kind: "Untimed" },
+    48,
+    leftHandLearning([]),
+  )[1].filter((effect) => effect.type === "delay");
+}
+
 /** A Perform run with both hands that has reached step 4 when only the left hand is chosen. */
 function performingAfterHandsChange(): Model {
   const started = modelAfter(
@@ -426,6 +456,35 @@ describe("Piece", () => {
           leftHandLearning([48, 50]),
         ).cursor,
       ).toBe(4);
+    });
+  });
+
+  describe("when the left hand alone plays a step", () => {
+    it("plays the right hand along", () => {
+      expect(otherHandSequencesAfterFirstNote(true)).toBe(1);
+    });
+
+    it("plays nothing when the other hand is turned off", () => {
+      expect(otherHandSequencesAfterFirstNote(false)).toBe(0);
+    });
+
+    it("still moves the cursor along with the right hand when the other hand is turned off", () => {
+      expect(delaysAfterFirstNote(false)).toEqual(delaysAfterFirstNote(true));
+    });
+  });
+
+  describe("when the other hand is toggled from the More menu", () => {
+    it("saves the settings with the other hand turned off", () => {
+      expect(
+        requestsAfter(
+          [actions.pieceOtherHandToggled()],
+          loaded(Piece.init),
+        ).map((request) =>
+          request.kind === "SaveSettings"
+            ? request.settings.playOtherHand
+            : undefined,
+        ),
+      ).toEqual([false]);
     });
   });
 

@@ -105,6 +105,17 @@ if (import.meta.env.DEV)
         lines: describeMidiInputsForReport(),
       },
       {
+        title: "Audio output",
+        lines: effects.describeAudioOutput(),
+      },
+      {
+        title: "Settings",
+        lines: describeState(
+          store.getState().session.data.settings,
+          DIAGNOSTICS_DETAIL_LENGTH,
+        ),
+      },
+      {
         title: "App state",
         lines: describeState(store.getState(), DIAGNOSTICS_DETAIL_LENGTH),
       },

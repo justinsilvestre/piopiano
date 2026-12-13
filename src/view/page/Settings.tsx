@@ -172,6 +172,21 @@ function InstrumentGroup({
         />
         Sound the notes I play while practicing
       </label>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={settings.playOtherHand}
+          onChange={(event) =>
+            dispatch(
+              actions.settingsSettingsChanged({
+                ...settings,
+                playOtherHand: event.currentTarget.checked,
+              }),
+            )
+          }
+        />
+        Play the other hand when I practice one hand
+      </label>
     </section>
   );
 }
