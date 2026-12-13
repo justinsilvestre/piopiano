@@ -92,6 +92,7 @@ function practicing(sectionId: string | undefined): Model {
     selectedSectionId: undefined,
     temporaryRange: [3, 5],
     troubleSpot: {
+      spot: { first: 4, last: 5 },
       range: { first: 3, last: 5 },
       sectionId,
       mode: "Perform",
@@ -116,6 +117,7 @@ function practicingWithin(): Model {
     temporaryRange: [4, 5],
     troubleSpot: outer.troubleSpot && {
       ...outer.troubleSpot,
+      spot: { first: 5, last: 5 },
       range: { first: 4, last: 5 },
       outer: outer.troubleSpot,
     },
@@ -132,7 +134,7 @@ describe("PieceSummary.summaryActions", () => {
   describe("after a run below Gold with a trouble spot", () => {
     it("offers the trouble spot first", () => {
       expect(labels(afterPartA(), run(0.8))).toEqual([
-        "Practice measures 3–5",
+        "Practice measures 3–5 with the right hand",
         "Go again",
       ]);
     });
@@ -142,7 +144,7 @@ describe("PieceSummary.summaryActions", () => {
     it("offers the trouble spot beside the next section", () => {
       expect(labels(afterPartA(), run(0.96))).toEqual([
         "Next: Part B ›",
-        "Practice measures 3–5",
+        "Practice measures 3–5 with the right hand",
         "Go again",
       ]);
     });
@@ -228,6 +230,42 @@ const nested: Session = {
     ],
   },
 };
+
+describe("PieceSummary.summaryActions after a run at Gold back in the section from a trouble spot", () => {
+  it("offers to go again first, beside the next section", () => {
+    expect(
+      labels({ ...afterPartA(), review: undefined, restartAt: 0 }, run(0.96)),
+    ).toEqual(["Go again", "Next: Part B ›"]);
+  });
+});
+
+describe("PieceSummary.troubleSpotLabel", () => {
+  it("names the measures to practice", () => {
+    expect(
+      PieceSummary.troubleSpotLabel({ first: 11, last: 13 }, undefined),
+    ).toBe("Practice measures 11–13");
+  });
+
+  it("names the one hand to practice them with", () => {
+    expect(
+      PieceSummary.troubleSpotLabel({ first: 11, last: 13 }, "RightHand"),
+    ).toBe("Practice measures 11–13 with the right hand");
+  });
+});
+
+describe("PieceSummary.troubleSpotShortLabel", () => {
+  it("names the measures and the one hand briefly", () => {
+    expect(
+      PieceSummary.troubleSpotShortLabel({ first: 11, last: 13 }, "LeftHand"),
+    ).toBe("Measures 11–13, left hand");
+  });
+
+  it("is the full offer when there is no hand to name", () => {
+    expect(
+      PieceSummary.troubleSpotShortLabel({ first: 11, last: 13 }, undefined),
+    ).toBe("Practice measures 11–13");
+  });
+});
 
 describe("PieceSummary.summaryActionLabel", () => {
   describe("after the last section within another reaches Gold", () => {

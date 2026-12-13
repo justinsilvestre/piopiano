@@ -24,6 +24,7 @@ import * as PieceReview from "#state/page/pieceReview.ts";
 import * as PieceStumble from "#state/page/pieceStumble.ts";
 import * as PieceSummary from "#state/page/pieceSummary.ts";
 import * as PieceTroubleSpot from "#state/page/pieceTroubleSpot.ts";
+import * as PieceTroubleSpotLeadIn from "#state/page/pieceTroubleSpotLeadIn.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
 import type * as PlayEngine from "#state/play/engine.ts";
 import * as Timing from "#state/play/timing.ts";
@@ -1247,13 +1248,12 @@ export function troubleSpotOffer(
     score.kind !== "Loaded" ||
     !offersTroubleSpots(model)
     ? undefined
-    : model.troubleSpot === undefined
-      ? PieceTroubleSpot.offer(review, score.steps)
-      : PieceTroubleSpot.offerWithin(
-          model.troubleSpot.range,
-          review,
-          score.steps,
-        );
+    : PieceTroubleSpot.offer(review, score.steps, model.troubleSpot?.spot);
+}
+
+/** Whether the latest run went back to a section or larger trouble spot from a trouble spot, until the next run starts or its summary is closed. */
+export function wentBack(model: Model): boolean {
+  return model.restartAt !== undefined;
 }
 
 /** Whether runs over the active range can offer a trouble spot: those over a saved section, the whole piece, or a trouble spot of a library piece. */
@@ -1319,6 +1319,7 @@ function practiceTroubleSpot(
     ),
   );
   const troubleSpot = {
+    spot: offer.spot,
     range: offer.range,
     sectionId: model.troubleSpot?.sectionId ?? model.selectedSectionId,
     mode: model.mode,
@@ -1355,7 +1356,7 @@ function watchForStumble(model: Model): Model {
     return model;
   const stumbles = PieceStumble.watched(
     activity.stumbles,
-    review,
+    PieceTroubleSpot.counted(model.troubleSpot?.spot, review),
     activity.engine.steps,
     model.score.kind === "Loaded" ? model.score.steps : [],
   );
@@ -1376,7 +1377,7 @@ function insidePractice(
   model: Model,
   stumble: PieceStumble.Stumble | undefined,
 ): PieceStumble.Stumble | undefined {
-  const larger = model.troubleSpot?.range;
+  const larger = model.troubleSpot?.spot;
   if (stumble === undefined || larger === undefined) return stumble;
   const offer = PieceTroubleSpot.insideOf(larger, stumble.offer);
   return offer === undefined ? undefined : { ...stumble, offer };
@@ -1451,8 +1452,8 @@ function selectOuterSpot(
 
 /**
  * Selects the section or larger trouble spot a trouble spot was found in again, with the mode, hands, and tempo of the run that found it,
- * and starts a run where the trouble spot's practice began, or at the start of what it goes back to when that lies before it.
- * The runs after it start from that start again.
+ * and starts a run one measure before where the trouble spot's practice began, as `PieceTroubleSpotLeadIn.backStart` gives it.
+ * The runs after it start from the start of what it went back to.
  */
 function backToSection(session: Session.Session, model: Model): Next {
   const practice = model.troubleSpot;
@@ -1466,8 +1467,10 @@ function backToSection(session: Session.Session, model: Model): Next {
         )
       : selectOuterSpot(session, practice, practice.outer, model);
   const cursor =
-    firstStepOfMeasure(practice.range.first, activeSteps(session, selected))
-      ?.index ?? selected.cursor;
+    PieceTroubleSpotLeadIn.backStart(
+      practice.range.first,
+      activeSteps(session, selected),
+    )?.index ?? selected.cursor;
   const [started, startEffects, startRequests] = startMode(session, {
     ...selected,
     cursor,
@@ -2094,6 +2097,7 @@ function runReview(
       (step) => step.index >= model.runStart,
     ),
     mistakes: summary.mistakes,
+    coldStart: isColdStart(model),
   };
 }
 
@@ -2138,7 +2142,7 @@ function revealMistakes(model: Model): Model {
       : PieceReview.firstMeasure(
           offer === undefined
             ? model.review
-            : PieceReview.within(offer.range, model.review),
+            : PieceReview.within(offer.spot, model.review),
         );
   return measure === undefined
     ? model
@@ -2162,13 +2166,22 @@ function reviewSoFar(model: Model): Review | undefined {
           (step) => step.index >= model.runStart && step.index <= reached,
         ),
         mistakes: Engine.mistakes(engine),
+        coldStart: isColdStart(model),
       };
     }
     case "Performing":
-      return PiecePlay.reviewSoFar(activity, model.tempoPercent);
+      return {
+        ...PiecePlay.reviewSoFar(activity, model.tempoPercent),
+        coldStart: isColdStart(model),
+      };
     default:
       return undefined;
   }
+}
+
+/** Whether the run going back to a section or larger trouble spot began partway into it, so that the user came into its first measure cold. */
+function isColdStart(model: Model): boolean {
+  return wentBack(model) && model.restartAt !== model.runStart;
 }
 
 /**

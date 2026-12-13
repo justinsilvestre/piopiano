@@ -70,14 +70,48 @@ describe("PieceTroubleSpot.offer", () => {
     ).toEqual({ first: 4, last: 6 });
   });
 
-  it("takes the measure before the run's range when the spot begins it", () => {
+  it("begins at the spot when the run began at it", () => {
     const steps = measures(12);
     expect(
       PieceTroubleSpot.offer(
         { ...review(0, [wrongIn(5)]), steps: steps.slice(16) },
         steps,
       )?.range,
-    ).toEqual({ first: 4, last: 5 });
+    ).toEqual({ first: 5, last: 5 });
+  });
+
+  it("begins at the spot when the run did not play the measure before it just before it", () => {
+    const steps = measures(12);
+    expect(
+      PieceTroubleSpot.offer(
+        {
+          ...review(0, [wrongIn(5)]),
+          steps: [...steps.slice(0, 12), ...steps.slice(16)],
+        },
+        steps,
+      )?.range,
+    ).toEqual({ first: 5, last: 5 });
+  });
+
+  it("keeps the spot apart from its lead-in measure", () => {
+    expect(
+      PieceTroubleSpot.offer(review(12, [wrongIn(5), wrongIn(6)]), measures(12))
+        ?.spot,
+    ).toEqual({ first: 5, last: 6 });
+  });
+
+  it("does not count mistakes in the first measure of a run that came into it cold", () => {
+    const steps = measures(12);
+    expect(
+      PieceTroubleSpot.offer(
+        {
+          ...review(0, [wrongIn(3), wrongIn(3), wrongIn(4)]),
+          steps: steps.slice(8),
+          coldStart: true,
+        },
+        steps,
+      )?.spot,
+    ).toEqual({ first: 4, last: 4 });
   });
 
   it("begins at the spot when no measure comes before it in the piece", () => {
@@ -153,6 +187,24 @@ describe("PieceTroubleSpot.offer", () => {
     ).toBeUndefined();
   });
 
+  it("names the hand it switches to when the run used both hands", () => {
+    expect(
+      PieceTroubleSpot.offer(
+        review(12, [wrongIn(5, "LeftHand"), wrongIn(6, "LeftHand")]),
+        measures(12),
+      )?.switchesTo,
+    ).toBe("LeftHand");
+  });
+
+  it("names no hand when the run already used that hand alone", () => {
+    expect(
+      PieceTroubleSpot.offer(
+        { ...review(12, [wrongIn(5), wrongIn(6)]), hands: "RightOnly" },
+        measures(12),
+      )?.switchesTo,
+    ).toBeUndefined();
+  });
+
   it("chooses the hand that made every mistake in the spot", () => {
     expect(
       PieceTroubleSpot.offer(
@@ -196,64 +248,115 @@ describe("PieceTroubleSpot.offer", () => {
   });
 });
 
-/** A run with both hands over measures 3 to 6, a trouble spot, and into measure 7, which it joins. */
+/** A run with both hands over measures 3 to 7: the lead-in measure of a trouble spot over measures 4 to 6, the spot, and the measure it joins into. */
 function spotReview(mistakes: readonly StepMistakes[]): Review {
   return { ...review(0, mistakes), steps: measures(7).slice(8) };
 }
 
-const spot = { first: 3, last: 6 };
+const spot = { first: 4, last: 6 };
 
-describe("PieceTroubleSpot.offerWithin", () => {
+describe("PieceTroubleSpot.offer within a larger trouble spot", () => {
   it("offers a smaller spot within the larger one, with its lead-in measure", () => {
     expect(
-      PieceTroubleSpot.offerWithin(spot, spotReview([wrongIn(5)]), measures(12))
+      PieceTroubleSpot.offer(spotReview([wrongIn(5)]), measures(12), spot)
         ?.range,
     ).toEqual({ first: 4, last: 5 });
   });
 
-  it("leaves out a lead-in measure that lies before the larger spot", () => {
+  it("may begin at the larger spot's lead-in measure", () => {
     expect(
-      PieceTroubleSpot.offerWithin(spot, spotReview([wrongIn(3)]), measures(12))
+      PieceTroubleSpot.offer(spotReview([wrongIn(4)]), measures(12), spot)
         ?.range,
-    ).toEqual({ first: 3, last: 3 });
+    ).toEqual({ first: 3, last: 4 });
+  });
+
+  it("does not count mistakes in the larger spot's lead-in measure", () => {
+    expect(
+      PieceTroubleSpot.offer(
+        spotReview([wrongIn(3), wrongIn(3), wrongIn(5)]),
+        measures(12),
+        spot,
+      )?.spot,
+    ).toEqual({ first: 5, last: 5 });
+  });
+
+  it("offers nothing for mistakes only in the larger spot's lead-in measure", () => {
+    expect(
+      PieceTroubleSpot.offer(spotReview([wrongIn(3)]), measures(12), spot),
+    ).toBeUndefined();
   });
 
   it("does not count mistakes in the measure the larger spot joins into", () => {
     const joined = { step: 24, wrong: [73, 74, 75], missed: [] };
     expect(
-      PieceTroubleSpot.offerWithin(
-        spot,
+      PieceTroubleSpot.offer(
         spotReview([wrongIn(5), joined]),
         measures(12),
+        spot,
       )?.range,
     ).toEqual({ first: 4, last: 5 });
   });
 });
 
+describe("PieceTroubleSpot.counted", () => {
+  it("keeps the mistakes of a run that did not come in cold", () => {
+    expect(
+      PieceTroubleSpot.counted(undefined, spotReview([wrongIn(3)])).mistakes,
+    ).toHaveLength(1);
+  });
+
+  it("leaves out the mistakes in the first measure of a run that came in cold", () => {
+    expect(
+      PieceTroubleSpot.counted(undefined, {
+        ...spotReview([wrongIn(3), wrongIn(4)]),
+        coldStart: true,
+      }).mistakes,
+    ).toEqual([wrongIn(4)]);
+  });
+
+  it("keeps only the mistakes within the larger spot", () => {
+    expect(
+      PieceTroubleSpot.counted(
+        spot,
+        spotReview([wrongIn(3), wrongIn(5), wrongIn(7)]),
+      ).mistakes,
+    ).toEqual([wrongIn(5)]);
+  });
+});
+
 describe("PieceTroubleSpot.insideOf", () => {
-  const offer = (first: number, last: number) =>
-    ({ range: { first, last }, hands: "Both" }) as const;
+  const offer = (first: number, spotFirst: number, last: number) =>
+    ({
+      spot: { first: spotFirst, last },
+      range: { first, last },
+      hands: "Both",
+      switchesTo: undefined,
+    }) as const;
 
   it("keeps an offer within the larger spot", () => {
-    expect(PieceTroubleSpot.insideOf(spot, offer(4, 5))?.range).toEqual({
+    expect(PieceTroubleSpot.insideOf(spot, offer(4, 5, 5))?.range).toEqual({
       first: 4,
       last: 5,
     });
   });
 
-  it("leaves out a lead-in measure that lies before the larger spot", () => {
-    expect(PieceTroubleSpot.insideOf(spot, offer(2, 3))?.range).toEqual({
+  it("keeps an offer that begins at the larger spot's lead-in measure", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(3, 4, 4))?.range).toEqual({
       first: 3,
-      last: 3,
+      last: 4,
     });
   });
 
   it("drops an offer that reaches past the larger spot", () => {
-    expect(PieceTroubleSpot.insideOf(spot, offer(6, 7))).toBeUndefined();
+    expect(PieceTroubleSpot.insideOf(spot, offer(6, 7, 7))).toBeUndefined();
+  });
+
+  it("drops an offer that begins before the larger spot", () => {
+    expect(PieceTroubleSpot.insideOf(spot, offer(2, 3, 4))).toBeUndefined();
   });
 
   it("drops an offer of the whole larger spot", () => {
-    expect(PieceTroubleSpot.insideOf(spot, offer(2, 6))).toBeUndefined();
+    expect(PieceTroubleSpot.insideOf(spot, offer(3, 4, 6))).toBeUndefined();
   });
 });
 

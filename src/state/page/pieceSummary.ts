@@ -8,6 +8,7 @@ import * as SectionOutline from "#state/library/sectionOutline.ts";
 import type { LastRun, Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import type { Review } from "#state/page/pieceReview.ts";
+import type * as PieceTroubleSpot from "#state/page/pieceTroubleSpot.ts";
 import type { Summary as PerformSummary } from "#state/play/engine.ts";
 import type { Summary as LearnSummary } from "#state/practice/engine.ts";
 import { withoutMistimedNotes } from "#state/progress/mistimedNotes.ts";
@@ -20,14 +21,18 @@ import * as Format from "#state/ui/format.ts";
 /** An action the summary offers besides returning to the score. */
 export type SummaryAction =
   | Readonly<{ kind: "NextSection"; section: Section; enclosing: boolean }>
-  | Readonly<{ kind: "PracticeTroubleSpot"; range: MeasureRange }>
+  | Readonly<{
+      kind: "PracticeTroubleSpot";
+      range: MeasureRange;
+      hand: Hand.Hand | undefined;
+    }>
   | Readonly<{ kind: "BothHands" }>
   | Readonly<{ kind: "BackToSection"; name: string | undefined }>
   | Readonly<{ kind: "Again" }>;
 
 /**
  * The actions the summary offers besides returning to the score, the main one first.
- * After a run that started partway through its range, going again from the range's start leads.
+ * After a run that started partway through its range, or that went back from a trouble spot, going again from the range's start leads.
  * After a run over a trouble spot, the main action leads on once the run reaches Gold: to both hands,
  * then back to the section or larger trouble spot it was found in; below Gold, a smaller trouble spot leads, if one is offered.
  * After any other run, the next section leads when the run reached Gold, and otherwise the trouble spot, if one is offered.
@@ -54,11 +59,8 @@ function troubleSpotActions(
 ): readonly SummaryAction[] {
   const offer = Piece.troubleSpotOffer(model);
   const onward = isGold ? [onwardAction(session, model, lastRun)] : [];
-  const smaller =
-    isGold || offer === undefined
-      ? []
-      : [{ kind: "PracticeTroubleSpot", range: offer.range } as const];
-  return lastRun.attempt.partialFrom === undefined
+  const smaller = isGold || offer === undefined ? [] : [practiceAction(offer)];
+  return lastRun.attempt.partialFrom === undefined && !Piece.wentBack(model)
     ? [...onward, ...smaller, again]
     : [again, ...onward, ...smaller];
 }
@@ -82,6 +84,15 @@ function onwardAction(
   };
 }
 
+/** The action that accepts a trouble spot offer, naming the one hand it switches to, if any. */
+export function practiceAction(offer: PieceTroubleSpot.Offer): SummaryAction {
+  return {
+    kind: "PracticeTroubleSpot",
+    range: offer.range,
+    hand: offer.switchesTo,
+  };
+}
+
 function rangeActions(
   session: Session,
   model: Model,
@@ -93,9 +104,10 @@ function rangeActions(
       ? nextSection(session, model)
       : undefined;
   const offer = Piece.troubleSpotOffer(model);
-  const isPartial = lastRun.attempt.partialFrom !== undefined;
+  const againLeads =
+    lastRun.attempt.partialFrom !== undefined || Piece.wentBack(model);
   return [
-    ...(isPartial ? [again] : []),
+    ...(againLeads ? [again] : []),
     ...(next === undefined
       ? []
       : [
@@ -105,10 +117,8 @@ function rangeActions(
             enclosing: encloses(next, Piece.selectedSection(session, model)),
           } as const,
         ]),
-    ...(offer === undefined
-      ? []
-      : [{ kind: "PracticeTroubleSpot", range: offer.range } as const]),
-    ...(isPartial ? [] : [again]),
+    ...(offer === undefined ? [] : [practiceAction(offer)]),
+    ...(againLeads ? [] : [again]),
   ];
 }
 
@@ -140,10 +150,8 @@ export function summaryActionLabel(action: SummaryAction): string {
       return action.enclosing
         ? `Play all of ${action.section.name} ›`
         : `Next: ${action.section.name} ›`;
-    case "PracticeTroubleSpot": {
-      const { first, last } = action.range;
-      return `Practice ${Section_.rangeName(first, last).toLowerCase()}`;
-    }
+    case "PracticeTroubleSpot":
+      return troubleSpotLabel(action.range, action.hand);
     case "BothHands":
       return "Play with both hands";
     case "BackToSection":
@@ -153,6 +161,31 @@ export function summaryActionLabel(action: SummaryAction): string {
     case "Again":
       return "Go again";
   }
+}
+
+/** The offer to practice the given measures, as in "Practice measures 11–13 with the right hand", naming the one hand to practice them with, if any. */
+export function troubleSpotLabel(
+  range: MeasureRange,
+  hand: Hand.Hand | undefined,
+): string {
+  return `Practice ${Section_.rangeName(range.first, range.last).toLowerCase()}${hand === undefined ? "" : ` with the ${handName(hand)}`}`;
+}
+
+/**
+ * A shorter offer to practice the given measures with one hand, for narrow screens, as in "Measures 11–13, right hand".
+ * Without a hand to name, it is the same as `troubleSpotLabel`.
+ */
+export function troubleSpotShortLabel(
+  range: MeasureRange,
+  hand: Hand.Hand | undefined,
+): string {
+  return hand === undefined
+    ? troubleSpotLabel(range, hand)
+    : `${Section_.rangeName(range.first, range.last)}, ${handName(hand)}`;
+}
+
+function handName(hand: Hand.Hand): string {
+  return hand === "RightHand" ? "right hand" : "left hand";
 }
 
 /** What the app does when the user takes a summary action. */

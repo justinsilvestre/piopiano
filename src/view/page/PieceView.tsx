@@ -8,10 +8,14 @@ import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import {
+  practiceAction,
   type SummaryAction,
   summaryActionLabel,
   summaryActionMessage,
+  troubleSpotLabel,
+  troubleSpotShortLabel,
 } from "#state/page/pieceSummary.ts";
+import type { Offer } from "#state/page/pieceTroubleSpot.ts";
 import {
   cursorBoxSchema,
   cursorState,
@@ -22,7 +26,6 @@ import {
   suggestionStartsAttribute,
 } from "#state/page/pieceView.ts";
 import * as Engine from "#state/practice/engine.ts";
-import type { MeasureRange } from "#state/progress/troubleSpot.ts";
 import type { Session } from "#state/session.ts";
 import * as Format from "#state/ui/format.ts";
 import type { State as BadgeState } from "#state/ui/instrumentBadge.ts";
@@ -133,7 +136,7 @@ function statusContent(session: Session, model: Model): ReactNode[] {
     : [
         <PracticeTroubleSpot
           key="trouble-spot"
-          action={{ kind: "PracticeTroubleSpot", range: offer.range }}
+          action={practiceAction(offer)}
         />,
       ];
 }
@@ -200,7 +203,7 @@ function practiceStatus(
   if (stumble !== undefined)
     return [
       pendingSpan,
-      <PracticeStumble key="stumble" range={stumble.offer.range} />,
+      <PracticeStumble key="stumble" offer={stumble.offer} />,
     ];
   return [
     pendingSpan,
@@ -213,17 +216,25 @@ function practiceStatus(
   ];
 }
 
-/** Offers to stop a Learn run and practice the measures where it stumbled. */
-function PracticeStumble({ range }: { range: MeasureRange }) {
+/**
+ * Offers to stop a Learn run and practice the measures where it stumbled.
+ * On narrow screens it shows a shorter label, so that the line keeps to one row.
+ */
+function PracticeStumble({ offer }: { offer: Offer }) {
   const dispatch = useAppDispatch();
+  const label = `Stuck? ${troubleSpotLabel(offer.range, offer.switchesTo)}`;
   return (
     <button
       type="button"
       className="button practice-stumble"
+      aria-label={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => dispatch(actions.pieceStumbleChosen())}
     >
-      {`Stuck? Practice ${Section.rangeName(range.first, range.last).toLowerCase()}`}
+      <span className="practice-stumble-wide">{label}</span>
+      <span className="practice-stumble-narrow">
+        {`Stuck? ${troubleSpotShortLabel(offer.range, offer.switchesTo)}`}
+      </span>
     </button>
   );
 }
