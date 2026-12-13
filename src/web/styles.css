@@ -952,6 +952,28 @@ score-sheet {
   background: var(--color-wrong);
 }
 
+/*
+ * A gray dot for a key held for the other hand, which is neither right nor wrong.
+ * The keys keep the same colors in light and dark appearance, so the dots do too.
+ */
+.diagram-key.key-other-hand::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5f5f5f;
+}
+
+.diagram-key.key-black.key-other-hand::after {
+  left: -3px;
+  bottom: auto;
+  top: calc(60% - 9px);
+  background: #c8c8c8;
+}
+
 .score-sheet-measure:focus-visible {
   outline: 2px solid var(--color-primary);
 }

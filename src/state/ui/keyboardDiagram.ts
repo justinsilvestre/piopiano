@@ -8,10 +8,13 @@ import * as Note from "#state/ui/note.ts";
  * What a keyboard diagram shows: the keys to press, and the keys being held down right now.
  * A diagram that may not grow upward, for example because the music to its right must stay visible,
  * does not add keys above its range for held keys; it marks its upper edge instead.
+ * `otherHandHeld` holds keys held down for the other hand, which are neither right nor wrong.
+ * They never widen the diagram or mark its edge.
  */
 export type Diagram = Readonly<{
   targets: readonly number[];
   held: readonly number[];
+  otherHandHeld: readonly number[];
   growsUpward: boolean;
 }>;
 
@@ -21,6 +24,17 @@ const keyWidth = 12;
 export function isHeldAbove(config: Diagram): boolean {
   const highestShown = maximum(keysShown(config)) ?? 0;
   return nearbyHeld(config).some((midi) => midi > highestShown);
+}
+
+/**
+ * The keys held for the other hand that a diagram marks: those among the keys it spans without
+ * any held keys, other than its targets.
+ */
+export function otherHandKeysShown(config: Diagram): number[] {
+  const baseKeys = keysShown({ ...config, held: [] });
+  return config.otherHandHeld.filter(
+    (midi) => baseKeys.includes(midi) && !config.targets.includes(midi),
+  );
 }
 
 /** The width of a diagram in pixels, including its border. */

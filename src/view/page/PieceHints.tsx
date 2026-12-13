@@ -44,19 +44,21 @@ function PieceHintsHintKeyboard({
     KeyboardDiagram.width({
       targets: hint.midis,
       held: [],
+      otherHandHeld: [],
       growsUpward: false,
     }) + hintChrome;
   const fitsBeside = box.left - baseWidth - hintMargin >= 0;
   const content = {
     targets: hint.midis,
     held: hint.held,
+    otherHandHeld: hint.otherHandHeld,
     growsUpward: !fitsBeside,
   } satisfies KeyboardDiagram.Diagram;
   const placement = hintPlacement(fitsBeside, hint.hand, box);
   return (
     <div
       role="note"
-      aria-label={`${handName(hint.hand)} hand: ${hint.midis.map(Note.name).join(", ")}`}
+      aria-label={hintLabel(hint.hand, content)}
       className={placement.className}
       style={
         {
@@ -107,6 +109,25 @@ const hintMargin = 6;
 
 /** The width a hint adds around its keyboard: padding and border on both sides. */
 const hintChrome = 10;
+
+/**
+ * The hint's text alternative: the hand and its target notes, then any notes shown as held for the
+ * other hand.
+ */
+export function hintLabel(
+  hand: Hand,
+  content: KeyboardDiagram.Diagram,
+): string {
+  const label = `${handName(hand)} hand: ${content.targets.map(Note.name).join(", ")}`;
+  const otherHandKeys = KeyboardDiagram.otherHandKeysShown(content);
+  return otherHandKeys.length === 0
+    ? label
+    : `${label}. Held for the ${handName(otherHand(hand)).toLowerCase()} hand: ${otherHandKeys.map(Note.name).join(", ")}`;
+}
+
+function otherHand(hand: Hand): Hand {
+  return hand === "RightHand" ? "LeftHand" : "RightHand";
+}
 
 function handName(hand: Hand): string {
   return hand === "RightHand" ? "Right" : "Left";
