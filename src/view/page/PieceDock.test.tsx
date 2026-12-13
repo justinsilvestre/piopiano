@@ -11,6 +11,7 @@ import { PieceDock } from "#view/page/PieceDock.tsx";
 function moreMenuOf(
   model: Piece.Model,
   noteColors: NoteColors.NoteColors = NoteColors.default_,
+  playOtherHand = true,
 ): HTMLElement {
   const store = configureStore({ reducer: (state = null) => state });
   const { container } = render(
@@ -18,11 +19,24 @@ function moreMenuOf(
       <PieceDock
         model={{ ...model, openMenu: "MoreMenu" }}
         noteColors={noteColors}
+        playOtherHand={playOtherHand}
       />
     </Provider>,
   );
   return container;
 }
+
+/** Whether the More menu shows the other hand's switch as on. */
+const otherHandShownOn = (playOtherHand: boolean) =>
+  [
+    ...moreMenuOf(
+      Piece.init(piece("Waltz")),
+      NoteColors.default_,
+      playOtherHand,
+    ).querySelectorAll('[role="switch"]'),
+  ]
+    .find((row) => row.textContent?.includes("Play the other hand"))
+    ?.getAttribute("aria-checked");
 
 /** The name of the palette the More menu shows the colors of. */
 const paletteShown = (noteColors: NoteColors.NoteColors) =>
@@ -36,6 +50,14 @@ describe("Page.PieceDock", () => {
       expect(
         paletteShown({ ...NoteColors.default_, paletteId: "bright" }),
       ).toBe("Bright palette");
+    });
+
+    it("shows the other hand's switch on while the app plays it", () => {
+      expect(otherHandShownOn(true)).toBe("true");
+    });
+
+    it("shows the other hand's switch off once it is turned off", () => {
+      expect(otherHandShownOn(false)).toBe("false");
     });
   });
 

@@ -14,9 +14,11 @@ import { PieceDockNoteColors } from "#view/page/PieceDockNoteColors.tsx";
 export function PieceDock({
   model,
   noteColors,
+  playOtherHand,
 }: {
   model: Model;
   noteColors: NoteColors;
+  playOtherHand: boolean;
 }) {
   return (
     <div
@@ -31,7 +33,11 @@ export function PieceDock({
       </div>
       {isOneHanded(model.score) ? null : <HandsControl model={model} />}
       <TempoControl model={model} />
-      <MoreMenu model={model} noteColors={noteColors} />
+      <MoreMenu
+        model={model}
+        noteColors={noteColors}
+        playOtherHand={playOtherHand}
+      />
     </div>
   );
 }
@@ -276,13 +282,15 @@ function TempoControl({ model }: { model: Model }) {
   );
 }
 
-/** Settings changed now and then: the on-screen keyboard, the zoom, and the note colors, with a way to the sound settings. */
+/** Settings changed now and then: the on-screen keyboard, the zoom, the note colors, and whether the app plays the other hand, with a way to the sound settings. */
 function MoreMenu({
   model,
   noteColors,
+  playOtherHand,
 }: {
   model: Model;
   noteColors: NoteColors;
+  playOtherHand: boolean;
 }) {
   const dispatch = useAppDispatch();
   return (
@@ -311,6 +319,7 @@ function MoreMenu({
           </button>
           <ZoomRow model={model} />
           <PieceDockNoteColors noteColors={noteColors} />
+          <OtherHandRow playOtherHand={playOtherHand} />
           <a className="menu-row" href="/settings">
             <span className="menu-row-label">Sound settings</span>
             <span className="menu-row-note">›</span>
@@ -318,6 +327,28 @@ function MoreMenu({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A switch for whether the app plays the hand the user is not practicing, in Learn and Perform modes. */
+function OtherHandRow({ playOtherHand }: { playOtherHand: boolean }) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      type="button"
+      className="menu-row"
+      // biome-ignore lint/a11y/useAriaPropsForRole: Aria.checked supplies aria-checked
+      role="switch"
+      {...Aria.checked(playOtherHand)}
+      title="When you practice one hand, the app plays the other hand"
+      onClick={() => dispatch(actions.pieceOtherHandToggled())}
+    >
+      <span className="menu-row-label">Play the other hand</span>
+      <span
+        className={clsx("switch", { "switch-on": playOtherHand })}
+        aria-hidden="true"
+      />
+    </button>
   );
 }
 

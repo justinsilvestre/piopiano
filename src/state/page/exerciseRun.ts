@@ -222,6 +222,7 @@ export function begin(session: Session, run: Run): Update<Run> {
     tempoPercent: tempoPercentFor(run),
     metronome: false,
     output: session.data.settings.soundOutput,
+    playOtherHand: session.data.settings.playOtherHand,
     now: session.now,
   } satisfies PiecePlay.Setup;
   const started = PiecePlay.startWithTolerance(

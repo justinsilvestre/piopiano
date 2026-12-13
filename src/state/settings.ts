@@ -5,11 +5,15 @@ import * as HomeList from "#state/library/homeList.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import * as Assistant from "#state/settings/assistant.ts";
 
-/** `homeList` is the list Home shows the user's pieces in, and `suggestionGrade` the grade of the pieces Home suggests. */
+/**
+ * `playOtherHand` is whether the app plays the hand the user is not practicing, in Learn and Perform modes.
+ * `homeList` is the list Home shows the user's pieces in, and `suggestionGrade` the grade of the pieces Home suggests.
+ */
 export type Settings = Readonly<{
   soundOutput: SoundOutput;
   preferredInputs: readonly string[];
   hearOwnNotes: boolean;
+  playOtherHand: boolean;
   appearance: Appearance;
   assistant: Assistant.Assistant;
   homeList: HomeList.HomeList;
@@ -32,6 +36,7 @@ export const default_: Settings = {
   soundOutput: { kind: "BuiltInSynth" },
   preferredInputs: [],
   hearOwnNotes: false,
+  playOtherHand: true,
   appearance: "System",
   assistant: Assistant.default_,
   homeList: "RecentlyPracticed",
@@ -58,6 +63,7 @@ export function encode(settings: Settings): Json {
         : `midi:${settings.soundOutput.value}`,
     preferredInputs: [...settings.preferredInputs],
     hearOwnNotes: settings.hearOwnNotes,
+    playOtherHand: settings.playOtherHand,
     appearance: appearanceToString(settings.appearance),
     assistant: Assistant.encode(settings.assistant),
     homeList: HomeList.encode(settings.homeList),
@@ -71,6 +77,7 @@ export const schema = z.object({
   soundOutput: z.string().transform(soundOutputFromString),
   preferredInputs: z.array(z.string()).catch([]),
   hearOwnNotes: z.boolean(),
+  playOtherHand: z.boolean().catch(default_.playOtherHand),
   appearance: z.string().transform(appearanceFromString),
   assistant: Assistant.schema.catch(Assistant.default_),
   homeList: HomeList.schema.catch(default_.homeList),

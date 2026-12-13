@@ -122,6 +122,8 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_KEYBOARD_TOGGLED }) as const,
   pieceNoteColorsToggled: () =>
     ({ type: ActionType.PIECE_NOTE_COLORS_TOGGLED }) as const,
+  pieceOtherHandToggled: () =>
+    ({ type: ActionType.PIECE_OTHER_HAND_TOGGLED }) as const,
   pieceScreenKeyPressed: (midi: number) =>
     ({ type: ActionType.PIECE_SCREEN_KEY_PRESSED, midi }) as const,
   pieceScreenKeyReleased: (midi: number) =>

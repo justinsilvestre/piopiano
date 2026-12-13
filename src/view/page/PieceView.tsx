@@ -65,6 +65,7 @@ export function PieceView({
         <PieceDock
           model={model}
           noteColors={session.data.settings.noteColors}
+          playOtherHand={session.data.settings.playOtherHand}
         />
       </div>
     </main>
