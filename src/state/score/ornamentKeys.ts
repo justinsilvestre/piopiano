@@ -11,10 +11,19 @@ const SIDES = {
 } as const satisfies Record<Ornament, readonly number[]>;
 
 /**
- * The keys a note's ornament adds besides the note's own: those a half step and a whole step away on the ornament's side.
- * Grace notes and plain notes add none.
+ * The keys a note's ornament adds besides the note's own:
+ * those a half step and a whole step away on the side of its trill, mordent, or turn, and those of the grace notes that ornament it.
  */
 export function ornamentKeysOf(note: Note): readonly number[] {
+  const graceKeys = note.graceMidis.filter((midi) => midi !== note.midi);
+  return [...new Set([...ornamentStartKeysOf(note), ...graceKeys])];
+}
+
+/**
+ * The keys besides a note's own whose strike may begin the note: those a half step and a whole step away on the side of its trill, mordent, or turn.
+ * Grace notes come before the note they ornament, so their keys do not begin it.
+ */
+export function ornamentStartKeysOf(note: Note): readonly number[] {
   if (note.ornament === undefined) return [];
   return SIDES[note.ornament].flatMap((side) => [
     note.midi + side,

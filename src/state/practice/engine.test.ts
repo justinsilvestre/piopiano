@@ -1,5 +1,6 @@
 import {
   chord,
+  graced,
   lasting,
   note,
   ornamented,
@@ -554,6 +555,70 @@ describe("Practice.Engine", () => {
         kind: "WrongNote",
         value: 61,
       });
+    });
+  });
+
+  describe("when grace notes lead into a note", () => {
+    /** A G4, then an eighth A4 led into by a grace B4 over a left-hand chord of F♯3 and C4 led into by a grace E3, then a G4. */
+    const steps: readonly Step[] = [
+      step(0, 0, [note("RightHand", 67)]),
+      step(1, 0.25, [
+        graced([71], lasting(0.125, "RightHand", 69)),
+        ...chord("LeftHand", [54, 60]).map((each) => graced([52], each)),
+      ]),
+      step(2, 0.375, [note("RightHand", 67)]),
+    ];
+
+    function afterPresses(midis: readonly number[]) {
+      let engine = Engine.start("Both", steps);
+      for (const midi of midis) engine = pressed(untimed, midi, engine);
+      return engine;
+    }
+
+    it("ignores the grace key struck before the note", () => {
+      expect(eventOf(untimed, 71, afterPresses([67]))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("ignores the grace key struck together with the note", () => {
+      expect(eventOf(untimed, 71, afterPresses([67, 69]))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("ignores a left-hand grace key", () => {
+      expect(eventOf(untimed, 52, afterPresses([67]))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("completes the step with the note's own keys after the grace key", () => {
+      expect(eventOf(untimed, 60, afterPresses([67, 71, 69, 54])).kind).toEqual(
+        "Advanced",
+      );
+    });
+
+    it("ignores the grace key at the step where the note ends", () => {
+      expect(eventOf(untimed, 71, afterPresses([67, 69, 54, 60]))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("counts the grace key as wrong at the step before the note", () => {
+      expect(eventOf(untimed, 71, afterPresses([]))).toEqual({
+        kind: "WrongNote",
+        value: 71,
+      });
+    });
+
+    it("ignores a grace key written at the end of a measure, struck before the next note", () => {
+      const endOfMeasure = [
+        step(0, 0, [graced([74], note("RightHand", 67))]),
+        step(1, 0.25, [note("RightHand", 72)]),
+      ];
+      const engine = pressed(untimed, 67, Engine.start("Both", endOfMeasure));
+      expect(eventOf(untimed, 74, engine)).toEqual({ kind: "Ignored" });
     });
   });
 
