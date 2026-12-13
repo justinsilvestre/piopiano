@@ -119,6 +119,7 @@ export function lasting(wholeNotes: number, hand: Hand, midi: number): Note {
     tuplet: undefined,
     articulations: [],
     ornament: undefined,
+    graceMidis: [],
     octaveShift: 0,
     isSpread: false,
     tremolo: undefined,
@@ -146,6 +147,11 @@ export function articulated(
 
 export function ornamented(ornament: Ornament, given: Note): Note {
   return { ...given, ornament };
+}
+
+/** A note led into by grace notes on the given keys. */
+export function graced(graceMidis: readonly number[], given: Note): Note {
+  return { ...given, ornament: "GraceNotes", graceMidis };
 }
 
 export function tied(hand: Hand, midi: number): Note {

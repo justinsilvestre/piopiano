@@ -23,6 +23,7 @@ const note = z.looseObject({
   value: z.string(),
   dots: z.number(),
   articulations: z.array(z.unknown()),
+  graceMidis: z.array(z.number()),
   octaveShift: z.number(),
   isSpread: z.boolean(),
 });

@@ -70,16 +70,19 @@ export function articulationsOf(entry: VoiceEntry): Articulation[] {
 export function ornamentOf(entry: VoiceEntry): Ornament | undefined {
   const ornament = entry.OrnamentContainer?.GetOrnament;
   if (ornament !== undefined) return ORNAMENTS.get(ornament);
-  return isPrecededByGraceNotes(entry) ? "GraceNotes" : undefined;
+  return graceEntriesOf(entry).some((grace) => !grace.GraceAfterMainNote)
+    ? "GraceNotes"
+    : undefined;
 }
 
-function isPrecededByGraceNotes(entry: VoiceEntry): boolean {
+/**
+ * The grace notes in the same voice that ornament a voice entry: those written just before it,
+ * and those written after it at the end of its measure.
+ */
+export function graceEntriesOf(entry: VoiceEntry): VoiceEntry[] {
   const neighbors = entry.ParentSourceStaffEntry?.VoiceEntries ?? [];
-  return neighbors.some(
-    (other) =>
-      other.IsGrace &&
-      !other.GraceAfterMainNote &&
-      other.ParentVoice === entry.ParentVoice,
+  return neighbors.filter(
+    (other) => other.IsGrace && other.ParentVoice === entry.ParentVoice,
   );
 }
 

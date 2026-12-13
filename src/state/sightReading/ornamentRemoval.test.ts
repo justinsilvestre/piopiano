@@ -1,4 +1,4 @@
-import { note, step } from "#state/fixtures.ts";
+import { graced, note, step } from "#state/fixtures.ts";
 import type { Ornament } from "#state/score/notation.ts";
 import type { Note, Tremolo } from "#state/score/step.ts";
 import * as OrnamentRemoval from "#state/sightReading/ornamentRemoval.ts";
@@ -27,6 +27,16 @@ describe("SightReading.OrnamentRemoval", () => {
           .flatMap((each) => each.notes)
           .map((each) => each.tremolo),
       ).toEqual([undefined]);
+    });
+
+    it("takes away the keys of grace notes", () => {
+      expect(
+        OrnamentRemoval.steps([
+          step(0, 0, [graced([62], note("RightHand", 60))]),
+        ])
+          .flatMap((each) => each.notes)
+          .map((each) => each.graceMidis),
+      ).toEqual([[]]);
     });
   });
 
