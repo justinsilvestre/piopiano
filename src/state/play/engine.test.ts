@@ -531,8 +531,8 @@ describe("Play.Engine", () => {
       ] as const satisfies readonly (readonly [Step, number])[];
       const engine = strike([[1.0, 67]], startBoth(endOfMeasure));
       expect(eventOf(1.45, 74, engine)).toEqual({ kind: "Ignored" });
-      });
     });
+  });
 
   describe("when one hand is scored alone", () => {
     /** A right-hand note, a left-hand note alone, and a right-hand note, due at 1, 1.5, and 2 seconds, over a left-hand half note. */
