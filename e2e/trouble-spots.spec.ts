@@ -38,7 +38,7 @@ function outlinedMeasures(page: Page) {
   return page.locator(".score-sheet-measure.has-mistakes");
 }
 
-test("a Learn run with wrong notes names their measures and outlines them on the score", async ({
+test("a Learn run with wrong notes outlines their measures on the score", async ({
   page,
 }) => {
   await addPieces(page, littleStudy);
@@ -49,7 +49,6 @@ test("a Learn run with wrong notes names their measures and outlines them on the
     for (const midi of chord) await play(page, midi);
 
   const summary = page.getByRole("dialog", { name: "Learn summary" });
-  await expect(summary.getByText("Mistakes in measures 1 and 3")).toBeVisible();
   await summary.getByRole("button", { name: "Close" }).click();
 
   await expect(
@@ -105,7 +104,6 @@ test("a trouble spot is practiced with the hand that stumbled, then both hands, 
   ]);
 
   const summary = page.getByRole("dialog", { name: "Learn summary" });
-  await expect(summary.getByText("Mistakes in measures 5 and 6")).toBeVisible();
   await summary.getByRole("button", { name: "Close" }).click();
   await page
     .getByRole("button", { name: "Practice measures 4–6 with the right hand" })

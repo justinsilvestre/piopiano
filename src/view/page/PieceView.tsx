@@ -7,6 +7,7 @@ import type { Model, Practice, ScoreInfo } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
+import { activeAttempts } from "#state/page/pieceSections.ts";
 import {
   practiceAction,
   type SummaryAction,
@@ -67,6 +68,7 @@ export function PieceView({
         <KeyboardPanel session={session} model={model} />
         <PieceDock
           model={model}
+          attempts={activeAttempts(session, model)}
           noteColors={session.data.settings.noteColors}
           playOtherHand={session.data.settings.playOtherHand}
         />

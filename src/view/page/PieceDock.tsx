@@ -4,19 +4,34 @@ import { actions } from "#state/app/appAction.ts";
 import type { NoteColors } from "#state/noteColors.ts";
 import type { Mode, Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
-import { isLoaded, isOneHanded } from "#state/page/pieceDock.ts";
+import {
+  type HandMedal,
+  handMedal,
+  isLoaded,
+  isOneHanded,
+} from "#state/page/pieceDock.ts";
+import type { Attempt } from "#state/progress/attempt.ts";
+import * as Score from "#state/progress/score.ts";
 import type { Hands } from "#state/score/hand.ts";
+import * as Hand from "#state/score/hand.ts";
 import * as Aria from "#state/ui/aria.ts";
+import * as Medal from "#state/ui/medal.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { PieceDockNoteColors } from "#view/page/PieceDockNoteColors.tsx";
+import { MedalBadge } from "#view/ui/Medal.tsx";
 
-/** The controls docked at the bottom of the score view: the transport joined with the current mode, the hands, the tempo with the metronome, and a menu of less-used settings. */
+/**
+ * The controls docked at the bottom of the score view: the transport joined with the current mode, the hands, the tempo with the metronome, and a menu of less-used settings.
+ * `attempts` are those of the selected section or the whole piece, for the medals each hand has earned on its own.
+ */
 export function PieceDock({
   model,
+  attempts,
   noteColors,
   playOtherHand,
 }: {
   model: Model;
+  attempts: readonly Attempt[];
   noteColors: NoteColors;
   playOtherHand: boolean;
 }) {
@@ -31,7 +46,9 @@ export function PieceDock({
         <TransportButtons model={model} />
         <ModeControl model={model} />
       </div>
-      {isOneHanded(model.score) ? null : <HandsControl model={model} />}
+      {isOneHanded(model.score) ? null : (
+        <HandsControl model={model} attempts={attempts} />
+      )}
       <TempoControl model={model} />
       <MoreMenu
         model={model}
@@ -199,7 +216,14 @@ const handsOptions = [
   ["RightOnly", "Right"],
 ] as const;
 
-function HandsControl({ model }: { model: Model }) {
+/** Left, Both, or Right, with a small medal on Left and Right when that hand alone has earned one. */
+function HandsControl({
+  model,
+  attempts,
+}: {
+  model: Model;
+  attempts: readonly Attempt[];
+}) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: the DOM must match the original markup
     <div className="segmented" role="group" aria-label="Hands">
@@ -209,6 +233,11 @@ function HandsControl({ model }: { model: Model }) {
           current={model.hands}
           hands={hands}
           label={label}
+          medal={
+            hands === "Both"
+              ? undefined
+              : handMedal(model.mode, hands, attempts)
+          }
         />
       ))}
     </div>
@@ -219,19 +248,32 @@ function HandsButton({
   current,
   hands,
   label,
+  medal,
 }: {
   current: Hands;
   hands: Hands;
   label: string;
+  medal: HandMedal | undefined;
 }) {
   const dispatch = useAppDispatch();
+  const description =
+    medal === undefined
+      ? undefined
+      : `${Hand.handsLabel(hands)}, ${Medal.label(medal.mode, medal.score)}`;
   return (
     <button
-      className={clsx("button", { "button-selected": current === hands })}
+      className={clsx("button", "hands-button", {
+        "button-selected": current === hands,
+      })}
       {...Aria.pressed(current === hands)}
+      aria-label={description}
+      title={description}
       onClick={() => dispatch(actions.pieceHandsChosen(hands))}
     >
       {label}
+      {medal === undefined ? null : (
+        <MedalBadge mode={medal.mode} earned={Score.medal(medal.score)} />
+      )}
     </button>
   );
 }

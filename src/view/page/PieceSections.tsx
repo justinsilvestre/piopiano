@@ -12,15 +12,11 @@ import {
   keyAbove,
   rangeLabel,
   sectionAttempts,
-  showsHandLine,
   showsKey,
 } from "#state/page/pieceSections.ts";
 import type { Suggested } from "#state/page/sectionSuggestions.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
-import type { Attempt } from "#state/progress/attempt.ts";
 import * as Score from "#state/progress/score.ts";
-import type { Hands } from "#state/score/hand.ts";
-import * as Hand from "#state/score/hand.ts";
 import type { ChosenKey } from "#state/score/key.ts";
 import * as Key from "#state/score/key.ts";
 import * as Session from "#state/session.ts";
@@ -261,66 +257,40 @@ function OutlineRow({
   const attempts = sectionAttempts(session, model, section.id);
   const [chosen, workedOut] = Piece.sectionKeySources(model, section);
   return (
-    <>
-      <li className={clsx("outline-row", { "outline-selected": selected })}>
-        <button
-          className="outline-select"
-          style={{ paddingLeft: `${12 + 16 * row.depth}px` }}
-          {...Aria.pressed(selected)}
-          onClick={() =>
-            dispatch(
-              actions.pieceSectionSelected(isWhole ? undefined : section.id),
-            )
-          }
-        >
-          <span className="section-name">{section.name}</span>
-          <span className="section-range">
-            {rangeLabel(section.startMeasure, section.endMeasure)}
-          </span>
-        </button>
-        <span className="outline-key">
-          {showsKey(model, section, above) ? (
-            <SectionKeyLabel
-              model={model}
-              chosen={chosen}
-              workedOut={workedOut}
-            />
-          ) : null}
+    <li className={clsx("outline-row", { "outline-selected": selected })}>
+      <button
+        className="outline-select"
+        style={{ paddingLeft: `${12 + 16 * row.depth}px` }}
+        {...Aria.pressed(selected)}
+        onClick={() =>
+          dispatch(
+            actions.pieceSectionSelected(isWhole ? undefined : section.id),
+          )
+        }
+      >
+        <span className="section-name">{section.name}</span>
+        <span className="section-range">
+          {rangeLabel(section.startMeasure, section.endMeasure)}
         </span>
-        <MedalColumns scores={Score.shown("Both", attempts)} />
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className="outline-more"
-          aria-label={`Details of ${section.name}`}
-          onClick={() =>
-            dispatch(actions.pieceSectionDetailsOpened(section.id))
-          }
-        >
-          ⋯
-        </button>
-      </li>
-      {(["LeftOnly", "RightOnly"] as const).map((hands) => (
-        <HandLine key={hands} attempts={attempts} hands={hands} />
-      ))}
-    </>
-  );
-}
-
-/** A line for one hand under a section, when that hand alone has scored higher than both hands in either mode. */
-function HandLine({
-  attempts,
-  hands,
-}: {
-  attempts: readonly Attempt[];
-  hands: Hands;
-}) {
-  if (!showsHandLine(attempts, hands)) return null;
-  return (
-    <li className="outline-row outline-hand">
-      <span className="outline-hand-name">{Hand.handsLabel(hands)}</span>
-      <span />
-      <MedalColumns scores={Score.shown(hands, attempts)} />
-      <span />
+      </button>
+      <span className="outline-key">
+        {showsKey(model, section, above) ? (
+          <SectionKeyLabel
+            model={model}
+            chosen={chosen}
+            workedOut={workedOut}
+          />
+        ) : null}
+      </span>
+      <MedalColumns scores={Score.shown("Both", attempts)} />
+      {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
+      <button
+        className="outline-more"
+        aria-label={`Details of ${section.name}`}
+        onClick={() => dispatch(actions.pieceSectionDetailsOpened(section.id))}
+      >
+        ⋯
+      </button>
     </li>
   );
 }

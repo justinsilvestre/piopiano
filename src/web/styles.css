@@ -1813,15 +1813,6 @@ score-sheet {
   cursor: pointer;
 }
 
-.outline-hand {
-  color: var(--color-muted);
-  font-size: 0.9rem;
-}
-
-.outline-hand-name {
-  padding-left: 28px;
-}
-
 .section-menu-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2120,11 +2111,6 @@ score-sheet {
   flex: 0 0 auto;
 }
 
-.summary-mistakes {
-  margin: 12px 0 0;
-  text-align: center;
-}
-
 .summary-breakdown {
   margin: 12px 0 0;
   padding-top: 10px;
@@ -2169,6 +2155,21 @@ score-sheet {
   mask:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z'/%3E%3C/svg%3E")
     center / contain no-repeat;
+}
+
+/* A hand's own medal, kept small so that the hands button stays compact. */
+.hands-button {
+  gap: 4px;
+}
+
+.hands-button .medal {
+  width: 16px;
+  height: 16px;
+}
+
+.hands-button .medal-icon {
+  width: 9px;
+  height: 9px;
 }
 
 .medal-percent-none {

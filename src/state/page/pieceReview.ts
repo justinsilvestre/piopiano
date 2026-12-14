@@ -1,6 +1,5 @@
 /** The mistakes shown on the score after a run, or for a past attempt chosen in a section's history. */
 
-import { range } from "#core/basics.ts";
 import { sortBy } from "#core/compare.ts";
 import { toList } from "#core/dict.ts";
 import type { Json } from "#core/json.ts";
@@ -14,7 +13,6 @@ import {
   writtenPitch,
 } from "#state/score/playedKeySpelling.ts";
 import type { Note, Step } from "#state/score/step.ts";
-import * as Format from "#state/ui/format.ts";
 
 /** The mistakes of one run, with the hands it was played with and the steps it went over. */
 export type Review = Readonly<{
@@ -66,33 +64,6 @@ export function mistakeMeasuresAttribute(review: Review | undefined): string {
     : measureCounts(review)
         .map(([measure, count]) => `${measure}:${count}`)
         .join(",");
-}
-
-/**
- * Where the mistakes were made, as in "Mistakes in measures 5–7 and 12", or `undefined` when there were none.
- * Three or more consecutive measures are named as a range.
- */
-export function measuresSentence(review: Review): string | undefined {
-  const measures = measureCounts(review).map(([measure]) => measure);
-  if (measures.length === 0) return undefined;
-  const ranges = consecutiveRuns(measures).flatMap(([first, last]) =>
-    last - first >= 2
-      ? [`${first}–${last}`]
-      : range(first, last).map((measure) => String(measure)),
-  );
-  return `Mistakes in ${measures.length === 1 ? "measure" : "measures"} ${Format.joinWithAnd(ranges)}`;
-}
-
-/** Ascending numbers grouped into runs of consecutive numbers, each given by its first and last number. */
-function consecutiveRuns(numbers: readonly number[]): [number, number][] {
-  const runs: [number, number][] = [];
-  for (const number of numbers) {
-    const previous = runs.at(-1);
-    if (previous !== undefined && previous[1] === number - 1)
-      previous[1] = number;
-    else runs.push([number, number]);
-  }
-  return runs;
 }
 
 /**
