@@ -7,11 +7,13 @@ export function LibrarySortMenu({
   onToggle,
   onChoose,
   current,
+  withOwnPieces,
   isOpen,
 }: {
   onToggle: () => void;
   onChoose: (sort: Sort.Sort) => void;
   current: Sort.Sort;
+  withOwnPieces: boolean;
   isOpen: boolean;
 }) {
   return (
@@ -29,7 +31,7 @@ export function LibrarySortMenu({
       </button>
       {isOpen ? (
         <div className="library-sort-menu" role="menu" aria-label="Sort">
-          {Sort.all.map((sort) => (
+          {Sort.offered(withOwnPieces, current).map((sort) => (
             <Option
               key={sort}
               onChoose={onChoose}

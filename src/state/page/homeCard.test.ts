@@ -19,6 +19,7 @@ const found: PieceRow.Context = {
   membership: new Map(),
   zone: Time.utc,
   now: day(20),
+  showsDateAdded: false,
 };
 
 describe("Page.HomeCard", () => {

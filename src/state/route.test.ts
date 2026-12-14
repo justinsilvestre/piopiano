@@ -106,6 +106,23 @@ describe("Route", () => {
       ).toEqual("/library?grade=initial&sort=title");
     });
 
+    it("names the sort by date added", () => {
+      expect(
+        Route.toPath({
+          kind: "LibraryRoute",
+          ...{ ...defaultQuery, sort: "DateAdded" },
+        }),
+      ).toEqual("/library?sort=added");
+    });
+
+    it("leads back to the library sorted by date added", () => {
+      const query: LibraryQuery = { ...defaultQuery, sort: "DateAdded" };
+      expect(roundTrip({ kind: "LibraryRoute", ...query })).toEqual({
+        kind: "LibraryRoute",
+        ...query,
+      });
+    });
+
     it("leads back to Home", () => {
       expect(roundTrip({ kind: "HomeRoute" })).toEqual({ kind: "HomeRoute" });
     });

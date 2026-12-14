@@ -91,7 +91,7 @@ function CollectionContent({
   );
   const index = Facets.index(session.collections, grades, present);
   const matching = Facets.matching(query.selection, index);
-  const found = PieceRow.context(session, grades, progress);
+  const found = PieceRow.context(session, grades, progress, query.sort);
   const sharedCredit = Sort.collections(sortLookups, "SetOrder", present)[0]
     ?.sharedCredit;
   return (
@@ -124,6 +124,7 @@ function CollectionContent({
             dispatch(actions.collectionQueryChosen({ ...query, sort }))
           }
           current={query.sort}
+          withOwnPieces={false}
           isOpen={model.sortMenuOpen}
         />
       </div>

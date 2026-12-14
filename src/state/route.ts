@@ -320,6 +320,8 @@ function sortSlug(sort: Sort.Sort): string {
       return "practiced";
     case "RecentlyOpened":
       return "opened";
+    case "DateAdded":
+      return "added";
     case "BestScores":
       return "best";
     case "Grade":

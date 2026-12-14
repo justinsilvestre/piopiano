@@ -1,6 +1,7 @@
 import type { Collection } from "#state/library/collection.ts";
 import type { Piece } from "#state/library/piece.ts";
 import {
+  addedAt,
   arrangedBy,
   builtIn,
   by,
@@ -117,11 +118,26 @@ describe("Library.Sort", () => {
         "Collection order",
         "Recently practiced",
         "Recently opened",
+        "Date added",
         "Best scores",
         "Grade",
         "Title",
         "Composer",
       ]);
+    });
+  });
+
+  describe("offered", () => {
+    it("offers every sort where the user's own pieces may be listed", () => {
+      expect(Sort.offered(true, "SetOrder")).toEqual(Sort.all);
+    });
+
+    it("leaves out the date added where only built-in pieces are listed", () => {
+      expect(Sort.offered(false, "SetOrder")).not.toContain("DateAdded");
+    });
+
+    it("keeps the date added when it is the current sort", () => {
+      expect(Sort.offered(false, "DateAdded")).toContain("DateAdded");
     });
   });
 
@@ -163,6 +179,17 @@ describe("Library.Sort", () => {
         "Minuet",
         "Noel",
         "Carol",
+      ]);
+    });
+
+    it("by date added puts the latest added first and built-in pieces after them in set order", () => {
+      const older = openedAt(900, addedAt(100, piece("Older")));
+      const newer = addedAt(200, piece("Newer"));
+      expect(titles("DateAdded", [march, older, minuet, newer])).toEqual([
+        "Newer",
+        "Older",
+        "Minuet",
+        "March",
       ]);
     });
 

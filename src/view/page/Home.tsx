@@ -33,7 +33,7 @@ export function Home({
     progress.size === 0;
   const rows = {
     session,
-    found: PieceRow.context(session, grades, progress),
+    found: PieceRow.context(session, grades, progress, undefined),
     own: model.own,
   };
   return (

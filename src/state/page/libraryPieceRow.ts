@@ -7,24 +7,31 @@ import * as Collection from "#state/library/collection.ts";
 import * as Genre from "#state/library/genre.ts";
 import * as Period from "#state/library/period.ts";
 import * as Piece from "#state/library/piece.ts";
+import type { Sort } from "#state/library/sort.ts";
 import type { PieceProgress } from "#state/progress/pieceProgress.ts";
 import type { Session } from "#state/session.ts";
 import type { PieceGrade } from "#state/sightReading/pieceGrade.ts";
 import * as Format from "#state/ui/format.ts";
 
-/** What the rows look up, built once for each view. `membership` gives the collection of each built-in piece. */
+/**
+ * What the rows look up, built once for each view. `membership` gives the collection of each built-in piece.
+ * `showsDateAdded` is set when the list is sorted by date added, so that the rows of the user's own pieces give that date.
+ */
 export type Context = Readonly<{
   grades: ReadonlyMap<string, PieceGrade>;
   progress: ReadonlyMap<string, PieceProgress>;
   membership: ReadonlyMap<string, Collection.Collection>;
   zone: Zone;
   now: Posix;
+  showsDateAdded: boolean;
 }>;
 
+/** The context of a view whose list is in the given sort, if it has one. */
 export function context(
   session: Session,
   grades: ReadonlyMap<string, PieceGrade>,
   progress: ReadonlyMap<string, PieceProgress>,
+  sort: Sort | undefined,
 ): Context {
   return {
     grades,
@@ -32,6 +39,7 @@ export function context(
     membership: Collection.membership(session.collections),
     zone: session.zone,
     now: session.now,
+    showsDateAdded: sort === "DateAdded",
   };
 }
 
@@ -69,22 +77,34 @@ export function details(from: string | undefined, piece: Piece.Piece): string {
   return [from, genre, period].filter((part) => part !== undefined).join(" · ");
 }
 
-/** The practice time and the day of the last practice, or else the day the piece was last opened, or else the day it was added, if it was. */
+/** The practice time, if the piece was practiced, and the day that matters most for the list. */
 export function whenParts(
-  zone: Zone,
-  now: Posix,
+  found: Context,
   progress: PieceProgress | undefined,
   piece: Piece.Piece,
 ): readonly string[] {
-  if (progress !== undefined)
-    return [
-      Format.practiceTime(progress.practiceMs),
-      Format.shortDay(zone, now, progress.lastPracticedAt),
-    ];
-  const day = (time: Posix) => lowerRelative(Format.shortDay(zone, now, time));
-  if (Piece.wasOpened(piece)) return [`Opened ${day(piece.lastOpenedAt)}`];
-  if (piece.addedAt === 0) return [];
-  return [`Added ${day(piece.addedAt)}`];
+  const time =
+    progress === undefined ? [] : [Format.practiceTime(progress.practiceMs)];
+  return [...time, ...dayPart(found, progress, piece)];
+}
+
+/**
+ * The day the piece was added, in a list sorted by date added.
+ * Otherwise the day of the last practice, or else the day the piece was last opened, or else the day it was added, if it was.
+ */
+function dayPart(
+  found: Context,
+  progress: PieceProgress | undefined,
+  piece: Piece.Piece,
+): readonly string[] {
+  const day = (time: Posix) => Format.shortDay(found.zone, found.now, time);
+  const added =
+    piece.addedAt === 0 ? [] : [`Added ${lowerRelative(day(piece.addedAt))}`];
+  if (found.showsDateAdded && added.length > 0) return added;
+  if (progress !== undefined) return [day(progress.lastPracticedAt)];
+  if (Piece.wasOpened(piece))
+    return [`Opened ${lowerRelative(day(piece.lastOpenedAt))}`];
+  return added;
 }
 
 function lowerRelative(day: string): string {
