@@ -4,7 +4,6 @@ import {
   type Model,
   summaryMainActionId,
 } from "#state/page/piece.ts";
-import { measuresSentence } from "#state/page/pieceReview.ts";
 import {
   learnBreakdown,
   note,
@@ -75,8 +74,6 @@ function Card({
   const dispatch = useAppDispatch();
   const { mode } = lastRun.attempt;
   const score = Score.ofAttempt(lastRun.attempt);
-  const mistakes =
-    model.review === undefined ? undefined : measuresSentence(model.review);
   const progressLine = progress(lastRun, score);
   const noteLine = note(model);
   return (
@@ -96,9 +93,6 @@ function Card({
           <p className="medal-target">{target(score)}</p>
         </div>
       </div>
-      {mistakes === undefined ? null : (
-        <p className="summary-mistakes">{mistakes}</p>
-      )}
       <p className="summary-breakdown">{breakdown}</p>
       {noteLine === undefined ? null : (
         <p className="summary-note">{noteLine}</p>

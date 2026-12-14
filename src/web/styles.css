@@ -2113,11 +2113,6 @@ score-sheet {
   flex: 0 0 auto;
 }
 
-.summary-mistakes {
-  margin: 12px 0 0;
-  text-align: center;
-}
-
 .summary-breakdown {
   margin: 12px 0 0;
   padding-top: 10px;

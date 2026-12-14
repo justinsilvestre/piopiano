@@ -37,42 +37,6 @@ describe("PieceReview.mistakeMeasuresAttribute", () => {
   });
 });
 
-describe("PieceReview.measuresSentence", () => {
-  it("names one measure", () => {
-    expect(PieceReview.measuresSentence(review([wrongAt(5)]))).toBe(
-      "Mistakes in measure 2",
-    );
-  });
-
-  it("names several measures in order", () => {
-    expect(
-      PieceReview.measuresSentence(
-        review([wrongAt(12), wrongAt(0), wrongAt(5)]),
-      ),
-    ).toBe("Mistakes in measures 1, 2, and 4");
-  });
-
-  it("joins three or more consecutive measures into a range", () => {
-    expect(
-      PieceReview.measuresSentence(
-        review([wrongAt(0), wrongAt(4), wrongAt(8)]),
-      ),
-    ).toBe("Mistakes in measures 1–3");
-  });
-
-  it("names ranges and single measures together", () => {
-    expect(
-      PieceReview.measuresSentence(
-        review([wrongAt(0), wrongAt(4), wrongAt(8), wrongAt(20)]),
-      ),
-    ).toBe("Mistakes in measures 1–3 and 6");
-  });
-
-  it("says nothing for a run without mistakes", () => {
-    expect(PieceReview.measuresSentence(review([]))).toBeUndefined();
-  });
-});
-
 describe("PieceReview.firstMeasure", () => {
   it("is the lowest-numbered measure with mistakes", () => {
     expect(PieceReview.firstMeasure(review([wrongAt(12), wrongAt(5)]))).toBe(2);
