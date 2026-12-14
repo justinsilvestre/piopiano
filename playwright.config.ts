@@ -4,8 +4,12 @@ import { defineConfig, devices } from "@playwright/test";
  * Pages that exist only in development builds, such as the galleries under /dev, are tested against a dev server of their own.
  * It is never reused, so that a dev server already running from another checkout is not tested by mistake.
  */
-const devServerPort = 5199;
+const devServerPort = Number(process.env.E2E_DEV_PORT ?? 5199);
 const devServerUrl = `http://localhost:${devServerPort}`;
+
+/** Separate checkouts that run end-to-end tests at the same time each set their own E2E_PREVIEW_PORT, so that none tests another's build. */
+const previewPort = Number(process.env.E2E_PREVIEW_PORT ?? 4173);
+const previewUrl = `http://localhost:${previewPort}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,7 +18,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:4173", trace: "on-first-retry" },
+  use: { baseURL: previewUrl, trace: "on-first-retry" },
   projects: [
     {
       name: "chromium",
@@ -29,8 +33,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm run build && npm run preview",
-      url: "http://localhost:4173",
+      command: `npm run build && npm run preview -- --port ${previewPort} --strictPort`,
+      url: previewUrl,
       reuseExistingServer: !process.env.CI,
     },
     {
