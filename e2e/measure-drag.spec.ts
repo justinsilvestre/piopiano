@@ -190,3 +190,53 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".section-bar-name")).toHaveText("Whole piece");
   });
 });
+
+/** A point in the gap between the line of music holding the given measure and the line below it, level with the measure. */
+async function gapBelowLineOf(page: Page, measure: number) {
+  const below = await firstMeasureOnNextLine(page, measure);
+  const upper = await page
+    .locator(`.score-sheet-measure[data-measure="${measure}"]`)
+    .boundingBox();
+  const lower = await page
+    .locator(`.score-sheet-measure[data-measure="${below}"]`)
+    .boundingBox();
+  if (!upper || !lower) throw new Error("A line of music is not on the page");
+  return {
+    x: upper.x + upper.width / 2,
+    y: (upper.y + upper.height + lower.y) / 2,
+  };
+}
+
+async function selectedText(page: Page) {
+  return page.evaluate(() => window.getSelection()?.toString());
+}
+
+test.describe("dragging with a mouse", () => {
+  test("from between two lines of music across the score selects no text", async ({
+    page,
+  }) => {
+    await openLittleRondo(page);
+    const from = await gapBelowLineOf(page, 1);
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 500, from.y, { steps: 8 });
+    await page.mouse.up();
+
+    expect(await selectedText(page)).toBe("");
+  });
+
+  test("across the piece's title still selects it", async ({ page }) => {
+    await openLittleRondo(page);
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    if (!title) throw new Error("The title is not on the page");
+    const middle = title.y + title.height / 2;
+
+    await page.mouse.move(title.x + 1, middle);
+    await page.mouse.down();
+    await page.mouse.move(title.x + title.width - 1, middle, { steps: 8 });
+    await page.mouse.up();
+
+    expect(await selectedText(page)).toContain("Little Rondo");
+  });
+});
