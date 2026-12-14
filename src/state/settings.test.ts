@@ -113,6 +113,25 @@ describe("Settings", () => {
     );
   });
 
+  it("reads settings stored before the piece mode as Listen", () => {
+    expect(
+      parseJson(
+        Settings.schema.transform((settings) => settings.pieceMode),
+        storedBeforeTheAssistant,
+      ),
+    ).toEqual(ok("Listen"));
+  });
+
+  it("reads back the piece mode", () => {
+    const settings: Settings.Settings = {
+      ...Settings.default_,
+      pieceMode: "Learn",
+    };
+    expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
+      ok(settings),
+    );
+  });
+
   describe("Settings.Assistant.isReady", () => {
     it("is false while the assistant is off, even with a server and model", () => {
       expect(

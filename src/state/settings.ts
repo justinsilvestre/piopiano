@@ -4,10 +4,12 @@ import type { Json } from "#core/json.ts";
 import * as HomeList from "#state/library/homeList.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import * as Assistant from "#state/settings/assistant.ts";
+import * as PieceMode from "#state/settings/pieceMode.ts";
 
 /**
  * `playOtherHand` is whether the app plays the hand the user is not practicing, in Learn and Perform modes.
  * `homeList` is the list Home shows the user's pieces in, and `suggestionGrade` the grade of the pieces Home suggests.
+ * `pieceMode` is the mode the user last chose on a piece page.
  */
 export type Settings = Readonly<{
   soundOutput: SoundOutput;
@@ -19,6 +21,7 @@ export type Settings = Readonly<{
   homeList: HomeList.HomeList;
   suggestionGrade: SuggestionGrade;
   noteColors: NoteColors.NoteColors;
+  pieceMode: PieceMode.PieceMode;
 }>;
 
 /** Either the grade the app works out from the user's progress, or one the user chose, from 0 (Initial) up. */
@@ -42,6 +45,7 @@ export const default_: Settings = {
   homeList: "RecentlyPracticed",
   suggestionGrade: { kind: "WorkedOut" },
   noteColors: NoteColors.default_,
+  pieceMode: PieceMode.default_,
 };
 
 /** Puts an input first among the ones the user prefers. */
@@ -69,6 +73,7 @@ export function encode(settings: Settings): Json {
     homeList: HomeList.encode(settings.homeList),
     suggestionGrade: encodeSuggestionGrade(settings.suggestionGrade),
     noteColors: NoteColors.encode(settings.noteColors),
+    pieceMode: PieceMode.encode(settings.pieceMode),
   };
 }
 
@@ -83,6 +88,7 @@ export const schema = z.object({
   homeList: HomeList.schema.catch(default_.homeList),
   suggestionGrade: suggestionGradeSchema().catch({ kind: "WorkedOut" }),
   noteColors: NoteColors.schema.catch(NoteColors.default_),
+  pieceMode: PieceMode.schema.catch(PieceMode.default_),
 }) satisfies z.ZodType<Settings>;
 
 /** A chosen grade is stored as its number, and the worked-out grade as "worked out". */

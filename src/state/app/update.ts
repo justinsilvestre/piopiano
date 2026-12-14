@@ -602,7 +602,7 @@ function applyPieceRequest(
       return keyReleased(untimed, request.midi, model);
 
     case "ModeRemembered":
-      return updated({ ...model, pieceMode: request.mode });
+      return rememberMode(request.mode, model);
 
     case "WholeRunFinished":
       return recordScoreRun(request.attempt, model);
@@ -782,7 +782,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
               ...model,
               route,
               piece: PiecePage.withMode(
-                model.pieceMode,
+                model.session.data.settings.pieceMode,
                 PiecePage.initGenerated(
                   Notation.piece(scalesLevel(model), item),
                 ),
@@ -866,7 +866,10 @@ function openPiece(piece: Piece.Piece, model: AppState): Next {
   const touched = { ...piece, lastOpenedAt: model.session.now };
   return storePiece(touched, {
     ...model,
-    piece: PiecePage.withMode(model.pieceMode, PiecePage.init(touched)),
+    piece: PiecePage.withMode(
+      model.session.data.settings.pieceMode,
+      PiecePage.init(touched),
+    ),
   });
 }
 
@@ -1355,6 +1358,14 @@ function chooseInput(device: Midi.Device, model: AppState): Next {
     Settings.preferInput(device.name, model.session.data.settings),
     model,
   );
+}
+
+/** Saves the mode the user chose on a piece page, so the next piece opens in it. */
+function rememberMode(pieceMode: PiecePage.Mode, model: AppState): Next {
+  const { settings } = model.session.data;
+  return settings.pieceMode === pieceMode
+    ? updated(model)
+    : saveSettings({ ...settings, pieceMode }, model);
 }
 
 function saveSettings(settings: Settings.Settings, model: AppState): Next {
