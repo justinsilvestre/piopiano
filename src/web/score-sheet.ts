@@ -946,7 +946,7 @@ export class ScoreSheet extends HTMLElement {
       place.accidentalWidth ?? box.height * size * ACCIDENTAL_SHARE;
     const elements = ghostElements(
       moved,
-      ghost.tone === "Wrong",
+      { isWrong: ghost.tone === "Wrong", isOverNote: place.isOverNote },
       ghost.accidental === undefined || !place.showsAccidental
         ? undefined
         : {
