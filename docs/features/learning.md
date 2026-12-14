@@ -28,13 +28,17 @@ A user,
 - when they play again a note still sounding from an earlier step, such as a chord one hand holds while the other hand moves on,
   - [x] does not see it counted as wrong.
   - [x] sees the cursor keep waiting for the notes of the current step.
-- when they play a note marked with a trill, mordent, or turn, with or without the ornament,
+- when they play a note marked with a trill, mordent, or turn, or led into by grace notes, with or without the ornament,
   - [x] sees the cursor move on once they play the marked note.
   - [x] does not see any of the ornament's notes counted as wrong.
 - when the current step is a rest in the practiced hands,
   - [x] sees the cursor skip over it.
 - when they play in Learn mode with one hand only,
   - [x] hears the app play the other hand as they advance, so that the whole piece is heard.
+- when they play with one hand only and play the other hand along,
+  - [x] does not see the other hand's notes counted as wrong, and the cursor keeps waiting for the notes of their own hand.
+- when they have turned off playing the other hand, in the More menu at the bottom right of the piece page or in [settings](settings.md), and play with one hand only,
+  - [x] hears nothing from the app for the other hand, while the cursor still moves along with it as described below.
 - when they play with one hand only, and that hand holds a note or rests while the app plays on in the other hand,
   - [x] sees the cursor follow the music the app plays, with the view scrolling along, until it reaches the next note for their hand.
   - [x] can still play that next note before the cursor gets there.

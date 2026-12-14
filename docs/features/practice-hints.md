@@ -14,8 +14,12 @@ A user,
 - when they hold down keys with the hand a hint is for,
   - [x] sees the keys they hold marked on the hint.
   - [x] can tell from the marks which of those keys are right and which are wrong.
-- when they hold down keys with their other hand,
+- when they practice both hands and hold down keys with the hand a hint is not for,
   - [x] does not see those keys on the hint.
+- when they practice one hand alone and hold down a key the other hand is meant to play, while a hint is showing,
+  - [x] sees that key on the hint with a gray dot of its own, never marked as wrong, when it lies within the keys the hint shows.
+  - [x] does not see the hint grow or its edge marked because of that key.
+  - [x] hears that key named in the hint's label for screen readers, as held for the other hand.
 - when a hint sits beside the cursor and they hold a key higher than it shows,
   - [x] sees the right edge of the hint marked as wrong.
 - when the hand a hint is for plays its part of the step, even if the other hand has yet to play,

@@ -26,6 +26,9 @@ A user,
   - [x] are offered the sections that include that measure, shortest first, along with the whole piece.
   - [x] sees the offer open at the tapped measure, with that measure outlined, while the selected section stays highlighted until they choose.
   - [x] sees the chosen section selected and the cursor moved to the tapped measure.
+  - [x] sees, beside each offered section that begins before the tapped measure, including the whole piece, a smaller button such as "From m. 25", which selects that section with the cursor at its start.
+  - [x] sees no such button for a section that begins at the tapped measure.
+  - [x] sees at most three of their own sections offered, and below them any listed suggestions that include the measure, which the limit does not count.
   - [x] can dismiss the offer and keep the current section, with the cursor where it was before.
 - when they select a section inside a repeated passage,
   - [x] plays it once, without the jump back that the repeat sign would cause, and finishes a Learn or Perform run after a single pass.

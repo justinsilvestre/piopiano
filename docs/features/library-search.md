@@ -59,3 +59,4 @@ A user,
 - when nothing matches their search,
   - [x] sees a note saying so.
   - [x] sees the same search with one condition left out at a time, each with its number of pieces, and can choose one.
+  - [x] sees "Have a score of this piece?" with an "Add pieces" button.

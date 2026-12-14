@@ -36,6 +36,7 @@ A user,
   - [x] returns to the sight-reading home, and nothing is recorded.
 - when they reach the end,
   - [x] sees three scores: notes (right pitch at the right step), timing (played close enough to the beat), and flow (steps neither skipped nor stopped at).
+  - [x] has a lower score for wrong keys and extra strikes of the right keys, so that e.g. playing five G's where the score has three does not score 100%.
   - [x] sees the marked notation kept on screen to look over.
   - [x] sees the outcome for each pattern in the exercise, for example "Dotted quarter notes: 3 of 4".
   - [x] sees the source: composer, title, the measures the excerpt shows, and any adaptations, such as the key it was transposed from, "note values doubled", or "right hand's top line only".

@@ -8,11 +8,12 @@ A user,
 
 - when they open the library,
   - [x] sees a list that they can switch between showing collections and showing pieces.
+  - [x] sees an "Add pieces" button above the list, beside the sort menu, whatever chips, search, or view they have chosen.
   - [x] sees a first page of the list, and when there is more, a "Show more" button beside how much is shown, as in "Showing 50 of 921 pieces": 10 collections or 50 pieces at a time.
 - when they view it as pieces,
   - [x] sees their own pieces first, then the built-in pieces in the order of their collections.
 - when they view it as collections,
-  - [x] sees their own pieces first, in a group titled "Your pieces" with an "Add pieces" button in its heading, showing three of them, followed by the built-in collections.
+  - [x] sees their own pieces first, in a group titled "Your pieces", showing three of them, followed by the built-in collections.
   - [x] can show all their pieces from that group, as in "Show all 23", which selects the Added by you chip and shows the list as pieces.
 - when they look at any piece in the list,
   - [x] sees its title, composer, and arranger.
@@ -23,6 +24,7 @@ A user,
   - [x] sees its total practice time, as in "50 min" or "1 h 40", and when it was last practiced, or when it was opened if it has never been practiced.
 - when they view the list on a phone,
   - [x] sees each piece's title and composer on its first line, its grade and scores on the second, and its practice time, date, collection, genre, and period on the third.
+  - [x] sees the "Add pieces" button beside the switch between collections and pieces, below the sort menu.
 - when they tap a piece,
   - [x] opens it in the score view.
 

@@ -8,6 +8,7 @@ A user,
 
 - when they open Home,
   - [x] sees one list of their pieces, under a heading that is a menu: Recently practiced, Recently opened, or Best scores.
+  - [x] sees an "Add pieces" button beside that heading.
   - [x] sees the first six pieces, and when there are more, a "Show more" button beside how many are shown, as in "Showing 6 of 10 pieces".
 - when they choose Recently practiced,
   - [x] sees the pieces they have practiced, most recent first, each saying when: "Today", "Yesterday", "3 days ago", or a date.

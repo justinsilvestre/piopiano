@@ -13,7 +13,7 @@ A user,
 - when they finish a Learn run,
   - [x] sees it scored as the share of notes played correctly.
 - when they finish a Perform run,
-  - [x] sees it scored as the share of notes played, times the share of those in time, times the tempo (counted up to 100%), so that a clean run at 60% tempo scores 60%.
+  - [x] sees it scored as the share of notes played, times the share of those in time, times the tempo (counted up to 100%), so that a clean run at 60% tempo scores 60%. Wrong keys and extra strikes count against the share of notes played, as they count against a Learn score.
 - when they finish a run with no mistakes at all,
   - [x] earns the Perfect medal for that mode, which a score that only rounds to 100% does not.
 - when they have run a section with both hands,

@@ -16,6 +16,9 @@ A user,
   - [x] sees which suggestions start or end where one of their own sections does, so that they can tell what is new.
 - when they select a suggestion,
   - [x] sees its range highlighted on the score, and can work on it in any mode as a temporary section.
+- when they tap a measure outside the selected section while suggestions are listed,
+  - [x] are also offered each suggested section that includes that measure, marked as suggested, unless it has the same measures as one of their own sections or the temporary section.
+  - [x] sees a suggestion they choose there selected as a temporary section, as when they select it in the list, with the cursor at the tapped measure or at the suggestion's start, as they chose.
 - when they keep a suggestion,
   - [x] sees it become an ordinary section, listed with their other sections.
   - [x] can rename it or change its range like any other section.

@@ -7,15 +7,25 @@ A user,
 - when they start Perform mode,
   - [x] hears a count-in of one measure of metronome clicks and then sees the cursor advance at the chosen tempo regardless of what they play.
   - [x] sees the run begin at the step the cursor is on, so that they can start partway through the section by first tapping a measure.
+- when they play in Perform mode with one hand only,
+  - [x] hears the app play the other hand at the chosen tempo.
+- when they have turned off playing the other hand, in the More menu at the bottom right of the piece page or in [settings](settings.md), and play with one hand only,
+  - [x] hears only the count-in and any metronome clicks, while the cursor still advances at the chosen tempo.
 - when they play a note at the right time,
   - [x] sees it marked as correct.
 - when they play a note late, early, or wrong,
   - [x] sees it marked as missed or wrong.
-- when they play a note marked with a trill, mordent, or turn, with or without the ornament,
+- when they strike a note again that they already played at that step,
+  - [x] sees the note marked as wrong instead of correct, and the extra strike counted as a wrong note.
+- when they play with one hand only and also play notes of the other hand,
+  - [x] does not see those notes marked or counted as wrong.
+- when they play a note marked with a trill, mordent, or turn, or led into by grace notes, with or without the ornament,
   - [x] sees the marked note marked as correct.
   - [x] does not see any of the ornament's notes marked as wrong.
 - when they begin a trill on the note above, as is usual in Baroque and Classical music,
   - [x] sees the marked note counted as in time when they begin the trill in time.
+- when they play grace notes just before the note they lead into,
+  - [x] sees that note counted as in time when they strike the note itself in time.
 - when the cursor passes a step at which they played nothing,
   - [x] sees that step's notes marked as missed.
 - when they turn on the metronome, before or during a run,
