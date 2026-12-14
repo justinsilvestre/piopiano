@@ -55,15 +55,12 @@ function targetKey(target: Target): string {
       return "whole";
     case "Saved":
       return `saved-${target.sectionId}`;
-    case "Suggested":
-      return `suggested-${target.suggested.position}`;
   }
 }
 
 function OfferOption({ choice, measure }: { choice: Option; measure: number }) {
   const dispatch = useAppDispatch();
   const { target, name, startMeasure, endMeasure } = choice;
-  const range = Section.rangeName(startMeasure, endMeasure);
   return (
     <div className="section-offer-row">
       <button
@@ -75,7 +72,7 @@ function OfferOption({ choice, measure }: { choice: Option; measure: number }) {
       >
         <span className="menu-item-name">{name}</span>
         <span className="menu-item-note">
-          {target.kind === "Suggested" ? `Suggested · ${range}` : range}
+          {Section.rangeName(startMeasure, endMeasure)}
         </span>
       </button>
       {startsBefore(measure, choice) && (

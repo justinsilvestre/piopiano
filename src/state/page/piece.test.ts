@@ -108,7 +108,6 @@ function requestsAfterPlaying(model: Model): readonly Piece.AppRequest[] {
 function sectionForm(editing: Section.Section | undefined): SectionForm {
   return {
     editing,
-    suggestion: undefined,
     name: "A",
     start: "1",
     end: "2",

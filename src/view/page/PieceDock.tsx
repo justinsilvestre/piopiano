@@ -97,7 +97,7 @@ function TransportButtons({ model }: { model: Model }) {
           className="dock-button dock-start"
           aria-label="Start"
           title={`Start ${Piece.modeLabel(model.mode)} from the cursor (Space)`}
-          disabled={!isLoaded(model.score)}
+          disabled={!isLoaded(model.score) || Piece.isDividing(model)}
           onClick={() => dispatch(actions.pieceStartPressed())}
         >
           <Icon iconClass="icon-play" />

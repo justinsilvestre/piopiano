@@ -32,6 +32,7 @@ import type { State as BadgeState } from "#state/ui/instrumentBadge.ts";
 import * as Note from "#state/ui/note.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { PieceDivisionParts } from "#view/page/PieceDivisionParts.tsx";
 import { PieceDock } from "#view/page/PieceDock.tsx";
 import { PieceHeader } from "#view/page/PieceHeader.tsx";
 import { PieceHints } from "#view/page/PieceHints.tsx";
@@ -56,6 +57,7 @@ export function PieceView({
       <div className="piece-bar" data-sticky-header="">
         <PieceSectionsBar session={session} model={model} />
         <RunStatus session={session} model={model} />
+        <PieceDivisionParts session={session} model={model} />
       </div>
       <div className="score-area">
         <PieceScoreSheet session={session} model={model} />
@@ -278,7 +280,7 @@ function PieceScoreSheet({
         "range-start": range === undefined ? "" : String(range[0]),
         "range-end": range === undefined ? "" : String(range[1]),
         divisions: divisionsAttribute(model.rangePick),
-        "suggestion-starts": suggestionStartsAttribute(model.suggestions),
+        "suggestion-starts": suggestionStartsAttribute(model.rangePick),
         "cursor-state": cursorState(model),
         "mistake-measures": PieceReview.mistakeMeasuresAttribute(model.review),
         "reveal-measure":

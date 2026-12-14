@@ -10,7 +10,6 @@ import type {
   SectionForm,
 } from "#state/page/piece.ts";
 import type { CursorPlace, Target } from "#state/page/pieceSectionOffer.ts";
-import type { Suggested } from "#state/page/sectionSuggestions.ts";
 import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { ChosenKey } from "#state/score/key.ts";
@@ -79,16 +78,6 @@ export const pieceActions = {
     ({ type: ActionType.PIECE_DELETE_SECTION_CANCELLED }) as const,
   pieceSuggestPressed: () =>
     ({ type: ActionType.PIECE_SUGGEST_PRESSED }) as const,
-  pieceSuggestionSelected: (suggested: Suggested) =>
-    ({ type: ActionType.PIECE_SUGGESTION_SELECTED, suggested }) as const,
-  pieceSuggestionKept: (suggested: Suggested) =>
-    ({ type: ActionType.PIECE_SUGGESTION_KEPT, suggested }) as const,
-  pieceSuggestionEditPressed: (suggested: Suggested) =>
-    ({ type: ActionType.PIECE_SUGGESTION_EDIT_PRESSED, suggested }) as const,
-  pieceSuggestionDismissed: (suggested: Suggested) =>
-    ({ type: ActionType.PIECE_SUGGESTION_DISMISSED, suggested }) as const,
-  pieceAllSuggestionsKept: () =>
-    ({ type: ActionType.PIECE_ALL_SUGGESTIONS_KEPT }) as const,
   pieceKeyPickerOpened: () =>
     ({ type: ActionType.PIECE_KEY_PICKER_OPENED }) as const,
   piecePieceKeyChosen: (chosenKey: ChosenKey | undefined) =>

@@ -16,6 +16,7 @@ import * as Section from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import * as PieceAccompaniment from "#state/page/pieceAccompaniment.ts";
+import * as PieceDivision from "#state/page/pieceDivision.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
 import { draggedRange } from "#state/page/pieceMeasureDrag.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
@@ -68,7 +69,7 @@ export type Model = Readonly<{
   sectionOffer: SectionOffer | undefined;
   activity: Activity;
   sectionForm: SectionForm | undefined;
-  suggestions: SuggestionList;
+  noSuggestionsFound: boolean;
   detailsSectionId: string | undefined;
   confirmingDelete: string | undefined;
   keyboardShown: boolean;
@@ -178,24 +179,11 @@ export type ScoreInfo = Readonly<{
   lastMeasure: number;
 }>;
 
-/** The suggested sections, which are kept only while the piece is open: not asked for yet, none found, or those still listed. */
-export type SuggestionList =
-  | Readonly<{ kind: "NotSuggested" }>
-  | Readonly<{ kind: "NoneFound" }>
-  | Readonly<{
-      kind: "Listed";
-      value: readonly SectionSuggestions.Suggested[];
-    }>;
-
 export type RangePick =
   | Readonly<{ kind: "NotPicking" }>
   | Readonly<{ kind: "PickingStart" }>
   | Readonly<{ kind: "PickingEnd"; value: number }>
-  | Readonly<{
-      kind: "Dividing";
-      range: Range;
-      divisions: readonly number[];
-    }>;
+  | Readonly<{ kind: "Dividing" } & PieceDivision.Division>;
 
 export type Activity =
   | Readonly<{ kind: "Idle" }>
@@ -222,13 +210,9 @@ export type Practice = Readonly<{
   stumbles: PieceStumble.Watch;
 }>;
 
-/**
- * The form for naming a new section or changing an existing one, which it holds in `editing`.
- * A section made from a suggestion holds the suggestion's position in `suggestion`, so that the suggestion is removed once the section is saved.
- */
+/** The form for naming a new section or changing an existing one, which it holds in `editing`. */
 export type SectionForm = Readonly<{
   editing: Section.Section | undefined;
-  suggestion: number | undefined;
   name: string;
   start: string;
   end: string;
@@ -296,7 +280,7 @@ export function init(piece: Piece): Model {
     sectionOffer: undefined,
     activity: { kind: "Idle" },
     sectionForm: undefined,
-    suggestions: { kind: "NotSuggested" },
+    noSuggestionsFound: false,
     detailsSectionId: undefined,
     confirmingDelete: undefined,
     keyboardShown: false,
@@ -660,16 +644,12 @@ function respond(
     case ActionType.PIECE_MENU_CLOSED:
       return pageUpdated(closeMenu(model));
     case ActionType.PIECE_DIVIDE_PRESSED:
-      return pageUpdated(
-        closeMenu({
-          ...model,
-          rangePick: {
-            kind: "Dividing",
-            range: [action.section.startMeasure, action.section.endMeasure],
-            divisions: [],
-          },
-          sectionOffer: undefined,
-        }),
+      return startDivision(
+        PieceDivision.start(
+          [action.section.startMeasure, action.section.endMeasure],
+          [],
+        ),
+        model,
       );
     case ActionType.PIECE_DIVISION_FINISHED:
       return finishDivision(session, model);
@@ -725,7 +705,6 @@ function respond(
         detailsSectionId: undefined,
         sectionForm: {
           editing: action.section,
-          suggestion: undefined,
           name: action.section.name,
           start: String(action.section.startMeasure),
           end: String(action.section.endMeasure),
@@ -761,57 +740,7 @@ function respond(
     case ActionType.PIECE_DELETE_SECTION_CANCELLED:
       return pageUpdated({ ...model, confirmingDelete: undefined });
     case ActionType.PIECE_SUGGEST_PRESSED:
-      return pageUpdated(suggest(model));
-    case ActionType.PIECE_SUGGESTION_SELECTED: {
-      const range = [
-        action.suggested.startMeasure,
-        action.suggested.endMeasure,
-      ] as const;
-      return selectRange(
-        session,
-        rememberKeys(
-          [range],
-          closeMenu({
-            ...model,
-            temporaryRange: range,
-            selectedSectionId: undefined,
-            rangePick: { kind: "NotPicking" },
-          }),
-        ),
-      );
-    }
-    case ActionType.PIECE_SUGGESTION_KEPT: {
-      const { suggested } = action;
-      const range = [suggested.startMeasure, suggested.endMeasure] as const;
-      return pageUpdated(
-        rememberKeys([range], withoutSuggestion(suggested.position, model)),
-        [],
-        [
-          {
-            kind: "CreateSection",
-            section: sectionBuilder(session, model, suggested.name, range),
-          },
-        ],
-      );
-    }
-    case ActionType.PIECE_SUGGESTION_EDIT_PRESSED:
-      return pageUpdated({
-        ...model,
-        detailsSectionId: undefined,
-        sectionForm: {
-          editing: undefined,
-          suggestion: action.suggested.position,
-          name: action.suggested.name,
-          start: String(action.suggested.startMeasure),
-          end: String(action.suggested.endMeasure),
-          chosenKey: undefined,
-          error: undefined,
-        },
-      });
-    case ActionType.PIECE_SUGGESTION_DISMISSED:
-      return pageUpdated(withoutSuggestion(action.suggested.position, model));
-    case ActionType.PIECE_ALL_SUGGESTIONS_KEPT:
-      return keepAllSuggestions(session, model);
+      return suggest(model);
     case ActionType.PIECE_KEY_PICKER_OPENED:
       return pageUpdated({ ...model, keyPickerOpen: true });
     case ActionType.PIECE_PIECE_KEY_CHOSEN: {
@@ -960,9 +889,10 @@ function closeMenu(model: Model): Model {
 
 /**
  * Starts the current mode from the cursor, or resumes listening after a pause.
- * Nothing happens while a mode runs or a summary is shown.
+ * Nothing happens while a mode runs, a summary is shown, or a range is being divided.
  */
 function startOrResume(session: Session.Session, model: Model): Next {
+  if (isDividing(model)) return pageUpdated(model);
   switch (model.activity.kind) {
     case "Idle":
       return startMode(session, model);
@@ -1122,7 +1052,8 @@ function selectRange(session: Session.Session, model: Model): Next {
   );
 }
 
-function isDividing(model: Model): boolean {
+/** Whether a range is being divided, during which nothing can be played. */
+export function isDividing(model: Model): boolean {
   return model.rangePick.kind === "Dividing";
 }
 
@@ -1247,8 +1178,6 @@ function selectionAction(target: Target): AppAction {
       return actions.pieceSectionSelected(undefined);
     case "Saved":
       return actions.pieceSectionSelected(target.sectionId);
-    case "Suggested":
-      return actions.pieceSuggestionSelected(target.suggested);
   }
 }
 
@@ -1543,30 +1472,43 @@ function toggle(value: number, values: readonly number[]): readonly number[] {
     : [value, ...values];
 }
 
+/** Stops any run and starts dividing a range of measures, during which nothing can be played. */
+function startDivision(division: PieceDivision.Division, model: Model): Next {
+  const [stopped, effects] = stop(model);
+  return pageUpdated(
+    closeMenu({
+      ...stopped,
+      rangePick: { kind: "Dividing", ...division },
+      sectionOffer: undefined,
+    }),
+    effects,
+  );
+}
+
+/** Creates a section for each part of the division, except a part with the same measures as one of the user's sections. */
 function finishDivision(session: Session.Session, model: Model): Next {
   const { rangePick } = model;
   if (rangePick.kind !== "Dividing") return pageUpdated(model);
-  const parts = Section.divide(
-    rangePick.range[0],
-    rangePick.range[1],
-    rangePick.divisions,
+  const parts = PieceDivision.parts(
+    rangePick,
+    Session.sectionsForPiece(model.piece.id, session),
   );
-  const next = rememberKeys(parts, {
-    ...model,
-    rangePick: { kind: "NotPicking" },
-    openMenu: "SectionMenu",
-  });
-  return parts.length > 1
+  const next = rememberKeys(
+    parts.map((part) => [part.first, part.last] as const),
+    { ...model, rangePick: { kind: "NotPicking" }, openMenu: "SectionMenu" },
+  );
+  const created = parts.filter((part) => part.isNew);
+  return parts.length > 1 && created.length > 0
     ? pageUpdated(
         next,
         [],
         [
           {
             kind: "CreateSections",
-            sections: parts.map(([first, last]) =>
-              sectionBuilder(session, model, Section.rangeName(first, last), [
-                first,
-                last,
+            sections: created.map((part) =>
+              sectionBuilder(session, model, part.name, [
+                part.first,
+                part.last,
               ]),
             ),
           },
@@ -1595,51 +1537,17 @@ function sectionBuilder(
 
 // SUGGESTIONS
 
-function suggest(model: Model): Model {
-  if (model.score.kind !== "Loaded") return model;
-  const found = SectionSuggestions.workOut(
-    model.score.measures,
-    model.score.steps,
-  );
+/** Divides the whole piece where the app suggests new sections begin, or says that it found nothing to divide it by. */
+function suggest(model: Model): Next {
+  const { score } = model;
+  if (score.kind !== "Loaded") return pageUpdated(model);
+  const found = SectionSuggestions.workOut(score.measures, score.steps);
   return found.length === 0
-    ? { ...model, suggestions: { kind: "NoneFound" } }
-    : rememberKeys(
-        found.map(
-          (suggested) =>
-            [suggested.startMeasure, suggested.endMeasure] as const,
-        ),
-        { ...model, suggestions: { kind: "Listed", value: found } },
+    ? pageUpdated({ ...model, noSuggestionsFound: true })
+    : startDivision(
+        PieceDivision.start([score.firstMeasure, score.lastMeasure], found),
+        { ...model, noSuggestionsFound: false },
       );
-}
-
-function withoutSuggestion(position: number, model: Model): Model {
-  if (model.suggestions.kind !== "Listed") return model;
-  const remaining = model.suggestions.value.filter(
-    (suggested) => suggested.position !== position,
-  );
-  return remaining.length === 0
-    ? { ...model, suggestions: { kind: "NotSuggested" } }
-    : { ...model, suggestions: { kind: "Listed", value: remaining } };
-}
-
-function keepAllSuggestions(session: Session.Session, model: Model): Next {
-  const { suggestions } = model;
-  if (suggestions.kind !== "Listed") return pageUpdated(model);
-  return pageUpdated(
-    { ...model, suggestions: { kind: "NotSuggested" } },
-    [],
-    [
-      {
-        kind: "CreateSections",
-        sections: suggestions.value.map((suggested) =>
-          sectionBuilder(session, model, suggested.name, [
-            suggested.startMeasure,
-            suggested.endMeasure,
-          ]),
-        ),
-      },
-    ],
-  );
 }
 
 // LISTENING
@@ -2324,7 +2232,6 @@ function cursorFor(engine: Engine.Engine, fallback: number): number {
 function emptyForm(start: number, end: number): SectionForm {
   return {
     editing: undefined,
-    suggestion: undefined,
     name: "",
     start: String(start),
     end: String(end),
@@ -2350,12 +2257,7 @@ function submitSectionForm(session: Session.Session, model: Model): Next {
     troubleSpot: undefined,
   };
   return pageUpdated(
-    rememberKeys(
-      [[start, end]],
-      form.suggestion === undefined
-        ? cleared
-        : withoutSuggestion(form.suggestion, cleared),
-    ),
+    rememberKeys([[start, end]], cleared),
     [],
     [saveSection(session, model, form, [name, start, end])],
   );
