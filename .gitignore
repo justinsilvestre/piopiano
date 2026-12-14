@@ -14,3 +14,6 @@ benchmarks/reference-scores/
 .cache/
 scores/
 dist-profile/
+
+AGENTS.md
+rules/
