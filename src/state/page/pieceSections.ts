@@ -6,10 +6,8 @@ import * as Section_ from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import type { Model, ScoreState } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
-import type { Attempt, Mode } from "#state/progress/attempt.ts";
+import type { Attempt } from "#state/progress/attempt.ts";
 import * as Attempt_ from "#state/progress/attempt.ts";
-import * as Score from "#state/progress/score.ts";
-import type { Hands } from "#state/score/hand.ts";
 import * as Key from "#state/score/key.ts";
 import * as Session from "#state/session.ts";
 
@@ -81,27 +79,6 @@ export function showsKey(
   );
 }
 
-/** Whether a line for one hand is shown under a section, because that hand alone has scored higher than both hands in either mode. */
-export function showsHandLine(
-  attempts: readonly Attempt[],
-  hands: Hands,
-): boolean {
-  return (
-    isHigher("LearnMode", attempts, hands) ||
-    isHigher("PerformMode", attempts, hands)
-  );
-}
-
-function isHigher(
-  mode: Mode,
-  attempts: readonly Attempt[],
-  hands: Hands,
-): boolean {
-  const alone = Score.best(mode, hands, attempts);
-  const together = Score.best(mode, "Both", attempts);
-  return alone !== undefined && alone.percent > (together?.percent ?? -1);
-}
-
 export function sectionAttempts(
   session: Session.Session,
   model: Model,
@@ -111,6 +88,17 @@ export function sectionAttempts(
     sectionId,
     Session.attemptsForPiece(model.piece.id, session),
   );
+}
+
+/** The attempts of the selected section or the whole piece, or none for a temporary range. */
+export function activeAttempts(
+  session: Session.Session,
+  model: Model,
+): Attempt[] {
+  const sectionId = Piece.activeSectionId(model);
+  return sectionId === undefined
+    ? []
+    : sectionAttempts(session, model, sectionId);
 }
 
 export function isLoaded(score: ScoreState): boolean {

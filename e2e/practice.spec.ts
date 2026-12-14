@@ -99,6 +99,23 @@ test("learning a piece with simulated MIDI records an attempt", async ({
   await expect(page.getByRole("cell", { name: "Both hands" })).toBeVisible();
 });
 
+test("a medal earned with one hand shows on that hand's part of the hands button", async ({
+  page,
+}) => {
+  await addLittleStudy(page);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await page.getByRole("button", { name: "Right", exact: true }).click();
+  await startMode(page, "Learn");
+  for (const chord of bothHands) await play(page, Math.max(...chord));
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await expect(
+    page
+      .getByRole("group", { name: "Hands" })
+      .getByRole("button", { name: "Right hand, Learn: 100%, Perfect" }),
+  ).toBeVisible();
+});
+
 test("a chord held correctly by one hand is not shown as wrong on the other hand's hint", async ({
   page,
 }) => {
