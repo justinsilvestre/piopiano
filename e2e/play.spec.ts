@@ -1,6 +1,7 @@
 import path from "node:path";
 import { addPieces } from "./add-pieces";
-import { openSectionDetails, startMode } from "./piece-page";
+import { chooseMode, openSectionDetails, startMode } from "./piece-page";
+import { storedRecord } from "./stored-records";
 import { expect, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -29,4 +30,24 @@ test("performing a piece without striking a key records a Perform attempt with n
   await expect(
     page.getByRole("cell", { name: "Perform", exact: true }),
   ).toBeVisible();
+});
+
+test("the mode last chosen is still chosen after the page is reloaded", async ({
+  page,
+}) => {
+  await addPieces(page, fixture);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await chooseMode(page, "Learn");
+  await expect
+    .poll(async () => {
+      const settings = await storedRecord(page, "settings", "settings");
+      return (settings as { pieceMode?: string } | null)?.pieceMode;
+    })
+    .toBe("learn");
+
+  await page.reload();
+
+  await expect(
+    page.getByRole("button", { name: /^Mode: / }),
+  ).toHaveAccessibleName("Mode: Learn");
 });

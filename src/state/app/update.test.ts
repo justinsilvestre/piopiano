@@ -5,6 +5,7 @@ import { update } from "#state/app/update.ts";
 import { note, step } from "#state/fixtures.ts";
 import type { Piece } from "#state/library/piece.ts";
 import { piece } from "#state/library/pieceFixtures.ts";
+import * as Settings from "#state/settings.ts";
 
 const flags = { seed: 1, now: 1000, midiSupported: false, isDev: false };
 
@@ -12,7 +13,10 @@ function start(path: string): AppState {
   return init(flags, new URL(`https://piopiano.test${path}`))[0];
 }
 
-function storageLoaded(pieces: readonly Piece[]): AppAction {
+function storageLoaded(
+  pieces: readonly Piece[],
+  settings: Settings.Settings | undefined = undefined,
+): AppAction {
   return actions.storageLoaded({
     pieces,
     builtInChoices: [],
@@ -24,7 +28,7 @@ function storageLoaded(pieces: readonly Piece[]): AppAction {
     analyses: [],
     sightReading: undefined,
     scales: undefined,
-    settings: undefined,
+    settings,
     assistantPassword: undefined,
   });
 }
@@ -176,6 +180,35 @@ describe("update", () => {
         actions.playbackEnded(),
       ).session.data.attempts;
       expect(recorded?.id).toMatch(/^[0-9a-f]{32}$/);
+    });
+  });
+
+  describe("when a mode is chosen on a piece page", () => {
+    it("saves it with the settings", () => {
+      const [, effects] = apply(
+        readyAt("/piece/waltz", [piece("Waltz")]),
+        actions.pieceModeChosen("Learn"),
+      );
+      expect(effects).toContainEqual({
+        type: "putRecord",
+        store: "SettingsStore",
+        record: Settings.encode({ ...Settings.default_, pieceMode: "Learn" }),
+      });
+    });
+  });
+
+  describe("when a piece opens after a mode was saved", () => {
+    it("opens in that mode", () => {
+      expect(
+        stateAfter(
+          start("/piece/waltz"),
+          storageLoaded([piece("Waltz")], {
+            ...Settings.default_,
+            pieceMode: "Perform",
+          }),
+          builtInsListed,
+        ).piece?.mode,
+      ).toBe("Perform");
     });
   });
 

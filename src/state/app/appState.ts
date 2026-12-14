@@ -53,7 +53,6 @@ export type AppState = Readonly<{
   collection: Collection.Model;
   settings: SettingsPage.Model;
   piece: Piece.Model | undefined;
-  pieceMode: Piece.Mode;
   sightReading: SightReadingPage.Model;
   exerciseRequest: Request | undefined;
   exercise: Exercise.Model | undefined;
@@ -103,7 +102,6 @@ export function init(flags: Flags, url: URL): Update<AppState> {
       collection: Collection.init(""),
       settings: SettingsPage.init,
       piece: undefined,
-      pieceMode: "Listen",
       sightReading: SightReadingPage.init,
       exerciseRequest: undefined,
       exercise: undefined,

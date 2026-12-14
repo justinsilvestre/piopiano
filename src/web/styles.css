@@ -722,6 +722,8 @@ score-sheet {
   border: 1px solid var(--color-border);
   overflow: hidden;
   min-height: 200px;
+  /* A mouse dragged across the score selects measures, so it does not also select the score's own text, such as measure numbers and tempo marks. */
+  user-select: none;
 }
 
 .score-sheet-canvas {
@@ -799,9 +801,8 @@ score-sheet {
   background: transparent;
   padding: 0;
   cursor: pointer;
-  /* A finger held on a measure starts a drag across measures, so the phone's own long-press callout and text selection stay away. */
+  /* A finger held on a measure starts a drag across measures, so the phone's own long-press callout stays away. */
   -webkit-touch-callout: none;
-  user-select: none;
 }
 
 .score-sheet-measure.outside-range {

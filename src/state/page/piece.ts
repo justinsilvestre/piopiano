@@ -40,6 +40,7 @@ import * as NoteColoring from "#state/score/noteColoring.ts";
 import * as Schedule from "#state/score/schedule.ts";
 import * as Step from "#state/score/step.ts";
 import * as Session from "#state/session.ts";
+import type { PieceMode } from "#state/settings/pieceMode.ts";
 import type { Settings } from "#state/settings.ts";
 
 /** How long, in milliseconds, without any key pressed before practice hints are put away. */
@@ -104,8 +105,7 @@ export type LastRun = Readonly<{
   previousBest: Score.Score | undefined;
 }>;
 
-/** The three ways of working with the score. One of them is always current, even while nothing runs. */
-export type Mode = "Listen" | "Learn" | "Perform";
+export type Mode = PieceMode;
 
 export function modeLabel(mode: Mode): string {
   switch (mode) {
