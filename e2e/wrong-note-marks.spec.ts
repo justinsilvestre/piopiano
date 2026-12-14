@@ -93,3 +93,41 @@ for (const noteColors of [false, true]) {
     expect(await wrongColorShare(page, ghost)).toBeGreaterThan(0.1);
   });
 }
+
+/**
+ * Where the note heads marked wrong lie against the cursor: how many lie past its right edge, and how many do not.
+ * A wrong mark is told apart by its fill, not by its pixels, so that the cursor's tint cannot hide it.
+ */
+function wrongHeadsAgainstCursor(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const cursor = document
+      .querySelector("score-sheet [id^=cursorImg]")
+      ?.getBoundingClientRect();
+    const heads = [
+      ...document.querySelectorAll<SVGElement>("score-sheet .note-marked"),
+    ].filter((head) =>
+      head.style.getPropertyValue("--note-fill").includes("--color-wrong"),
+    );
+    const after = heads.filter(
+      (head) =>
+        cursor !== undefined &&
+        head.getBoundingClientRect().left > cursor.right,
+    ).length;
+    return `${after} after, ${heads.length - after} at or before`;
+  });
+}
+
+test("a wrong key while the practiced hand rests marks the notes of the step it waits for, not those at the cursor", async ({
+  page,
+}) => {
+  await openLittleStudy(page, false);
+  await page.getByRole("button", { name: "Left", exact: true }).click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C3")).toBeVisible();
+  // The left hand holds a whole note while the app plays the right hand, so the cursor stays behind with the right hand.
+  await play(page, 48);
+  await play(page, 50);
+  await expect(page.getByText("wrong: D3")).toBeVisible();
+
+  expect(await wrongHeadsAgainstCursor(page)).toBe("2 after, 0 at or before");
+});

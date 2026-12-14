@@ -13,6 +13,7 @@ import type {
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import type { Marks } from "#state/play/engine.ts";
+import * as Engine from "#state/practice/engine.ts";
 
 export function divisionsAttribute(rangePick: RangePick): string {
   return rangePick.kind === "Dividing" ? rangePick.divisions.join(",") : "";
@@ -55,7 +56,10 @@ export function cursorState(model: Model): string {
   }
 }
 
-/** The marks on the note heads: those under the cursor, in Perform mode those of the steps the cursor has passed, and outside a run the mistakes being reviewed. */
+/**
+ * The marks on the note heads: in Learn mode those of the keys played at the step the run is waiting for, in Perform mode those under the cursor and of the steps the cursor has passed,
+ * and outside a run the mistakes being reviewed.
+ */
 export function encodeMarks(model: Model): Json {
   const { activity } = model;
   if (activity.kind === "Performing")
@@ -63,14 +67,28 @@ export function encodeMarks(model: Model): Json {
       ...stepMarksFields(PiecePlay.marks(activity)),
       earlier: PiecePlay.earlierMarks(activity).map(encodeEarlierMarks),
     };
+  const marks = {
+    correct: model.correctMidis,
+    wrong: model.wrongMidi === undefined ? [] : [model.wrongMidi],
+    missed: [],
+  } satisfies Marks;
+  const reviewed =
+    model.review === undefined ? [] : PieceReview.marks(model.review);
+  const awaited = awaitedStepIndex(model);
+  // While one hand rests and the cursor follows the other, the step waited for lies ahead of the cursor.
+  if (awaited === undefined || awaited === model.cursor)
+    return { ...stepMarksFields(marks), earlier: reviewed };
   return {
-    ...stepMarksFields({
-      correct: model.correctMidis,
-      wrong: model.wrongMidi === undefined ? [] : [model.wrongMidi],
-      missed: [],
-    }),
-    earlier: model.review === undefined ? [] : PieceReview.marks(model.review),
+    ...stepMarksFields({ correct: [], wrong: [], missed: [] }),
+    earlier: [...reviewed, encodeEarlierMarks({ index: awaited, marks })],
   };
+}
+
+/** The index of the step a Learn run is waiting for, or `undefined` outside a Learn run. */
+function awaitedStepIndex(model: Model): number | undefined {
+  return model.activity.kind === "Learning"
+    ? Engine.currentStep(model.activity.engine)?.index
+    : undefined;
 }
 
 /** The note heads drawn for the wrong keys of the mistakes being reviewed, outside a Perform run. */
