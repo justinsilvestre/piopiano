@@ -6,19 +6,23 @@ const FONT_PER_WIDTH = 1.9 / 0.8;
 /** An accidental drawn before a ghost: its sign, and where it begins and how wide it is, in pixels. */
 type GhostAccidental = Readonly<{ sign: string; left: number; width: number }>;
 
+/** Whether a ghost is drawn in the color of wrong notes, and whether it is drawn over a note of the score. */
+type GhostLook = Readonly<{ isWrong: boolean; isOverNote: boolean }>;
+
 /**
  * The elements that draw one ghost note head in `box`: the head, its accidental, if any, and its ledger lines,
  * each a line as thick as `ledgerThickness` with its middle at one of `ledgerMiddles`, in pixels from the top of the score sheet.
- * `isWrong` draws them in the color of wrong notes.
+ * A ghost that `isWrong` is drawn in the color of wrong notes, and one `isOverNote` lets the note beneath it show through.
  */
 export function ghostElements(
   box: Box,
-  isWrong: boolean,
+  { isWrong, isOverNote }: GhostLook,
   accidental: GhostAccidental | undefined,
   ledger: Readonly<{ middles: readonly number[]; thickness: number }>,
 ): HTMLElement[] {
   const head = placed(document.createElement("div"), box);
   head.className = "score-sheet-ghost";
+  head.classList.toggle("is-over-note", isOverNote);
   const elements: HTMLElement[] = [head];
   if (accidental) elements.push(accidentalElement(box, accidental));
   for (const middle of ledger.middles)

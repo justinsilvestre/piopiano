@@ -10,6 +10,7 @@ import type { Mode, Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import * as PieceSummary from "#state/page/pieceSummary.ts";
+import { encodeMarks } from "#state/page/pieceView.ts";
 import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import * as Step from "#state/score/step.ts";
@@ -485,6 +486,43 @@ describe("Piece", () => {
             : undefined,
         ),
       ).toEqual([false]);
+    });
+  });
+
+  describe("when the left hand alone plays a wrong key while the cursor stays with the right hand", () => {
+    it("marks the key wrong at the step the left hand is waiting for", () => {
+      expect(encodeMarks(leftHandLearning([48, 53]))).toEqual({
+        correct: [],
+        wrong: [],
+        missed: [],
+        earlier: [
+          { index: 3, correct: [], wrong: [53], missed: [], practiced: [50] },
+        ],
+      });
+    });
+  });
+
+  describe("when the left hand alone plays a wrong key at the step the cursor is at", () => {
+    it("marks the key wrong at the cursor, on the left hand's notes only", () => {
+      expect(encodeMarks(leftHandLearning([53]))).toEqual({
+        correct: [],
+        wrong: [53],
+        missed: [],
+        practiced: [48],
+        earlier: [],
+      });
+    });
+  });
+
+  describe("when the left hand alone performs", () => {
+    it("lets a wrong key mark only the left hand's notes at the cursor", () => {
+      const performing = modelAfter(
+        [actions.pieceStartPressed()],
+        twoHanded("LeftOnly", "Perform"),
+      );
+      expect(
+        encodeMarks(Piece.onPlaybackPosition(0, performing)),
+      ).toMatchObject({ practiced: [48] });
     });
   });
 

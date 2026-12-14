@@ -60,8 +60,16 @@ const PIXELS_PER_UNIT = 10;
 /** How wide a ghost's accidental is drawn, as a share of the height of its head. */
 const ACCIDENTAL_SHARE = 0.8;
 
-/** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
-type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
+/**
+ * The keys to mark on one step's note heads. Any wrong key marks every head not played correctly,
+ * or, given `practiced`, the keys of the hand practiced alone, only those heads among them.
+ */
+type StepMarks = {
+  correct: number[];
+  wrong: number[];
+  missed: number[];
+  practiced?: number[];
+};
 /** Marks for the step under the cursor, and for earlier steps identified by their cursor index. */
 type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 /** A color for one note head, by the cursor index of its step and its key. */
@@ -751,7 +759,7 @@ export class ScoreSheet extends HTMLElement {
 
   /**
    * Colors the note heads given colors, then those of the marked steps: those whose keys were played correctly, those that were missed,
-   * and on a wrong note the rest. Each head of a chord is colored on its own.
+   * and on a wrong note the rest, or with one hand practiced alone the rest of that hand's. Each head of a chord is colored on its own.
    */
   private paintMarks() {
     for (const [element, fill] of this.painted) restoreFill(element, fill);
@@ -946,7 +954,7 @@ export class ScoreSheet extends HTMLElement {
       place.accidentalWidth ?? box.height * size * ACCIDENTAL_SHARE;
     const elements = ghostElements(
       moved,
-      ghost.tone === "Wrong",
+      { isWrong: ghost.tone === "Wrong", isOverNote: place.isOverNote },
       ghost.accidental === undefined || !place.showsAccidental
         ? undefined
         : {
@@ -1117,7 +1125,7 @@ function placeOf(cursor: Cursor): CursorPlace {
   };
 }
 
-/** The colors for one step's note heads: those whose keys were played correctly, those that were missed, and on a wrong note the rest. */
+/** The colors for one step's note heads: those whose keys were played correctly, those that were missed, and on a wrong note the rest of the practiced hand's. */
 function stepFills(
   heads: [number, Element][],
   marks: StepMarks,
@@ -1125,7 +1133,8 @@ function stepFills(
   return heads.flatMap(([midi, head]): [Element, string][] => {
     if (marks.correct.includes(midi)) return [[head, "var(--color-correct)"]];
     if (marks.missed.includes(midi)) return [[head, "var(--color-missed)"]];
-    if (marks.wrong.length > 0) return [[head, "var(--color-wrong)"]];
+    if (marks.wrong.length > 0 && (marks.practiced?.includes(midi) ?? true))
+      return [[head, "var(--color-wrong)"]];
     return [];
   });
 }
