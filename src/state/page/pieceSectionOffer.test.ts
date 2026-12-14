@@ -9,7 +9,6 @@ import type { Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import type { CursorPlace, Target } from "#state/page/pieceSectionOffer.ts";
 import * as PieceSectionOffer from "#state/page/pieceSectionOffer.ts";
-import type { Suggested } from "#state/page/sectionSuggestions.ts";
 import type { Session } from "#state/session.ts";
 import * as Settings from "#state/settings.ts";
 
@@ -43,21 +42,6 @@ function section(
     chosenKey: undefined,
     createdAt: 0,
     updatedAt: 0,
-  };
-}
-
-function suggested(
-  label: string,
-  startMeasure: number,
-  endMeasure: number,
-): Suggested {
-  return {
-    position: startMeasure - 1,
-    startMeasure,
-    endMeasure,
-    label,
-    name: `${label} in C major`,
-    reasons: [],
   };
 }
 
@@ -118,10 +102,6 @@ function loaded(): Model {
   )[0];
 }
 
-function withSuggestions(value: readonly Suggested[], model: Model): Model {
-  return { ...model, suggestions: { kind: "Listed", value } };
-}
-
 function tapped(measure: number, model: Model): Model {
   return Piece.update(
     session,
@@ -173,46 +153,6 @@ describe("PieceSectionOffer.options", () => {
         loaded(),
       ).map((option) => option.name),
     ).toEqual(["S1", "S2", "S3", "Whole piece"]);
-  });
-
-  describe("when suggestions are listed", () => {
-    it("lists each suggestion that includes the measure after the user's sections", () => {
-      expect(
-        optionNames(
-          6,
-          withSuggestions(
-            [suggested("A", 1, 4), suggested("B", 5, 7), suggested("A′", 8, 8)],
-            loaded(),
-          ),
-        ),
-      ).toEqual(["Phrase", "Middle", "B in C major", "Whole piece"]);
-    });
-
-    it("leaves out a suggestion with the same measures as one of the user's sections", () => {
-      expect(
-        optionNames(6, withSuggestions([suggested("B", 5, 8)], loaded())),
-      ).toEqual(["Phrase", "Middle", "Whole piece"]);
-    });
-
-    it("leaves out a suggestion with the same measures as the temporary range", () => {
-      expect(
-        optionNames(6, {
-          ...withSuggestions([suggested("B", 5, 7)], loaded()),
-          temporaryRange: [5, 7],
-        }),
-      ).toEqual(["Phrase", "Middle", "Whole piece"]);
-    });
-
-    it("lists suggestions even when the user has three sections that include the measure", () => {
-      const many = [1, 2, 3].map((size) => section(`S${size}`, 6, 6 + size));
-      expect(
-        PieceSectionOffer.options(
-          { ...session, data: { ...session.data, sections: many } },
-          7,
-          withSuggestions([suggested("B", 5, 8)], loaded()),
-        ).map((option) => option.name),
-      ).toEqual(["S1", "S2", "S3", "B in C major", "Whole piece"]);
-    });
   });
 });
 
@@ -272,44 +212,5 @@ describe("Piece.update choosing an offered section", () => {
         chosen({ kind: "WholePiece" }, "AtSectionStart", tapped(7, loaded())),
       ),
     ).toBe(1);
-  });
-
-  describe("when the chosen section is a suggestion", () => {
-    const suggestion: Target = {
-      kind: "Suggested",
-      suggested: suggested("B", 5, 7),
-    };
-
-    function suggestionChosen(place: CursorPlace): Model {
-      return chosen(
-        suggestion,
-        place,
-        tapped(6, withSuggestions([suggested("B", 5, 7)], loaded())),
-      );
-    }
-
-    it("selects its measures as the temporary range", () => {
-      expect(suggestionChosen("AtTappedMeasure").temporaryRange).toEqual([
-        5, 7,
-      ]);
-    });
-
-    it("deselects the saved section", () => {
-      expect(
-        suggestionChosen("AtTappedMeasure").selectedSectionId,
-      ).toBeUndefined();
-    });
-
-    it("closes the offer", () => {
-      expect(suggestionChosen("AtTappedMeasure").sectionOffer).toBeUndefined();
-    });
-
-    it("moves the cursor to the tapped measure", () => {
-      expect(cursorMeasure(suggestionChosen("AtTappedMeasure"))).toBe(6);
-    });
-
-    it("moves the cursor to its start when chosen from its start", () => {
-      expect(cursorMeasure(suggestionChosen("AtSectionStart"))).toBe(5);
-    });
   });
 });

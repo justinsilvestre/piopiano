@@ -1,4 +1,4 @@
-/** Section suggestions as the sections panel shows them: with printed measure numbers, a name, and reasons in words. */
+/** Section suggestions as the division of a piece shows them: with printed measure numbers, a name, and reasons in words. */
 
 import type { Section } from "#state/library/section.ts";
 import * as Key from "#state/score/key.ts";
@@ -101,10 +101,11 @@ function measuresText(
   return `Measures ${number(first)}–${number(last)}`;
 }
 
-/** How a suggestion lines up with the user's own sections: the name of a section it matches exactly, starts with, or ends with. */
+/** How a range of measures lines up with the user's own sections: the name of a section it matches exactly, starts with, or ends with. */
 export function match(
   sections: readonly Section[],
-  suggested: Suggested,
+  startMeasure: number,
+  endMeasure: number,
 ): string | undefined {
   const find = (test: (section: Section) => boolean) => {
     const found = sections.find(test);
@@ -112,16 +113,14 @@ export function match(
   };
   const same = find(
     (section) =>
-      section.startMeasure === suggested.startMeasure &&
-      section.endMeasure === suggested.endMeasure,
+      section.startMeasure === startMeasure &&
+      section.endMeasure === endMeasure,
   );
   if (same !== undefined) return `Same as your section ${same}`;
-  const starting = find(
-    (section) => section.startMeasure === suggested.startMeasure,
-  );
+  const starting = find((section) => section.startMeasure === startMeasure);
   if (starting !== undefined)
     return `Starts where your section ${starting} does`;
-  const ending = find((section) => section.endMeasure === suggested.endMeasure);
+  const ending = find((section) => section.endMeasure === endMeasure);
   return ending === undefined
     ? undefined
     : `Ends where your section ${ending} does`;

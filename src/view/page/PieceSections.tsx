@@ -1,6 +1,5 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
-import type { Section } from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
 import type { Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
@@ -14,12 +13,10 @@ import {
   sectionAttempts,
   showsKey,
 } from "#state/page/pieceSections.ts";
-import type { Suggested } from "#state/page/sectionSuggestions.ts";
-import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
 import * as Score from "#state/progress/score.ts";
 import type { ChosenKey } from "#state/score/key.ts";
 import * as Key from "#state/score/key.ts";
-import * as Session from "#state/session.ts";
+import type * as Session from "#state/session.ts";
 import * as Aria from "#state/ui/aria.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import {
@@ -183,7 +180,7 @@ function MenuList({
   const dispatch = useAppDispatch();
   return (
     <>
-      <SuggestionList session={session} model={model} />
+      <NoSuggestionsFound model={model} />
       <OutlineList session={session} model={model} />
       <div className="section-menu-actions">
         {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
@@ -359,121 +356,13 @@ function SectionKeyLabel({
   );
 }
 
-function SuggestionList({
-  session,
-  model,
-}: {
-  session: Session.Session;
-  model: Model;
-}) {
-  const dispatch = useAppDispatch();
-  const { suggestions } = model;
-  switch (suggestions.kind) {
-    case "NotSuggested":
-      return null;
-    case "NoneFound":
-      return (
-        <p className="suggestions-empty" role="status">
-          The app found nothing in the score to divide it by, such as double
-          bars, key changes, or passages that return. Your sections are
-          unchanged.
-        </p>
-      );
-    case "Listed": {
-      const sections = Session.sectionsForPiece(model.piece.id, session);
-      return (
-        <section className="suggestions" aria-label="Suggested sections">
-          <div className="sections-header">
-            <h3>Suggested sections</h3>
-            {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-            <button
-              className="button"
-              onClick={() => dispatch(actions.pieceAllSuggestionsKept())}
-            >
-              Keep all
-            </button>
-          </div>
-          <ul className="section-list">
-            {suggestions.value.map((suggested) => (
-              <SuggestionRow
-                key={suggested.position}
-                sections={sections}
-                model={model}
-                suggested={suggested}
-              />
-            ))}
-          </ul>
-        </section>
-      );
-    }
-  }
-}
-
-function SuggestionRow({
-  sections,
-  model,
-  suggested,
-}: {
-  sections: readonly Section[];
-  model: Model;
-  suggested: Suggested;
-}) {
-  const dispatch = useAppDispatch();
-  const selected =
-    model.temporaryRange !== undefined &&
-    model.temporaryRange[0] === suggested.startMeasure &&
-    model.temporaryRange[1] === suggested.endMeasure;
-  const matched = SectionSuggestions.match(sections, suggested);
+/** Says that the app found nothing to divide the piece by, after the user asked for suggestions. */
+function NoSuggestionsFound({ model }: { model: Model }) {
+  if (!model.noSuggestionsFound) return null;
   return (
-    <li
-      className={clsx("section-row", "suggestion-row", {
-        "section-selected": selected,
-      })}
-      data-start-position={String(suggested.position)}
-    >
-      <button
-        className="section-select"
-        {...Aria.pressed(selected)}
-        onClick={() => dispatch(actions.pieceSuggestionSelected(suggested))}
-      >
-        <span className="section-heading">
-          <span className="section-name">{suggested.name}</span>
-          <span className="section-range">
-            {rangeLabel(suggested.startMeasure, suggested.endMeasure)}
-          </span>
-        </span>
-        <span className="suggestion-reason">
-          {suggested.reasons.join(" · ")}
-        </span>
-        {matched === undefined ? null : (
-          <span className="suggestion-match">{matched}</span>
-        )}
-      </button>
-      <span className="section-actions">
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className="button button-quiet"
-          onClick={() => dispatch(actions.pieceSuggestionKept(suggested))}
-        >
-          Keep
-        </button>
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className="button button-quiet"
-          onClick={() =>
-            dispatch(actions.pieceSuggestionEditPressed(suggested))
-          }
-        >
-          Edit
-        </button>
-        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
-        <button
-          className="button button-quiet"
-          onClick={() => dispatch(actions.pieceSuggestionDismissed(suggested))}
-        >
-          Dismiss
-        </button>
-      </span>
-    </li>
+    <p className="suggestions-empty" role="status">
+      The app found nothing in the score to divide it by, such as double bars,
+      key changes, or passages that return. Your sections are unchanged.
+    </p>
   );
 }

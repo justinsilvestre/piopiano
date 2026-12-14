@@ -8,8 +8,8 @@ import type {
   MeasureBox,
   Model,
   RangePick,
-  SuggestionList,
 } from "#state/page/piece.ts";
+import * as PieceDivision from "#state/page/pieceDivision.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as PieceReview from "#state/page/pieceReview.ts";
 import type { Marks } from "#state/play/engine.ts";
@@ -21,13 +21,16 @@ export function divisionsAttribute(rangePick: RangePick): string {
   return rangePick.kind === "Dividing" ? rangePick.divisions.join(",") : "";
 }
 
-/** Where each suggested section begins, as its first measure's number and its letter, such as "9=B,17=A′". */
-export function suggestionStartsAttribute(suggestions: SuggestionList): string {
-  return suggestions.kind === "Listed"
-    ? suggestions.value
-        .map((suggested) => `${suggested.startMeasure}=${suggested.label}`)
-        .join(",")
-    : "";
+/** Where each part of a division that keeps a suggested section's measures begins, as its first measure's number and its letter, such as "9=B,17=A′". */
+export function suggestionStartsAttribute(rangePick: RangePick): string {
+  if (rangePick.kind !== "Dividing") return "";
+  return PieceDivision.parts(rangePick, [])
+    .flatMap((part) =>
+      part.suggested === undefined
+        ? []
+        : [`${part.first}=${part.suggested.label}`],
+    )
+    .join(",");
 }
 
 /** Decodes where a measure is drawn, from the `box` of a `measure-selected` event's detail. */
