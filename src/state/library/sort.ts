@@ -12,6 +12,7 @@ export type Sort =
   | "SetOrder"
   | "RecentlyPracticed"
   | "RecentlyOpened"
+  | "DateAdded"
   | "BestScores"
   | "Grade"
   | "Title"
@@ -21,11 +22,22 @@ export const all: readonly Sort[] = [
   "SetOrder",
   "RecentlyPracticed",
   "RecentlyOpened",
+  "DateAdded",
   "BestScores",
   "Grade",
   "Title",
   "Composer",
 ];
+
+/**
+ * The sorts a menu offers. Sorting by date added is offered only where the user's own pieces may be listed, since built-in pieces have no date added.
+ * The current sort is always offered, so that the menu can show it as chosen.
+ */
+export function offered(withOwnPieces: boolean, current: Sort): Sort[] {
+  return all.filter(
+    (sort) => sort !== "DateAdded" || withOwnPieces || current === sort,
+  );
+}
 
 export function label(sort: Sort): string {
   switch (sort) {
@@ -35,6 +47,8 @@ export function label(sort: Sort): string {
       return "Recently practiced";
     case "RecentlyOpened":
       return "Recently opened";
+    case "DateAdded":
+      return "Date added";
     case "BestScores":
       return "Best scores";
     case "Grade":
@@ -270,6 +284,8 @@ function arrange<T>(
         );
       case "RecentlyOpened":
         return thenSetKey(openedKey);
+      case "DateAdded":
+        return thenSetKey(addedKey);
       case "BestScores":
         return thenSetKey((piece) => bestKey(sorting.lookups.progress, piece));
       case "Grade":
@@ -303,6 +319,11 @@ function practicedKey(
 /** Sorts the latest first, and pieces never opened, whose time is 0, after the others. */
 function openedKey(piece: Piece.Piece): readonly [number, number] {
   return piece.lastOpenedAt === 0 ? [1, 0] : [0, -piece.lastOpenedAt];
+}
+
+/** Sorts the latest first, and built-in pieces, which have no date added, after the others. */
+function addedKey(piece: Piece.Piece): readonly [number, number] {
+  return piece.addedAt === 0 ? [1, 0] : [0, -piece.addedAt];
 }
 
 /** Sorts the highest first: by percentage, then a perfect run, then Perform before Learn. */

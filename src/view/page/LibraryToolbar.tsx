@@ -45,6 +45,7 @@ export function LibraryToolbar({
           dispatch(actions.libraryQueryChosen({ ...query, sort }))
         }
         current={query.sort}
+        withOwnPieces={query.selection.source !== "BuiltIn"}
         isOpen={isMenuOpen}
       />
     </div>

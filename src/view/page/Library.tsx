@@ -68,7 +68,7 @@ export function Library({
         <LibraryList
           rows={{
             session,
-            found: PieceRow.context(session, grades, progress),
+            found: PieceRow.context(session, grades, progress, query.sort),
             model,
           }}
           query={query}

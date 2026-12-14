@@ -45,6 +45,11 @@ export function inPeriod(period: Period, original: Piece): Piece {
   return { ...original, period };
 }
 
+/** Marks the piece as added, and so listed as opened, at the given time. */
+export function addedAt(millis: number, original: Piece): Piece {
+  return { ...original, addedAt: millis, lastOpenedAt: millis };
+}
+
 export function openedAt(millis: number, original: Piece): Piece {
   return { ...original, lastOpenedAt: millis };
 }

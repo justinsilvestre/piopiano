@@ -61,7 +61,7 @@ export function LibraryPieceRow({
           {details(place(found.membership, shown.withCollection, piece), piece)}
         </span>
         <span className="piece-row-when">
-          {whenParts(found.zone, found.now, progress, piece).map((part) => (
+          {whenParts(found, progress, piece).map((part) => (
             <span key={part}>{part}</span>
           ))}
         </span>

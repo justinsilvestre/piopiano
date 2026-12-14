@@ -1,5 +1,5 @@
 import * as Time from "#core/time.ts";
-import { openedAt, piece } from "#state/library/pieceFixtures.ts";
+import { addedAt, openedAt, piece } from "#state/library/pieceFixtures.ts";
 import { dateLine, relativeDay } from "#state/page/homeCard.ts";
 import type * as PieceRow from "#state/page/libraryPieceRow.ts";
 import { atDay, learn } from "#state/progress/attemptFixtures.ts";
@@ -19,6 +19,7 @@ const found: PieceRow.Context = {
   membership: new Map(),
   zone: Time.utc,
   now: day(20),
+  showsDateAdded: false,
 };
 
 describe("Page.HomeCard", () => {
@@ -51,6 +52,12 @@ describe("Page.HomeCard", () => {
       expect(
         dateLine(found, "RecentlyOpened", openedAt(day(17), piece("Waltz"))),
       ).toEqual("Opened 3 days ago");
+    });
+
+    it("says when a piece never opened was added", () => {
+      expect(
+        dateLine(found, "RecentlyOpened", addedAt(day(19), piece("Waltz"))),
+      ).toEqual("Added yesterday");
     });
 
     it("says when the best score was reached", () => {
