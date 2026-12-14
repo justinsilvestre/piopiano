@@ -861,9 +861,12 @@ function startWhenReady(model: AppState): Next {
   );
 }
 
-/** Shows a piece whose MusicXML is at hand, marking it as just opened. */
+/** Shows a piece whose MusicXML is at hand, marking it as just opened, later than it was added even within the same clock tick. */
 function openPiece(piece: Piece.Piece, model: AppState): Next {
-  const touched = { ...piece, lastOpenedAt: model.session.now };
+  const touched = {
+    ...piece,
+    lastOpenedAt: Math.max(model.session.now, piece.addedAt + 1),
+  };
   return storePiece(touched, {
     ...model,
     piece: PiecePage.withMode(model.pieceMode, PiecePage.init(touched)),

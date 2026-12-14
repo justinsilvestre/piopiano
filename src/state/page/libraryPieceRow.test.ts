@@ -2,6 +2,7 @@ import type { Posix } from "#core/time.ts";
 import { utc } from "#core/time.ts";
 import { dayNumber } from "#state/calendar.ts";
 import {
+  addedAt,
   arrangedBy,
   by,
   inGenre,
@@ -104,7 +105,29 @@ describe("Page.LibraryPieceRow", () => {
       ).toEqual(["Opened today"]);
     });
 
-    it("gives nothing for a piece never opened", () => {
+    it("says when a piece added but never opened was added", () => {
+      expect(
+        PieceRow.whenParts(
+          utc,
+          day(12),
+          undefined,
+          addedAt(day(12), piece("Melody")),
+        ),
+      ).toEqual(["Added today"]);
+    });
+
+    it("says when a piece opened after it was added was opened", () => {
+      expect(
+        PieceRow.whenParts(
+          utc,
+          day(12),
+          undefined,
+          openedAt(day(11), addedAt(day(3), piece("Melody"))),
+        ),
+      ).toEqual(["Opened yesterday"]);
+    });
+
+    it("gives nothing for a piece never added or opened", () => {
       expect(
         PieceRow.whenParts(utc, day(12), undefined, piece("Melody")),
       ).toEqual([]);

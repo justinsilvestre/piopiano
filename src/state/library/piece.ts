@@ -41,6 +41,11 @@ export function isBuiltIn(piece: Piece): boolean {
   return piece.edition !== undefined;
 }
 
+/** Whether the user has opened the piece since adding it. A piece is stored as opened when it is added, so that it lists among the recently opened. */
+export function wasOpened(piece: Piece): boolean {
+  return piece.lastOpenedAt > piece.addedAt;
+}
+
 /** The details the user can edit. */
 export type Details = Readonly<{
   title: string;

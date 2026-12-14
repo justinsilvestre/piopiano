@@ -32,6 +32,16 @@ const storedBeforeKeys =
   '{"id": "p", "title": "Study", "composer": "", "fileName": "study.musicxml", "musicXml": "<score/>", "addedAt": 1, "lastOpenedAt": 2}';
 
 describe("Library.Piece", () => {
+  describe("wasOpened", () => {
+    it("is true once the piece was opened after it was added", () => {
+      expect(Piece.wasOpened(piece)).toBe(true);
+    });
+
+    it("is false while the piece has been opened only by being added", () => {
+      expect(Piece.wasOpened({ ...piece, lastOpenedAt: 1 })).toBe(false);
+    });
+  });
+
   describe("decoder", () => {
     it("reads a piece stored before keys and details could be chosen as having none of them", () => {
       expect(parseJson(Piece.schema, storedBeforeKeys)).toEqual(ok(piece));

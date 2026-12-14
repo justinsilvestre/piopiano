@@ -69,7 +69,7 @@ export function details(from: string | undefined, piece: Piece.Piece): string {
   return [from, genre, period].filter((part) => part !== undefined).join(" · ");
 }
 
-/** The practice time and the day of the last practice, or else the day the piece was last opened, if it ever was. */
+/** The practice time and the day of the last practice, or else the day the piece was last opened, or else the day it was added, if it was. */
 export function whenParts(
   zone: Zone,
   now: Posix,
@@ -81,10 +81,10 @@ export function whenParts(
       Format.practiceTime(progress.practiceMs),
       Format.shortDay(zone, now, progress.lastPracticedAt),
     ];
-  if (piece.lastOpenedAt === 0) return [];
-  return [
-    `Opened ${lowerRelative(Format.shortDay(zone, now, piece.lastOpenedAt))}`,
-  ];
+  const day = (time: Posix) => lowerRelative(Format.shortDay(zone, now, time));
+  if (Piece.wasOpened(piece)) return [`Opened ${day(piece.lastOpenedAt)}`];
+  if (piece.addedAt === 0) return [];
+  return [`Added ${day(piece.addedAt)}`];
 }
 
 function lowerRelative(day: string): string {
