@@ -28,12 +28,18 @@ export function othersMaskIn(
   return defined(svg, `others ${masksMade}`, () => maskHiding(others));
 }
 
+/**
+ * The region a mask covers, as a share of the box of the outline it is applied to, wide enough to take in the outline's stroke.
+ * Browsers set aside an image the size of a mask's region each time they draw it, so a region far larger than the outline makes every redraw of the score slow.
+ */
+const MASK_REGION = { x: -0.5, y: -0.5, width: 2, height: 2 };
+
 function maskHiding(paths: readonly Element[]): Element {
-  const everywhere = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
   const mask = svgElement("mask", {
-    maskUnits: "userSpaceOnUse",
-    ...everywhere,
+    maskUnits: "objectBoundingBox",
+    ...MASK_REGION,
   });
+  const everywhere = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
   mask.append(svgElement("rect", { ...everywhere, fill: "white" }));
   for (const path of paths) {
     const copy = path.cloneNode() as Element;
