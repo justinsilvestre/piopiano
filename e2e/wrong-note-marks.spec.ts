@@ -117,7 +117,7 @@ function wrongHeadsAgainstCursor(page: Page): Promise<string> {
   });
 }
 
-test("a wrong key while the practiced hand rests marks the notes of the step it waits for, not those at the cursor", async ({
+test("a wrong key while the practiced hand rests marks only that hand's note at the step it waits for, not the notes at the cursor", async ({
   page,
 }) => {
   await openLittleStudy(page, false);
@@ -129,5 +129,6 @@ test("a wrong key while the practiced hand rests marks the notes of the step it 
   await play(page, 50);
   await expect(page.getByText("wrong: D3")).toBeVisible();
 
-  expect(await wrongHeadsAgainstCursor(page)).toBe("2 after, 0 at or before");
+  // The step waited for has one note in each hand: the left hand's G2 and the right hand's G4.
+  expect(await wrongHeadsAgainstCursor(page)).toBe("1 after, 0 at or before");
 });

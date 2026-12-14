@@ -495,19 +495,34 @@ describe("Piece", () => {
         correct: [],
         wrong: [],
         missed: [],
-        earlier: [{ index: 3, correct: [], wrong: [53], missed: [] }],
+        earlier: [
+          { index: 3, correct: [], wrong: [53], missed: [], practiced: [50] },
+        ],
       });
     });
   });
 
   describe("when the left hand alone plays a wrong key at the step the cursor is at", () => {
-    it("marks the key wrong at the cursor", () => {
+    it("marks the key wrong at the cursor, on the left hand's notes only", () => {
       expect(encodeMarks(leftHandLearning([53]))).toEqual({
         correct: [],
         wrong: [53],
         missed: [],
+        practiced: [48],
         earlier: [],
       });
+    });
+  });
+
+  describe("when the left hand alone performs", () => {
+    it("lets a wrong key mark only the left hand's notes at the cursor", () => {
+      const performing = modelAfter(
+        [actions.pieceStartPressed()],
+        twoHanded("LeftOnly", "Perform"),
+      );
+      expect(
+        encodeMarks(Piece.onPlaybackPosition(0, performing)),
+      ).toMatchObject({ practiced: [48] });
     });
   });
 
